@@ -1,0 +1,195 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Shared-database multi-tenancy: every tenant-owned row carries a clinicId
+// foreign key. All application queries MUST scope by clinicId — there is no
+// schema-level isolation, so row-level scoping in the data access layer is
+// the only tenancy boundary.
+// ---------------------------------------------------------------------------
+
+model Clinic {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logoUrl   String?
+  brandColor String? // hex, used to theme the exported PDF offer
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  patients       Patient[]
+  treatmentPlans TreatmentPlan[]
+
+  @@map("clinics")
+}
+
+model Patient {
+  id          String   @id @default(cuid())
+  clinicId    String
+  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  firstName   String
+  lastName    String
+  email       String?
+  phone       String?
+  dateOfBirth DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  treatmentPlans TreatmentPlan[]
+
+  @@index([clinicId])
+  @@map("patients")
+}
+
+enum PlanStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum Currency {
+  GBP
+  USD
+  EUR
+}
+
+model TreatmentPlan {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  title    String
+  status   PlanStatus @default(DRAFT)
+  currency Currency   @default(GBP)
+
+  // All monetary values are stored in minor units (e.g. pence, cents).
+  subtotalMinor         Int @default(0)
+  headlineDiscountMinor Int @default(0) // the discount advertised to the patient
+  effectiveDiscountMinor Int @default(0) // the discount actually realized after exclusions/floors
+  totalMinor            Int @default(0)
+
+  validUntil DateTime?
+  notes      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  visits      TreatmentVisit[]
+  planTeeth   PlanTooth[]
+
+  @@index([clinicId])
+  @@index([patientId])
+  @@map("treatment_plans")
+}
+
+// One row per visit/stage in the treatment journey (e.g. "Visit 1: Surgical
+// Phase"). Procedures are scheduled into a visit but a visit never carries
+// pricing or condition data itself — it is purely a scheduling grouping.
+model TreatmentVisit {
+  id              String        @id @default(cuid())
+  treatmentPlanId String
+  treatmentPlan   TreatmentPlan @relation(fields: [treatmentPlanId], references: [id], onDelete: Cascade)
+
+  visitNumber   Int
+  label         String
+  scheduledDate DateTime?
+  notes         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  procedures ToothProcedure[]
+
+  @@index([treatmentPlanId])
+  @@unique([treatmentPlanId, visitNumber])
+  @@map("treatment_visits")
+}
+
+enum ToothCondition {
+  HEALTHY
+  DECAYED
+  MISSING
+  FRACTURED
+  IMPACTED
+  EXISTING_IMPLANT
+  EXISTING_CROWN
+  EXISTING_BRIDGE
+  ROOT_CANAL_TREATED
+  PERIODONTAL_DISEASE
+}
+
+// One row per tooth (FDI notation) referenced within a treatment plan. This
+// is the single source of truth for a tooth's *observed condition*. It is
+// deliberately separate from ToothProcedure — condition is an observation,
+// procedures are billable line items — per the project's core domain rule.
+model PlanTooth {
+  id              String        @id @default(cuid())
+  treatmentPlanId String
+  treatmentPlan   TreatmentPlan @relation(fields: [treatmentPlanId], references: [id], onDelete: Cascade)
+
+  // Strict 2-digit FDI notation: 11-18, 21-28, 31-38, 41-48.
+  fdiNumber Int
+  condition ToothCondition @default(HEALTHY)
+  notes     String?
+
+  procedures ToothProcedure[]
+
+  @@unique([treatmentPlanId, fdiNumber])
+  @@index([treatmentPlanId])
+  @@map("plan_teeth")
+}
+
+enum ProcedureType {
+  FILLING
+  CROWN
+  BRIDGE
+  VENEER
+  IMPLANT
+  ABUTMENT
+  ROOT_CANAL
+  EXTRACTION
+  BONE_GRAFT
+  SCALE_AND_POLISH
+  WHITENING
+  ORTHODONTIC_ALIGNER
+}
+
+// A single billable line item for a tooth, scheduled into a visit.
+model ToothProcedure {
+  id String @id @default(cuid())
+
+  planToothId String
+  planTooth   PlanTooth @relation(fields: [planToothId], references: [id], onDelete: Cascade)
+
+  treatmentVisitId String
+  treatmentVisit   TreatmentVisit @relation(fields: [treatmentVisitId], references: [id], onDelete: Cascade)
+
+  procedureType ProcedureType
+  description   String?
+
+  // Monetary values in minor units.
+  unitPriceMinor Int
+  quantity       Int @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([planToothId])
+  @@index([treatmentVisitId])
+  @@map("tooth_procedures")
+}
