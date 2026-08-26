@@ -1,0 +1,30 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { getClinicSettings } from "@/app/actions/settings";
+import { ClinicSettingsForm } from "@/components/settings/ClinicSettingsForm";
+
+// SAAS-04: settings now live in Postgres (`Clinic`), shared by every agent
+// at this clinic — never statically prerendered, same reasoning as every
+// other page here that reads live per-request data.
+export const dynamic = "force-dynamic";
+
+export default async function SettingsPage() {
+  const session = await getServerSession(authOptions);
+  const settings = await getClinicSettings();
+
+  return (
+    <main className="mx-auto w-full max-w-[640px] px-4 py-12 sm:px-6">
+      <div className="rounded-4xl bg-white p-8 shadow-card sm:p-10">
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Clinic Settings</span>
+        <h1 className="m-0 mt-2 text-2xl font-extrabold tracking-[-.01em] text-navy-800">Clinic Identity &amp; Cover Page</h1>
+        <p className="mt-2 max-w-[52ch] text-sm text-slate-500 [text-wrap:pretty]">
+          Shared by every agent at this clinic — shown on every generated offer&apos;s cover page, e.g. &ldquo;Prepared by{" "}
+          {settings.agentName}
+          {settings.doctorName ? ` for Dr. ${settings.doctorName}` : ""}&rdquo;.
+        </p>
+
+        <ClinicSettingsForm initialSettings={settings} isAdmin={session?.user?.role === "ADMIN"} />
+      </div>
+    </main>
+  );
+}

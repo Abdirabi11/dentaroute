@@ -1,0 +1,85 @@
+import { StyleSheet } from "@react-pdf/renderer";
+
+/** Luxury dental-tourism palette. Used consistently across every PDF page. */
+export const COLOR = {
+  navy: "#0B1220",
+  slate: "#47566B",
+  enamel: "#F7F8F7",
+  dentin: "#E8E1D6",
+  hairline: "#DDE3EA",
+  teal: "#0F8B8D",
+  tealDark: "#0B6B6D",
+  gold: "#B08428",
+  white: "#FFFFFF",
+  muted: "#8A94A6",
+} as const;
+
+export const s = StyleSheet.create({
+  page: {
+    backgroundColor: COLOR.white,
+    color: COLOR.navy,
+    fontFamily: "Helvetica",
+    fontSize: 12,
+  },
+  coverPage: {
+    backgroundColor: COLOR.navy,
+    color: COLOR.white,
+    fontFamily: "Helvetica",
+    paddingHorizontal: 56,
+    paddingVertical: 64,
+    justifyContent: "space-between",
+  },
+  contentPage: {
+    backgroundColor: COLOR.white,
+    color: COLOR.navy,
+    fontFamily: "Helvetica",
+    fontSize: 12,
+    paddingTop: 50,
+    paddingBottom: 64,
+    paddingHorizontal: 50,
+  },
+  pageHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 28,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLOR.hairline,
+  },
+  pageHeaderClinic: { fontSize: 12, fontFamily: "Helvetica-Bold", color: COLOR.navy },
+  pageHeaderLabel: {
+    fontSize: 10,
+    color: COLOR.gold,
+    textTransform: "uppercase",
+    letterSpacing: 1.5,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontFamily: "Helvetica-Bold",
+    color: COLOR.navy,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 16,
+  },
+  card: {
+    borderWidth: 1,
+    borderColor: COLOR.hairline,
+    borderRadius: 8,
+    padding: 16,
+    backgroundColor: COLOR.enamel,
+  },
+  footer: {
+    position: "absolute",
+    bottom: 30,
+    left: 50,
+    right: 50,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    fontSize: 9,
+    color: COLOR.muted,
+    paddingTop: 10,
+    borderTopWidth: 0.5,
+    borderTopColor: COLOR.hairline,
+  },
+});

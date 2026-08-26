@@ -62,3 +62,36 @@ export function isUpperArch(fdi: number): boolean {
 export const ALL_FDI_TEETH: number[] = FDI_QUADRANTS.flatMap((quadrant) =>
   Array.from({ length: 8 }, (_, i) => quadrant * 10 + (i + 1)),
 );
+
+/** Anatomical grouping used to pick crown/root shapes — coarser than FdiToothClass. */
+export type ToothAnatomicalType = "incisor" | "canine" | "premolar" | "molar";
+
+const ANATOMICAL_TYPE_BY_CLASS: Record<FdiToothClass, ToothAnatomicalType> = {
+  "central-incisor": "incisor",
+  "lateral-incisor": "incisor",
+  canine: "canine",
+  "first-premolar": "premolar",
+  "second-premolar": "premolar",
+  "first-molar": "molar",
+  "second-molar": "molar",
+  "third-molar": "molar",
+};
+
+export function getAnatomicalType(fdi: number): ToothAnatomicalType {
+  return ANATOMICAL_TYPE_BY_CLASS[getToothClass(fdi)];
+}
+
+const quadrantRow = (quadrant: FdiQuadrant, positions: number[]): number[] =>
+  positions.map((p) => quadrant * 10 + p);
+
+/** Left-to-right display order, as a clinician sees the patient (upper arch). */
+export const UPPER_ROW: number[] = [
+  ...quadrantRow(1, [8, 7, 6, 5, 4, 3, 2, 1]),
+  ...quadrantRow(2, [1, 2, 3, 4, 5, 6, 7, 8]),
+];
+
+/** Left-to-right display order, as a clinician sees the patient (lower arch). */
+export const LOWER_ROW: number[] = [
+  ...quadrantRow(4, [8, 7, 6, 5, 4, 3, 2, 1]),
+  ...quadrantRow(3, [1, 2, 3, 4, 5, 6, 7, 8]),
+];

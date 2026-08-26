@@ -1,0 +1,94 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
+
+const ICON_PROPS = {
+  width: 14,
+  height: 14,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
+
+function SunIcon() {
+  return (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
+    </svg>
+  );
+}
+
+function SystemIcon() {
+  return (
+    <svg {...ICON_PROPS} aria-hidden="true">
+      <rect x="2" y="4" width="20" height="14" rx="2" />
+      <path d="M8 21h8M12 17v4" />
+    </svg>
+  );
+}
+
+const THEME_OPTIONS = [
+  { value: "light", label: "Light", Icon: SunIcon },
+  { value: "dark", label: "Dark", Icon: MoonIcon },
+  { value: "system", label: "System", Icon: SystemIcon },
+] as const;
+
+/**
+ * `next-themes`' `theme` is `undefined` until it reads `localStorage` on
+ * mount — rendering based on it before then would show one thing during
+ * SSR/the client's first render and another a moment later, exactly the
+ * hydration-mismatch class of bug fixed for the Case ID generator
+ * (lib/store/offer-store.ts). The `mounted` guard keeps every option
+ * looking "unselected" until after that first render, which matches the
+ * server's own output — the real selected state then appears a moment
+ * later via a normal effect-driven update, not something hydration diffs.
+ */
+export function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Theme"
+      className="flex items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 p-0.5 dark:border-border dark:bg-muted"
+    >
+      {THEME_OPTIONS.map(({ value, label, Icon }) => {
+        const active = mounted && theme === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={label}
+            title={label}
+            onClick={() => setTheme(value)}
+            className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
+              active
+                ? "bg-navy-800 text-gold-300"
+                : "text-slate-400 hover:text-navy-800 dark:text-muted-foreground dark:hover:text-foreground"
+            }`}
+          >
+            <Icon />
+          </button>
+        );
+      })}
+    </div>
+  );
+}

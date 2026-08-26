@@ -5,9 +5,14 @@ export const patientFormSchema = z.object({
   lastName: z.string().min(1, "Last name is required"),
   email: z.email("Enter a valid email").optional().or(z.literal("")),
   phone: z.string().optional(),
+  caseId: z.string().optional(),
+  age: z.coerce.number().int().min(0).max(120).optional(),
+  gender: z.enum(["MALE", "FEMALE", "OTHER", "UNDISCLOSED"]).optional(),
+  countryOfResidence: z.string().optional(),
 });
 
-export type PatientFormValues = z.infer<typeof patientFormSchema>;
+export type PatientFormInput = z.input<typeof patientFormSchema>;
+export type PatientFormValues = z.output<typeof patientFormSchema>;
 
 export const procedureFormSchema = z.object({
   procedureType: z.enum([

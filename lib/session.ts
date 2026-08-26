@@ -1,0 +1,55 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { UserRole } from "@/app/generated/prisma/enums";
+
+export interface SessionUser {
+  id: string;
+  role: UserRole;
+  clinicId: string;
+}
+
+/**
+ * Every Server Action that touches clinic-scoped data (app/actions/
+ * treatments.ts, app/actions/users.ts) calls this first. Throws rather than
+ * returning null/undefined, so a caller can't accidentally skip the check —
+ * an action either gets a valid, clinic-attached user or the request fails
+ * loudly before touching any data.
+ *
+ * Deliberately re-reads `role` from Postgres instead of trusting
+ * `session.user.role` from the JWT: the session cookie can be cached for up
+ * to `maxAge` (3600s, lib/auth.ts) before it's re-issued, so trusting the
+ * token alone would let a just-demoted admin (or a just-deleted user) keep
+ * admin-level access for up to an hour. `clinicId` isn't on the session at
+ * all (only id/role are, per this task's spec), so this lookup is required
+ * either way — re-checking role at the same time costs nothing extra and
+ * closes that window.
+ */
+export async function requireSessionUser(): Promise<SessionUser> {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    throw new Error("Not authenticated");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { id: true, role: true, clinicId: true },
+  });
+  if (!user) {
+    throw new Error("Not authenticated");
+  }
+  if (!user.clinicId) {
+    throw new Error("Your account isn't assigned to a clinic yet");
+  }
+
+  return { id: user.id, role: user.role, clinicId: user.clinicId };
+}
+
+/** Admin-only Server Actions (app/actions/users.ts) call this instead. */
+export async function requireAdminUser(): Promise<SessionUser> {
+  const user = await requireSessionUser();
+  if (user.role !== UserRole.ADMIN) {
+    throw new Error("Forbidden: admin access required");
+  }
+  return user;
+}

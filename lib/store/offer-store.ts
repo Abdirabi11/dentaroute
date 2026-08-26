@@ -4,9 +4,13 @@ import { persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { isValidFdiNumber } from "@/lib/fdi/constants";
 import { calculatePricing } from "@/lib/pricing";
+import { mapTreatmentPlanToOfferData } from "@/lib/treatment-plan-mapping";
+import type { TreatmentPlanDetail } from "@/app/actions/treatments";
+import type { CatalogItemSummary } from "@/app/actions/catalog";
 import type {
   Currency,
   PatientDetails,
+  PatientMediaItem,
   PlanTooth,
   Procedure,
   PricingBreakdown,
@@ -21,6 +25,24 @@ interface OfferState {
   headlineDiscountPercent: number;
   visits: Visit[];
   teeth: Record<number, PlanTooth>;
+  media: PatientMediaItem[];
+  /** Procedure catalog, fetched once via `getCatalogItems()` when
+   * `OfferBuilder` mounts (both the new-offer and resume-editing flows
+   * render it) and powers the "Select Treatment Catalog" dropdown in
+   * `ToothEditor.tsx`. Reference data, not part of the offer being edited —
+   * excluded from `persist`'s `partialize` below, same reasoning as `media`. */
+  catalogItems: CatalogItemSummary[];
+  /** Shared by the main chart and the Tooth Editor sidebar, so their
+   * Pre-Treatment/Treatment Plan tabs always stay in lockstep. */
+  chartView: "pre" | "plan";
+  /** Role label shown next to the preparing clinician on the offer's cover
+   * page — e.g. "Dr. A. Whitfield, DDS · Medical Coordinator". Editable from
+   * Settings so a clinic can title the role however it prefers. */
+  agentName: string;
+  /** The treating clinician's name, shown alongside `agentName` on the
+   * offer's cover page — e.g. "Prepared by {agentName} for Dr. {doctorName}".
+   * Empty by default; the cover page degrades gracefully when unset. */
+  doctorName: string;
 
   setPatient: (patient: Partial<PatientDetails>) => void;
   setCurrency: (currency: Currency) => void;
@@ -29,31 +51,76 @@ interface OfferState {
   addVisit: (label: string) => number;
   removeVisit: (visitNumber: number) => void;
 
-  /** Toggles a tooth's presence on the chart with a starting condition. */
-  toggleTooth: (fdiNumber: number, condition?: ToothCondition) => void;
-  setToothCondition: (fdiNumber: number, condition: ToothCondition) => void;
+  /** Toggles a tooth's presence on the chart with a starting set of conditions. */
+  toggleTooth: (fdiNumber: number, conditions?: ToothCondition[]) => void;
+  /** Toggles one finding's membership in the tooth's `conditions` array — a tooth
+   * can carry several at once. Selecting MISSING clears every other finding;
+   * selecting anything else while MISSING is set drops MISSING. */
+  toggleToothCondition: (fdiNumber: number, condition: ToothCondition) => void;
   removeTooth: (fdiNumber: number) => void;
+  /** "Clear tooth": resets conditions back to HEALTHY and drops every procedure,
+   * without removing the tooth itself from the plan. */
+  resetTooth: (fdiNumber: number) => void;
 
   addProcedure: (
     fdiNumber: number,
     procedure: Omit<Procedure, "id">,
   ) => void;
   removeProcedure: (fdiNumber: number, procedureId: string) => void;
+  /** Inline pricing edit — Price/Qty/Visit inputs in the Tooth Editor's
+   * applied-procedures list call this directly, no draft/staging step. */
+  updateProcedure: (
+    fdiNumber: number,
+    procedureId: string,
+    updates: Partial<Omit<Procedure, "id">>,
+  ) => void;
+
+  addMedia: (item: Omit<PatientMediaItem, "id">) => void;
+  removeMedia: (id: string) => void;
+
+  setCatalogItems: (items: CatalogItemSummary[]) => void;
+
+  setChartView: (view: "pre" | "plan") => void;
+  setAgentName: (name: string) => void;
+  setDoctorName: (name: string) => void;
+
+  /** Hydrates `patient`/`currency`/`headlineDiscountPercent`/`visits`/`teeth`
+   * from a saved plan fetched via `getTreatmentPlanById` — resume-editing.
+   * `media` is cleared too: it isn't persisted at all, so leaving whatever
+   * was in the store would show a previous plan's images against this one. */
+  loadTreatmentPlan: (plan: NonNullable<TreatmentPlanDetail>) => void;
 
   reset: () => void;
   getPricing: () => PricingBreakdown;
 }
 
 const initialState = {
-  patient: { firstName: "", lastName: "", email: "", phone: "" } as PatientDetails,
+  // `caseId` must be a static, deterministic value here — this object seeds
+  // both the server/static-prerendered HTML and the client's first render,
+  // and React hydration requires those two to match exactly. A random id
+  // generated at module load would differ between the build-time value
+  // baked into the static `/create` page and whatever the client computed,
+  // producing a hydration mismatch. The real id is generated strictly
+  // client-side, post-hydration, by a `useEffect` in
+  // app/(protected)/create/page.tsx.
+  patient: { firstName: "", lastName: "", email: "", phone: "", caseId: "" } as PatientDetails,
   currency: "GBP" as Currency,
   headlineDiscountPercent: 0,
   visits: [{ visitNumber: 1, label: "Visit 1" }] as Visit[],
   teeth: {} as Record<number, PlanTooth>,
+  media: [] as PatientMediaItem[],
+  catalogItems: [] as CatalogItemSummary[],
+  chartView: "pre" as "pre" | "plan",
+  agentName: "Medical Coordinator",
+  doctorName: "",
 };
 
 function generateProcedureId(): string {
   return `proc_${Math.random().toString(36).slice(2, 11)}`;
+}
+
+function generateMediaId(): string {
+  return `media_${Math.random().toString(36).slice(2, 11)}`;
 }
 
 export const useOfferStore = create<OfferState>()(
@@ -92,7 +159,7 @@ export const useOfferStore = create<OfferState>()(
           }
         }),
 
-      toggleTooth: (fdiNumber, condition = "HEALTHY") => {
+      toggleTooth: (fdiNumber, conditions = ["HEALTHY"]) => {
         if (!isValidFdiNumber(fdiNumber)) {
           throw new Error(`Invalid FDI tooth number: ${fdiNumber}`);
         }
@@ -100,22 +167,32 @@ export const useOfferStore = create<OfferState>()(
           if (state.teeth[fdiNumber]) {
             delete state.teeth[fdiNumber];
           } else {
-            state.teeth[fdiNumber] = { fdiNumber, condition, procedures: [] };
+            state.teeth[fdiNumber] = { fdiNumber, conditions, procedures: [] };
           }
         });
       },
 
-      setToothCondition: (fdiNumber, condition) => {
+      toggleToothCondition: (fdiNumber, condition) => {
         if (!isValidFdiNumber(fdiNumber)) {
           throw new Error(`Invalid FDI tooth number: ${fdiNumber}`);
         }
         set((state) => {
           const tooth = state.teeth[fdiNumber];
-          if (tooth) {
-            tooth.condition = condition;
-          } else {
-            state.teeth[fdiNumber] = { fdiNumber, condition, procedures: [] };
+          if (!tooth) {
+            state.teeth[fdiNumber] = { fdiNumber, conditions: [condition], procedures: [] };
+            return;
           }
+
+          if (tooth.conditions.includes(condition)) {
+            tooth.conditions = tooth.conditions.filter((c) => c !== condition);
+            if (tooth.conditions.length === 0) tooth.conditions = ["HEALTHY"];
+            return;
+          }
+
+          tooth.conditions =
+            condition === "MISSING"
+              ? ["MISSING"]
+              : [...tooth.conditions.filter((c) => c !== "MISSING" && c !== "HEALTHY"), condition];
         });
       },
 
@@ -124,13 +201,24 @@ export const useOfferStore = create<OfferState>()(
           delete state.teeth[fdiNumber];
         }),
 
-      addProcedure: (fdiNumber, procedure) =>
+      resetTooth: (fdiNumber) =>
         set((state) => {
           const tooth = state.teeth[fdiNumber];
-          if (!tooth) {
-            throw new Error(`Cannot add a procedure to untracked tooth ${fdiNumber}`);
+          if (!tooth) return;
+          tooth.conditions = ["HEALTHY"];
+          tooth.procedures = [];
+        }),
+
+      addProcedure: (fdiNumber, procedure) =>
+        set((state) => {
+          // A procedure can be charted before any condition/toggle has ever
+          // registered the tooth in `state.teeth` (e.g. a fresh "healthy"
+          // tooth) — treat that as implicitly HEALTHY rather than throwing,
+          // mirroring `toggleToothCondition`'s own untracked-tooth handling.
+          if (!state.teeth[fdiNumber]) {
+            state.teeth[fdiNumber] = { fdiNumber, conditions: ["HEALTHY"], procedures: [] };
           }
-          tooth.procedures.push({ ...procedure, id: generateProcedureId() });
+          state.teeth[fdiNumber].procedures.push({ ...procedure, id: generateProcedureId() });
         }),
 
       removeProcedure: (fdiNumber, procedureId) =>
@@ -140,12 +228,90 @@ export const useOfferStore = create<OfferState>()(
           tooth.procedures = tooth.procedures.filter((p) => p.id !== procedureId);
         }),
 
+      updateProcedure: (fdiNumber, procedureId, updates) =>
+        set((state) => {
+          const tooth = state.teeth[fdiNumber];
+          if (!tooth) return;
+          const procedure = tooth.procedures.find((p) => p.id === procedureId);
+          if (!procedure) return;
+
+          // The Visit dropdown (components/offer/ToothEditor.tsx) offers a
+          // fixed Visit 1-5 range regardless of which visits already exist,
+          // so a procedure can be reassigned to a visit number nothing has
+          // created yet. Without this, "Treatment Schedule" (which only
+          // renders a `<VisitPricingTable>` per entry in `state.visits`)
+          // would have nowhere to show it — the procedure silently
+          // disappears until the user manually clicks "+ Add visit". Filling
+          // every gap up to the target number (not just the target itself)
+          // means jumping straight to Visit 3 doesn't leave Visit 2 missing.
+          if (updates.visitNumber !== undefined) {
+            const existingNumbers = new Set(state.visits.map((v) => v.visitNumber));
+            for (let n = 1; n <= updates.visitNumber; n++) {
+              if (!existingNumbers.has(n)) {
+                state.visits.push({ visitNumber: n, label: `Visit ${n}` });
+                existingNumbers.add(n);
+              }
+            }
+            state.visits.sort((a, b) => a.visitNumber - b.visitNumber);
+          }
+
+          Object.assign(procedure, updates);
+        }),
+
+      addMedia: (item) =>
+        set((state) => {
+          state.media.push({ ...item, id: generateMediaId() });
+        }),
+
+      removeMedia: (id) =>
+        set((state) => {
+          state.media = state.media.filter((m) => m.id !== id);
+        }),
+
+      setCatalogItems: (items) =>
+        set((state) => {
+          state.catalogItems = items;
+        }),
+
+      setChartView: (view) =>
+        set((state) => {
+          state.chartView = view;
+        }),
+
+      setAgentName: (name) =>
+        set((state) => {
+          state.agentName = name;
+        }),
+
+      setDoctorName: (name) =>
+        set((state) => {
+          state.doctorName = name;
+        }),
+
+      loadTreatmentPlan: (plan) =>
+        set((state) => {
+          const data = mapTreatmentPlanToOfferData(plan);
+          state.patient = data.patient;
+          state.currency = data.currency;
+          state.headlineDiscountPercent = data.headlineDiscountPercent;
+          state.visits = data.visits;
+          state.teeth = Object.fromEntries(data.teeth.map((tooth) => [tooth.fdiNumber, tooth]));
+          state.media = [];
+        }),
+
       reset: () =>
         set(() => ({
           ...initialState,
+          // `caseId` stays `""` here too — see the hydration note on
+          // `initialState.patient` above. `reset()` runs synchronously
+          // during `/create`'s first render (deliberately, per that page's
+          // own comment), which is exactly the render React hydration
+          // diffs against the static HTML, so it can't introduce a random
+          // value either without hitting the same mismatch.
           patient: { ...initialState.patient },
           visits: [...initialState.visits],
           teeth: {},
+          media: [],
         })),
 
       getPricing: () => {
@@ -157,7 +323,33 @@ export const useOfferStore = create<OfferState>()(
         });
       },
     })),
-    { name: "dental-offer-store" },
+    {
+      name: "dental-offer-store",
+      // Bumped when `PlanTooth.condition` (singular) became `conditions`
+      // (array) — `migrate` upgrades anything persisted under the old shape
+      // instead of leaving `conditions` undefined and crashing on read.
+      version: 1,
+      migrate: (persisted, version) => {
+        const state = persisted as { teeth?: Record<string, { condition?: ToothCondition; conditions?: ToothCondition[] }> };
+        if (version < 1 && state?.teeth) {
+          for (const tooth of Object.values(state.teeth)) {
+            if (!tooth.conditions) tooth.conditions = [tooth.condition ?? "HEALTHY"];
+            delete tooth.condition;
+          }
+        }
+        return state as OfferState;
+      },
+      // Uploaded images are base64 data URIs and can easily be several MB
+      // each — persisting them would risk blowing localStorage's ~5MB quota
+      // and stalling every store write on JSON-stringifying image bytes.
+      // Media stays in-memory for the session; everything else still
+      // survives a refresh.
+      partialize: (state) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { media, catalogItems, ...persisted } = state;
+        return persisted;
+      },
+    },
   ),
 );
 

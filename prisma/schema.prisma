@@ -7,8 +7,99 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  // Neon's pooled connection (PgBouncer) goes in DATABASE_URL for normal
+  // query traffic; migrations/introspection need a direct, unpooled
+  // connection, since DDL over a transaction pooler is unreliable.
+  directUrl = env("DIRECT_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Auth: standard NextAuth.js Prisma adapter models (User/Account/Session/
+// VerificationToken — field names and shape follow @auth/prisma-adapter's
+// documented schema so the adapter works unmodified), plus the clinic-staff
+// role and tenant link this app actually needs on top of that.
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN
+  AGENT
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  role          UserRole  @default(AGENT)
+  /** bcrypt hash, never the plaintext password. Nullable — see the
+   * migration note in prisma/schema.prisma history: adding a NOT NULL
+   * column to a non-empty `users` table needs a default Postgres can
+   * backfill with, and there's no sane real password default. Every path
+   * that creates or authenticates a user (lib/auth.ts's seed fallback,
+   * app/actions/users.ts's createUser) always sets a real bcrypt hash, so
+   * this is `null` only for a row that predates this column and hasn't
+   * been touched since. */
+  password      String?
+
+  // Nullable: a user can exist (e.g. mid onboarding) before being assigned
+  // to a clinic. Every clinic-scoped query still MUST filter by clinicId.
+  clinicId String?
+  clinic   Clinic? @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+
+  accounts       Account[]
+  sessions       Session[]
+  treatmentPlans TreatmentPlan[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicId])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
 }
 
 // ---------------------------------------------------------------------------
@@ -19,31 +110,55 @@ datasource db {
 // ---------------------------------------------------------------------------
 
 model Clinic {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  logoUrl   String?
+  id         String   @id @default(cuid())
+  name       String
+  slug       String   @unique
+  logoUrl    String?
   brandColor String? // hex, used to theme the exported PDF offer
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  // SAAS-04: the offer's cover-page attribution ("Prepared by {agentName}
+  // for Dr. {doctorName}") used to live only in the Zustand offer-builder
+  // store, persisted to one browser's `localStorage` — two agents at the
+  // same clinic could show different attributions, and it vanished if
+  // storage was ever cleared. Clinic-level, so every export from every
+  // signed-in member of this clinic agrees, and it survives independently
+  // of any one browser. `agentName` keeps the same default the old
+  // Zustand `initialState.agentName` used, so an unconfigured clinic's
+  // first export looks identical to before this migration.
+  agentName  String    @default("Medical Coordinator")
+  doctorName String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
 
+  users          User[]
   patients       Patient[]
   treatmentPlans TreatmentPlan[]
+  catalogItems   CatalogItem[]
 
   @@map("clinics")
 }
 
 model Patient {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   clinicId    String
-  clinic      Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clinic      Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   firstName   String
   lastName    String
   email       String?
   phone       String?
+  /** Clinic-assigned case reference — matches `PatientDetails.caseId` in the
+   * app's own types, shown on the proposal and in the history list. */
+  caseId      String?
   dateOfBirth DateTime?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  // SEC-07: soft-delete support. Nothing writes this yet — there's no
+  // standalone "delete a patient" action in this app today (a `Patient`
+  // is only ever removed as a side effect of its treatment plans, and
+  // `deleteTreatmentPlan` deliberately leaves the `Patient` row behind
+  // regardless) — this column exists so that feature, whenever it's
+  // built, has somewhere to record it without another migration.
+  deletedAt DateTime?
 
   treatmentPlans TreatmentPlan[]
 
@@ -73,15 +188,20 @@ model TreatmentPlan {
   patientId String
   patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
+  // The coordinator/doctor who created this plan. Restrict (not Cascade) —
+  // a staff member leaving must not delete the clinic's treatment history.
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
   title    String
   status   PlanStatus @default(DRAFT)
   currency Currency   @default(GBP)
 
   // All monetary values are stored in minor units (e.g. pence, cents).
-  subtotalMinor         Int @default(0)
-  headlineDiscountMinor Int @default(0) // the discount advertised to the patient
+  subtotalMinor          Int @default(0)
+  headlineDiscountMinor  Int @default(0) // the discount advertised to the patient
   effectiveDiscountMinor Int @default(0) // the discount actually realized after exclusions/floors
-  totalMinor            Int @default(0)
+  totalMinor             Int @default(0)
 
   validUntil DateTime?
   notes      String?
@@ -89,11 +209,21 @@ model TreatmentPlan {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  visits      TreatmentVisit[]
-  planTeeth   PlanTooth[]
+  // SEC-07: soft delete. `deleteTreatmentPlan` (app/actions/treatments.ts)
+  // now sets this instead of running a real `DELETE` — a plan's full
+  // history (visits, teeth, priced procedures) is medical + financial
+  // data, and the previous hard cascade destroyed all of it with no
+  // record it ever existed. Every read path that lists or looks up a
+  // plan filters `deletedAt: null`; nothing un-sets it — there's no
+  // "restore" feature yet, only retained-but-hidden data for compliance.
+  deletedAt DateTime?
+
+  visits    TreatmentVisit[]
+  planTeeth PlanTooth[]
 
   @@index([clinicId])
   @@index([patientId])
+  @@index([userId])
   @@map("treatment_plans")
 }
 
@@ -115,8 +245,8 @@ model TreatmentVisit {
 
   procedures ToothProcedure[]
 
-  @@index([treatmentPlanId])
   @@unique([treatmentPlanId, visitNumber])
+  @@index([treatmentPlanId])
   @@map("treatment_visits")
 }
 
@@ -192,4 +322,82 @@ model ToothProcedure {
   @@index([planToothId])
   @@index([treatmentVisitId])
   @@map("tooth_procedures")
+}
+
+// ---------------------------------------------------------------------------
+// Procedure catalog — not wired into TreatmentPlan/PlanTooth/ToothProcedure
+// or the offer builder itself yet, but it IS clinic-scoped (SEC-06):
+// `name`/`priceMinor` deliberately don't reuse the visit line-item shape
+// above — this is a *price list* (what the clinic could charge for a
+// treatment), not a billed line item on a specific plan.
+// ---------------------------------------------------------------------------
+
+// `visualType` is a plain String, not the existing ProcedureType/ToothCondition
+// enums — it's the small "crown"/"veneer"/"implant"/"rootcanal"/"filling"/
+// "none" vocabulary the odontogram's own visual flags use (lib/fdi/tooth-visuals.ts's
+// TreatmentKey), not a billing code. Kept untyped at the schema level so the
+// catalog UI can validate/extend that vocabulary without a migration.
+model CatalogItem {
+  id         String @id @default(cuid())
+  name       String
+  priceMinor Int
+  currency   String @default("GBP")
+  visualType String
+
+  // Nullable rather than required: `db push` can't backfill a NOT NULL
+  // foreign key onto existing rows with a sane default (unlike `currency`
+  // above, there's no single right clinic to assume). Every catalog row
+  // that predates this column is backfilled to the one clinic that exists
+  // today as a one-time data fix alongside this migration — see the
+  // rollout note in app/actions/catalog.ts — so `clinicId` is nullable at
+  // the schema level only to make the migration itself safe, not because a
+  // null clinic is a state the app is meant to keep producing going forward.
+  clinicId String?
+  clinic   Clinic? @relation(fields: [clinicId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicId])
+  @@map("catalog_items")
+}
+
+// ---------------------------------------------------------------------------
+// SEC-07: append-only compliance trail — who did what to which record, when.
+// `userId`/`clinicId` are deliberately plain scalars, not `@relation`
+// foreign keys: an audit log's entire purpose is to outlive the actor and
+// survive account/tenant lifecycle events, so a write here must never be
+// blocked by, or cascade away with, a `User` (or `Clinic`) row being
+// deleted later — the same reasoning `TreatmentPlan.user` uses `Restrict`
+// for, taken one step further. See lib/audit.ts for the (best-effort,
+// non-blocking) write path.
+// ---------------------------------------------------------------------------
+model AuditLog {
+  id     String @id @default(cuid())
+  userId String
+  // Every other tenant-owned model in this schema is clinicId-scoped (see
+  // the multi-tenancy note above `model Clinic`) — an audit trail is at
+  // least as sensitive as the records it describes, so it follows the same
+  // rule even though this task's own spec didn't list it explicitly.
+  clinicId String
+
+  // e.g. "CREATE" / "UPDATE" / "SOFT_DELETE" / "EXPORT_PDF" — plain String,
+  // not an enum: an audit log should never fail to record an action just
+  // because its `action`/`entityType` vocabulary hasn't been migrated in
+  // yet, the way a strict Postgres enum would force.
+  action     String
+  entityType String
+  entityId   String
+
+  // Structured metadata (e.g. { newStatus: "SENT" }, { patientName }) —
+  // Postgres/Prisma's native `Json` type, so callers pass a plain object
+  // and readers get one back, no manual JSON.stringify/parse at each site.
+  details Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([clinicId])
+  @@index([entityType, entityId])
+  @@index([userId])
+  @@map("audit_logs")
 }
