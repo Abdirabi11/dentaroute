@@ -19,6 +19,15 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: __dirname,
   },
+  // Keeps these out of the server bundle Next traces for each route/Server
+  // Action, instead letting Node `require` them normally at runtime —
+  // needed for @prisma/client's compiled query-engine binary (see
+  // prisma/schema.prisma's `binaryTargets`), which Next's bundler can't
+  // usefully process. `bcryptjs` here, not `bcrypt`: this project depends
+  // on `bcryptjs` (a pure-JS implementation, no native binary) — `bcrypt`
+  // isn't installed, and listing a package that's never imported wouldn't
+  // do anything.
+  serverExternalPackages: ["@prisma/client", "bcryptjs"],
   async headers() {
     return [
       {

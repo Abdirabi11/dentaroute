@@ -4,6 +4,17 @@
 generator client {
   provider = "prisma-client"
   output   = "../app/generated/prisma"
+  // "native" keeps local dev/builds working on whatever OS runs them;
+  // "rhel-openssl-3.0.x" is Vercel's serverless Lambda runtime (Amazon
+  // Linux 2023, OpenSSL 3.0) — without it, `prisma generate` never
+  // produces that engine binary, and Next's file tracing has nothing to
+  // bundle for it. Needed even with the `@prisma/adapter-pg` driver
+  // adapter (lib/db.ts): the adapter replaces the connection/transport
+  // layer, not the query engine binary this project's Prisma version
+  // still uses for query compilation — the "could not locate the Query
+  // Engine for runtime rhel-openssl-3.0.x" error is Prisma's own library
+  // engine failing to find exactly this file.
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
