@@ -20,7 +20,7 @@ const FIELD_INPUT =
 
 export function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@clinic.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -94,10 +94,6 @@ export function LoginForm() {
           {isSubmitting ? "Signing in…" : "Sign In"}
         </button>
       </form>
-
-      <div className="mt-6 rounded-xl border border-dashed border-slate-200 bg-navy-50 px-4 py-3 text-center text-[11px] font-medium text-slate-500">
-        Demo credentials — admin@clinic.com / password123
-      </div>
     </div>
   );
 }
