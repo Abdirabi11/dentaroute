@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { createUser, deleteUser, updateUserPassword, type AdminUserSummary } from "@/app/actions/users";
-import type { UserRole } from "@/app/generated/prisma/enums";
+import type { UserRole } from "@prisma/client";
 
 const ROLE_STYLE: Record<string, string> = {
   ADMIN: "border-gold-400/60 bg-[#FBF4E4] text-[#7A5A1E]",

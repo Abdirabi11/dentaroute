@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { UserRole } from "@/app/generated/prisma/enums";
+import { UserRole } from "@prisma/client";
 
 export interface SessionUser {
   id: string;

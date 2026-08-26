@@ -3,7 +3,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { PlanStatus, UserRole } from "@/app/generated/prisma/enums";
+import { PlanStatus, UserRole } from "@prisma/client";
 
 export interface StatusCount {
   status: PlanStatus;

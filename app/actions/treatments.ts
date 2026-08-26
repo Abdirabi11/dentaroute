@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { calculatePricing } from "@/lib/pricing";
-import { UserRole } from "@/app/generated/prisma/enums";
+import { UserRole } from "@prisma/client";
 import { HISTORY_PAGE_SIZE } from "@/lib/pagination";
 import { requireSessionUser, type SessionUser } from "@/lib/session";
 import { logAuditEvent } from "@/lib/audit";

@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/lib/session";
-import { UserRole } from "@/app/generated/prisma/enums";
+import { UserRole } from "@prisma/client";
 import { createSafeAction } from "@/lib/safe-action";
 import { createUserSchema, updateUserPasswordSchema, deleteUserSchema } from "@/lib/validation/user-schema";
 

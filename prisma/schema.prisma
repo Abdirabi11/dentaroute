@@ -2,8 +2,18 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  // The generator this project used before this fix, "prisma-client" (a
+  // newer, ESM-first generator), *requires* an explicit `output` — it has
+  // no default location and, unlike the classic generator below, will
+  // never populate `node_modules/@prisma/client` for a bare `import
+  // "@prisma/client"` to resolve against, confirmed by actually running
+  // `prisma generate` with `output` removed and no provider change:
+  // `Error: An output path is required for the "prisma-client" generator`.
+  // "prisma-client-js" is the classic generator every "standard Prisma +
+  // Vercel" setup and Prisma's own NFT-compatibility guarantees assume —
+  // it's the one that defaults to `node_modules/@prisma/client` and
+  // resolves to the plain `@prisma/client` import as documented.
+  provider = "prisma-client-js"
   // "native" keeps local dev/builds working on whatever OS runs them;
   // "rhel-openssl-3.0.x" is Vercel's serverless Lambda runtime (Amazon
   // Linux 2023, OpenSSL 3.0) — without it, `prisma generate` never

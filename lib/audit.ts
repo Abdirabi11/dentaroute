@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import type { Prisma } from "@/app/generated/prisma/client";
+import type { Prisma } from "@prisma/client";
 
 /** Kept as string unions (not the Prisma `AuditLog.action`/`entityType`
  * columns' own type, since those are plain `String` in the schema — see

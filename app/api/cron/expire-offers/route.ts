@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
-import { PlanStatus } from "@/app/generated/prisma/enums";
+import { PlanStatus } from "@prisma/client";
 
 // Prisma's driver adapter needs Node APIs, same reasoning as the PDF
 // export routes.
