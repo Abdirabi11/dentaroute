@@ -49,9 +49,13 @@ const CHART_H = TOOTH_H * 2 + MIDLINE_BAND;
  * page. These are PDF-only, defined here rather than in `lib/fdi`, since
  * that module is shared with the (untouched, per this task) web chart —
  * changing a shared constant would silently reskin the web app too.
+ *
+ * Crown is the one exception: it intentionally matches the web chart's
+ * exact light-blue (`crownFill`/`crownStroke` in tooth-visuals.ts) rather
+ * than a print-saturated tone, at product request.
  */
-const PDF_CROWN_FILL = "#F0C331";
-const PDF_CROWN_STROKE = "#8A5A00";
+const PDF_CROWN_FILL = "#DEF0F7";
+const PDF_CROWN_STROKE = "#0B1F3A";
 const PDF_IMPLANT_FILL = "#0F6B6D";
 const PDF_IMPLANT_STROKE = "#073C3D";
 const PDF_ABUTMENT_FILL = "#3FA8AA";
@@ -64,6 +68,18 @@ const PDF_MISSING_STROKE = "#7C8AA0";
 
 /** Which state of the mouth this chart draws — see `PdfTooth`'s flag choice. */
 export type ChartPdfViewType = "pre" | "plan";
+
+/**
+ * Procedure types that fully cap or replace the tooth surface — checked
+ * directly against `tooth.procedures` (rather than only the derived
+ * `ToothFlags`) so the "hide everything underneath" bypass below is airtight
+ * regardless of how conditions/procedures combine upstream. Typed as
+ * `string[]`, not `ProcedureType[]`: this schema has no distinct "PONTIC"
+ * procedure type (see `ProcedureType` in lib/types.ts) — a bridge's
+ * replacement tooth is charted here as a `BRIDGE` procedure, which is the
+ * closest real equivalent and is included instead.
+ */
+const RESTORATION_PROCEDURE_TYPES: string[] = ["CROWN", "VENEER", "IMPLANT", "BRIDGE"];
 
 /** Legend entries in display order per view — swatch colors match the
  * high-contrast fills above so the legend and the teeth never disagree. */
@@ -211,6 +227,26 @@ function PdfTooth({
   const crownStroke = flags.crown ? PDF_CROWN_STROKE : visual.crownStroke;
   const crownStrokeWidth = flags.crown ? 1.8 : visual.crownStrokeWidth;
 
+  // Strict bypass: a Crown, Veneer, Implant or Bridge *planned* on this
+  // tooth is a major restoration that clinically replaces or fully caps the
+  // surface — any smaller condition/procedure marker sitting underneath it
+  // must never render, or it shows through/around the bigger restoration as
+  // a stray colored dot (the implant fixture's own teal abutment/threads
+  // being the recurring offender). Checked only for the "Proposed Treatment
+  // Plan" page (`viewType === "plan"`) — the "Current Clinical Condition"
+  // page must keep showing today's real, already-existing state even when a
+  // crown/veneer is merely *planned*, not yet placed, so a not-yet-done
+  // procedure must never suppress a marker there.
+  const hasRestoration =
+    viewType === "plan" &&
+    (tooth?.procedures ?? []).some((p) => RESTORATION_PROCEDURE_TYPES.includes(p.procedureType));
+
+  // `flags.implant` is deliberately excluded from `hasMajorRestoration` —
+  // that flag is what draws the abutment/threads in the first place, so it
+  // can't also be the thing that hides them.
+  const hasMajorRestoration = flags.crown || flags.veneer || hasRestoration;
+  const hidesFillingMarker = hasMajorRestoration || flags.implant;
+
   return (
     <G>
       <G transform={`translate(${x},${y})`}>
@@ -220,10 +256,20 @@ function PdfTooth({
               {flags.implant ? (
                 <G>
                   <Path d={SCREW_PATH} fill={PDF_IMPLANT_FILL} stroke={PDF_IMPLANT_STROKE} strokeWidth={1.1} />
-                  {IMPLANT_THREADS.map((t, i) => (
-                    <Path key={i} d={t.d} fill="none" stroke={PDF_IMPLANT_STROKE} strokeWidth={1} />
-                  ))}
-                  <Path d={ABUTMENT_PATH} fill={PDF_ABUTMENT_FILL} stroke={PDF_IMPLANT_STROKE} strokeWidth={1} />
+                  {/* An implant-supported crown or veneer hides the fixture's
+                      abutment/threads clinically — they sit right at the
+                      gumline (y 52-63), the same band the crown shape starts
+                      from, so once a crown or veneer is planned on top these
+                      would otherwise show as stray teal "dots" poking
+                      through/around the restoration. */}
+                  {!hasMajorRestoration ? (
+                    <G>
+                      {IMPLANT_THREADS.map((t, i) => (
+                        <Path key={i} d={t.d} fill="none" stroke={PDF_IMPLANT_STROKE} strokeWidth={1} />
+                      ))}
+                      <Path d={ABUTMENT_PATH} fill={PDF_ABUTMENT_FILL} stroke={PDF_IMPLANT_STROKE} strokeWidth={1} />
+                    </G>
+                  ) : null}
                 </G>
               ) : (
                 shape.roots.map((d, i) => (
@@ -233,7 +279,10 @@ function PdfTooth({
 
               <Path d={shape.crown} fill={crownFill} stroke={crownStroke} strokeWidth={crownStrokeWidth} />
               {flags.crown ? (
-                <Ellipse cx={15} cy={68} rx={3.4} ry={7} fill="rgba(255,255,255,.55)" transform="rotate(-14 15 68)" />
+                // Opacity matches the web chart's shine highlight exactly
+                // (RealisticChart.tsx) — a dimmer PDF-only value here made
+                // the print crown look flatter/duller than the screen one.
+                <Ellipse cx={15} cy={68} rx={3.4} ry={7} fill="rgba(255,255,255,.85)" transform="rotate(-14 15 68)" />
               ) : null}
 
               {shape.canals.map((d, i) => (
@@ -258,10 +307,14 @@ function PdfTooth({
                 <Path d={shape.crown} fill={PDF_VENEER_FILL} stroke={PDF_VENEER_STROKE} strokeWidth={2.4} />
               ) : null}
 
-              {flags.filling ? (
+              {flags.filling && !hidesFillingMarker ? (
                 // react-pdf's SVG subset has no pattern-fill support, so the
                 // web chart's diagonal hatch becomes a flat (but bolder,
-                // print-legible) tint here instead.
+                // print-legible) tint here instead. Suppressed once a Crown,
+                // Veneer or Implant is also planned on this tooth — those
+                // restorations render last in this same tree and fully cap
+                // the surface, so a filling marker drawn afterwards would
+                // otherwise sit on top of (not under) the bigger restoration.
                 <G>
                   <Path d={shape.crown} fill={PDF_FILLING_TINT} />
                   <Circle cx={20} cy={76} r={5} fill={PDF_FILLING_MARKER} stroke={PDF_FILLING_MARKER_STROKE} strokeWidth={1.1} />

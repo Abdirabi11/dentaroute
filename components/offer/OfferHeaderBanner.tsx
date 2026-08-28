@@ -124,7 +124,7 @@ export function OfferHeaderBanner() {
         <div className="flex flex-col items-end gap-2.5">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-4 py-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-mint-300" />
-            <span className="text-[11px] font-semibold uppercase tracking-[.16em] text-white/80">Personalised offer</span>
+            <span className="text-[11px] font-semibold uppercase tracking-[.16em] text-white/80">Personalised care proposal</span>
           </span>
           <div className="flex items-center gap-2">
             <button

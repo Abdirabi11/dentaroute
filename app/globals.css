@@ -79,3 +79,24 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* react-phone-number-input (components/offer/PatientForm.tsx): strip its
+ * default boxed look so the phone field blends into the Patient Record
+ * form's borderless "cell" style instead of drawing a second nested input
+ * box — `.PhoneInputInput` is the library's own class name on the underlying
+ * <input>, not a Tailwind utility, so it's targeted here rather than via a
+ * className prop the library doesn't expose a pass-through for. */
+.dental-phone-input.PhoneInput {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dental-phone-input .PhoneInputCountry {
+  margin-right: 0;
+}
+.dental-phone-input .PhoneInputCountrySelect {
+  cursor: pointer;
+}
+.dental-phone-input .PhoneInputInput {
+  @apply w-full border-0 bg-transparent p-0 text-[17px] font-bold tabular-nums tracking-[-.01em] text-navy-800 placeholder:font-medium placeholder:text-slate-300 focus:outline-none;
+}

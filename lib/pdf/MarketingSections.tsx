@@ -18,8 +18,14 @@ const styles = StyleSheet.create({
   vipTitle: { fontSize: 12, fontFamily: "Helvetica-Bold", color: COLOR.navy },
   vipBody: { fontSize: 10.5, color: COLOR.muted, marginTop: 2 },
   hotelHero: { width: "100%", height: 280, borderRadius: 16, marginBottom: 16 },
-  hotelRow: { flexDirection: "row", gap: 16 },
-  hotelThumb: { flex: 1, height: 175, borderRadius: 16 },
+  // `flex: 1` on a react-pdf `<Image>` doesn't reliably stretch it to fill
+  // the row — without an explicit width it falls back to a small intrinsic
+  // size, which is why the second/third photos rendered too small. Explicit
+  // percentage widths (the same pattern PatientRecordsPage.tsx already uses
+  // for its 2-up image grid) size every thumbnail the same, deliberately,
+  // rather than leaving it to flex-grow.
+  hotelRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between" },
+  hotelThumb: { width: "48%", height: 210, borderRadius: 16 },
 });
 
 function PdfImageSlot({ relPath, style }: { relPath: string; style: Record<string, unknown> }) {
@@ -43,8 +49,11 @@ function PdfImageSlot({ relPath, style }: { relPath: string; style: Record<strin
 function PageFooter({ clinicName, page }: { clinicName: string; page: string }) {
   return (
     <View style={s.footer} fixed>
-      <Text>{clinicName} · This treatment plan is an estimate and may change following clinical review.</Text>
-      <Text render={({ pageNumber, totalPages }) => `${page} · ${pageNumber} / ${totalPages}`} />
+      <Text style={s.footerNote}>
+        {clinicName} · This treatment plan is an estimate based on the information provided and is subject to
+        confirmation following in-person clinical examination.
+      </Text>
+      <Text style={s.footerPage} render={({ pageNumber, totalPages }) => `${page} · ${pageNumber} / ${totalPages}`} />
     </View>
   );
 }

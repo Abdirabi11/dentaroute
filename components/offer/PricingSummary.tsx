@@ -39,7 +39,7 @@ export function PricingSummary() {
 
         <div className="flex items-baseline justify-between border-b border-white/15 py-3.5">
           <span className="flex items-center gap-2.5 text-sm font-medium text-white/70">
-            Discount
+            Applied Discount
             <span className="rounded-full border border-mint-300/30 bg-mint-300/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-mint-300">
               {headlineDiscountPercent}%
             </span>
@@ -58,7 +58,7 @@ export function PricingSummary() {
 
         <div className="flex items-end justify-between gap-4 pt-5">
           <span className="flex flex-col gap-1">
-            <span className="text-xs font-bold uppercase tracking-[.2em] text-white/50">Final Total</span>
+            <span className="text-xs font-bold uppercase tracking-[.2em] text-white/50">Estimated Total</span>
             <span className="text-[11px] font-medium text-white/40">All discounts applied</span>
           </span>
           <span className="text-[40px] font-black leading-none tracking-[-.03em] tabular-nums text-gold-300">

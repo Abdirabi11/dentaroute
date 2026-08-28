@@ -121,7 +121,7 @@ export function PaymentPolicy() {
         ))}
       </div>
       <div className="mt-7 flex items-center justify-between gap-4 border-t border-white/15 pt-5">
-        <span className="text-xs font-semibold uppercase tracking-[.14em] text-white/45">Offer valid</span>
+        <span className="text-xs font-semibold uppercase tracking-[.14em] text-white/45">Plan valid</span>
         <span className="text-sm font-bold text-white">30 days</span>
       </div>
     </section>

@@ -4,7 +4,7 @@ import { BeforeAfterPage, VipPackagePage } from "@/lib/pdf/MarketingSections";
 import { PatientRecordsPage } from "@/lib/pdf/PatientRecordsPage";
 import { COLOR, s } from "@/lib/pdf/theme";
 import { calculatePricing, formatMinor } from "@/lib/pricing";
-import { PROCEDURE_LABELS } from "@/lib/procedure-labels";
+import { groupProcedureLineItems, type ProcedureLineItem } from "@/lib/treatment-schedule";
 import type { Currency, PatientDetails, PatientMediaItem, PlanTooth, Visit } from "@/lib/types";
 
 const styles = StyleSheet.create({
@@ -27,20 +27,18 @@ const styles = StyleSheet.create({
   coverFooterRight: { alignItems: "flex-end" },
   coverPreparedBy: { fontSize: 15, fontFamily: "Helvetica-Bold", color: COLOR.white, marginTop: 5, textAlign: "right" },
 
-  /* ── Patient info — editorial list, not a grid of boxes ─────────────── */
+  /* ── Patient info — a wrapping grid of modern "cards", not a list ───── */
   patientTitleRule: { width: 48, height: 1.5, backgroundColor: COLOR.gold, marginBottom: 26 },
-  infoList: { marginTop: 2 },
-  infoRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
-    paddingVertical: 17,
-    borderBottomWidth: 1,
-    borderBottomColor: COLOR.hairline,
+  infoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  infoCard: {
+    width: "31%",
+    backgroundColor: "#f8fafc",
+    borderRadius: 6,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
-  infoRowLast: { borderBottomWidth: 0 },
-  infoLabel: { fontSize: 9.5, color: COLOR.gold, textTransform: "uppercase", letterSpacing: 2.2 },
-  infoValue: { fontSize: 15, fontFamily: "Helvetica", color: COLOR.navy },
+  infoLabel: { fontSize: 9, color: COLOR.gold, textTransform: "uppercase", letterSpacing: 1.8, marginBottom: 6 },
+  infoValue: { fontSize: 14, fontFamily: "Helvetica-Bold", color: COLOR.navy },
 
   /* ── Chart ───────────────────────────────────────────────────────────── */
   chartSectionTitle: { fontSize: 14, fontFamily: "Helvetica-Bold", color: COLOR.navy, marginBottom: 4 },
@@ -76,10 +74,23 @@ const styles = StyleSheet.create({
     borderBottomColor: COLOR.hairline,
   },
   tableRowAlt: { backgroundColor: COLOR.enamel },
-  colTooth: { width: "10%", fontSize: 10.5 },
-  colProcedure: { width: "48%", fontSize: 10.5 },
-  colQty: { width: "12%", fontSize: 10.5, textAlign: "center" },
-  colPrice: { width: "30%", fontSize: 10.5, textAlign: "right", fontFamily: "Helvetica-Bold" },
+  // Widened from the old single-tooth-number column (10%) — this now holds
+  // a formatted tooth-range string (e.g. "11-18, 21-28") that can run
+  // considerably longer than one two-digit FDI number, especially for a
+  // full-mouth procedure like Scale & Polish. `paddingRight` is the fix for
+  // the column visually bleeding into `colProcedure` immediately to its
+  // right — with no gutter between two adjacent, left-aligned text columns,
+  // a wrapped tooth-range's last line could sit flush against the next
+  // column's first word (e.g. "45" against "Implant") with nothing to
+  // read as a column break.
+  colTeeth: { width: "35%", fontSize: 10.5, flexWrap: "wrap", paddingRight: 10 },
+  colProcedure: { width: "40%", fontSize: 10.5, flexWrap: "wrap", paddingRight: 10 },
+  colQty: { width: "10%", fontSize: 10.5, textAlign: "center" },
+  // Renamed from `colPrice`: this is now a summed line total across every
+  // tooth in the group, not one line item's unit price. Narrowed to 15% to
+  // make room for `colTeeth`'s 22% -> 35% widening above — 35 + 40 + 10 + 15
+  // still totals 100%.
+  colTotal: { width: "15%", fontSize: 10.5, textAlign: "right", fontFamily: "Helvetica-Bold" },
   headerCell: {
     fontFamily: "Helvetica-Bold",
     fontSize: 9,
@@ -133,8 +144,11 @@ interface OfferDocumentProps {
 function PageFooter({ clinicName, page }: { clinicName: string; page: string }) {
   return (
     <View style={s.footer} fixed>
-      <Text>{clinicName} · This treatment plan is an estimate and may change following clinical review.</Text>
-      <Text render={({ pageNumber, totalPages }) => `${page} · ${pageNumber} / ${totalPages}`} />
+      <Text style={s.footerNote}>
+        {clinicName} · This treatment plan is an estimate based on the information provided and is subject to
+        confirmation following in-person clinical examination.
+      </Text>
+      <Text style={s.footerPage} render={({ pageNumber, totalPages }) => `${page} · ${pageNumber} / ${totalPages}`} />
     </View>
   );
 }
@@ -168,9 +182,12 @@ export function OfferDocument({
   const pricing = calculatePricing({ teeth, currency, headlineDiscountPercent });
   const sortedVisits = [...visits].sort((a, b) => a.visitNumber - b.visitNumber);
   const patientName = `${patient.firstName} ${patient.lastName}`.trim();
+  // `doctorName` may already come prefixed with "Dr." from settings —
+  // avoid rendering "for Dr. Dr. Nilgun".
+  const docPrefix = doctorName.startsWith("Dr.") ? "" : "Dr. ";
 
   return (
-    <Document title={`${clinicName} — Treatment Offer for ${patientName}`}>
+    <Document title={`${clinicName} — Treatment Plan for ${patientName}`}>
       {/* Page 1 — Cover */}
       <Page size="A4" style={s.coverPage}>
         <View style={styles.coverTop}>
@@ -180,7 +197,7 @@ export function OfferDocument({
         <View style={styles.coverBody}>
           <Text style={styles.coverClinicName}>{clinicName}</Text>
           <View style={styles.coverRule} />
-          <Text style={styles.coverSubtitle}>Bespoke Treatment Proposal</Text>
+          <Text style={styles.coverSubtitle}>Personalised Treatment Proposal</Text>
         </View>
 
         <View style={styles.coverFooter}>
@@ -193,7 +210,7 @@ export function OfferDocument({
               <Text style={styles.coverFooterLabel}>Prepared by</Text>
               <Text style={styles.coverPreparedBy}>
                 {agentName}
-                {doctorName ? ` for Dr. ${doctorName}` : ""}
+                {doctorName ? ` for ${docPrefix}${doctorName}` : ""}
               </Text>
             </View>
           </View>
@@ -204,15 +221,15 @@ export function OfferDocument({
         </View>
       </Page>
 
-      {/* Page 2 — Patient information: an editorial label/value list, not a
-          grid of boxes — thin hairline dividers and generous padding read
-          like a luxury invoice rather than a spreadsheet. */}
+      {/* Page 2 — Patient information: a wrapping grid of soft "cards"
+          rather than a plain list — react-pdf has no CSS grid, so this is
+          plain flexbox with flexWrap. */}
       <Page size="A4" style={s.contentPage}>
         <PageHeader clinicName={clinicName} label="Patient Information" />
         <Text style={s.sectionTitle}>Patient Details</Text>
         <View style={styles.patientTitleRule} />
 
-        <View style={styles.infoList}>
+        <View style={styles.infoGrid}>
           {(
             [
               ["Case ID", patient.caseId || "—"],
@@ -223,8 +240,8 @@ export function OfferDocument({
               ["Email", patient.email || "—"],
               ["Phone", patient.phone || "—"],
             ] as const
-          ).map(([label, value], i, arr) => (
-            <View key={label} style={[styles.infoRow, i === arr.length - 1 ? styles.infoRowLast : undefined]}>
+          ).map(([label, value]) => (
+            <View key={label} style={styles.infoCard}>
               <Text style={styles.infoLabel}>{label}</Text>
               <Text style={styles.infoValue}>{value}</Text>
             </View>
@@ -262,13 +279,14 @@ export function OfferDocument({
         <PageHeader clinicName={clinicName} label="Treatment Schedule" />
         <Text style={s.sectionTitle}>Treatment Schedule</Text>
         {sortedVisits.map((visit) => {
-          const lineItems = teeth.flatMap((tooth) =>
+          const lineItems: ProcedureLineItem[] = teeth.flatMap((tooth) =>
             tooth.procedures
               .filter((p) => p.visitNumber === visit.visitNumber)
               .map((p) => ({ ...p, fdiNumber: tooth.fdiNumber })),
           );
           if (lineItems.length === 0) return null;
           const visitTotalMinor = lineItems.reduce((sum, i) => sum + i.unitPriceMinor * i.quantity, 0);
+          const groupedRows = groupProcedureLineItems(lineItems);
 
           return (
             <View key={visit.visitNumber} style={styles.visitBlock} wrap={false}>
@@ -277,21 +295,17 @@ export function OfferDocument({
                 <Text style={styles.visitSubtotal}>{formatMinor(visitTotalMinor, currency)}</Text>
               </View>
               <View style={styles.tableHeader}>
-                <Text style={[styles.colTooth, styles.headerCell]}>Tooth</Text>
+                <Text style={[styles.colTeeth, styles.headerCell]}>Teeth</Text>
                 <Text style={[styles.colProcedure, styles.headerCell]}>Procedure</Text>
                 <Text style={[styles.colQty, styles.headerCell]}>Qty</Text>
-                <Text style={[styles.colPrice, styles.headerCell]}>Price</Text>
+                <Text style={[styles.colTotal, styles.headerCell]}>Total</Text>
               </View>
-              {lineItems.map((item, i) => (
-                <View key={item.id} style={[styles.tableRow, i % 2 === 1 ? styles.tableRowAlt : undefined]}>
-                  <Text style={styles.colTooth}>{item.fdiNumber}</Text>
-                  <Text style={styles.colProcedure}>
-                    {item.description || PROCEDURE_LABELS[item.procedureType] || item.procedureType}
-                  </Text>
-                  <Text style={styles.colQty}>{item.quantity}</Text>
-                  <Text style={styles.colPrice}>
-                    {formatMinor(item.unitPriceMinor * item.quantity, currency)}
-                  </Text>
+              {groupedRows.map((row, i) => (
+                <View key={row.key} style={[styles.tableRow, i % 2 === 1 ? styles.tableRowAlt : undefined]}>
+                  <Text style={styles.colTeeth}>{row.teethLabel}</Text>
+                  <Text style={styles.colProcedure}>{row.label}</Text>
+                  <Text style={styles.colQty}>{row.quantity}</Text>
+                  <Text style={styles.colTotal}>{formatMinor(row.totalMinor, currency)}</Text>
                 </View>
               ))}
             </View>
@@ -309,7 +323,7 @@ export function OfferDocument({
           </View>
           {headlineDiscountPercent > 0 ? (
             <View style={styles.summaryRow}>
-              <Text style={styles.summaryLabel}>Discount ({headlineDiscountPercent}%)</Text>
+              <Text style={styles.summaryLabel}>Applied Discount ({headlineDiscountPercent}%)</Text>
               <Text style={styles.summaryValue}>
                 −{formatMinor(pricing.effectiveDiscountMinor, currency)}
               </Text>
@@ -317,11 +331,11 @@ export function OfferDocument({
           ) : null}
           {pricing.effectiveDiscountMinor < pricing.headlineDiscountMinor ? (
             <Text style={styles.exemptNote}>
-              Implants and bone grafts are priced at cost and are not eligible for the discount.
+              Implants and bone grafts are priced at cost and are not eligible for the applied discount.
             </Text>
           ) : null}
           <View style={styles.totalRow}>
-            <Text style={styles.totalLabel}>Total Investment</Text>
+            <Text style={styles.totalLabel}>Estimated Total</Text>
             <Text style={styles.totalValue}>{formatMinor(pricing.totalMinor, currency)}</Text>
           </View>
         </View>

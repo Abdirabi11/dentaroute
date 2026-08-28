@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { createJSONStorage, persist } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { isValidFdiNumber } from "@/lib/fdi/constants";
 import { calculatePricing } from "@/lib/pricing";
@@ -122,6 +122,30 @@ function generateProcedureId(): string {
 function generateMediaId(): string {
   return `media_${Math.random().toString(36).slice(2, 11)}`;
 }
+
+/**
+ * `persist`'s wrapped `set()` writes to storage on *every* state change —
+ * including the synchronous `reset()`/`loadTreatmentPlan()` calls that
+ * `app/(protected)/create/page.tsx` and `ResumeOfferLoader.tsx` deliberately
+ * make in their render bodies (so a descendant never mounts against stale
+ * store state — see those files' own comments). Those calls also run during
+ * SSR, where `localStorage` doesn't exist — the default `createJSONStorage
+ * (() => localStorage)` would reference it unconditionally and throw, which
+ * `persist` swallows into exactly the console warning reported here:
+ * "[zustand persist middleware] Unable to update item 'dental-offer-store'".
+ * Falling back to an inert no-op storage on the server removes that warning
+ * at its source instead of just living with it.
+ */
+const ssrSafeStorage = createJSONStorage(() => {
+  if (typeof window === "undefined") {
+    return {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+    };
+  }
+  return localStorage;
+});
 
 export const useOfferStore = create<OfferState>()(
   persist(
@@ -325,6 +349,24 @@ export const useOfferStore = create<OfferState>()(
     })),
     {
       name: "dental-offer-store",
+      storage: ssrSafeStorage,
+      // Both routes that render `OfferBuilder` (`/create` via `reset()`,
+      // `/create/[id]` via `ResumeOfferLoader`'s `loadTreatmentPlan()`)
+      // already overwrite every persisted field synchronously, in the
+      // render body, before any descendant mounts — that's a deliberate,
+      // authoritative source of truth per those files' own comments, not a
+      // fallback. `persist`'s *own* automatic rehydration-from-storage,
+      // left at its default, runs asynchronously on the client shortly
+      // after the store module loads and is not ordered relative to that
+      // render-body call — when it lost the race and landed *after*
+      // `loadTreatmentPlan()`, it silently overwrote the just-loaded
+      // `patient` (and every other persisted field) with whatever an
+      // earlier session/plan had left in `localStorage`, which is exactly
+      // the "patient details wiped after refreshing /create/[id]" bug.
+      // `skipHydration` turns off that automatic read entirely; since
+      // nothing here ever depends on it (both routes always set correct
+      // state themselves), this closes the race without losing anything.
+      skipHydration: true,
       // Bumped when `PlanTooth.condition` (singular) became `conditions`
       // (array) — `migrate` upgrades anything persisted under the old shape
       // instead of leaving `conditions` undefined and crashing on read.

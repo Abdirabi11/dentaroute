@@ -24,7 +24,11 @@ export function CoverSection() {
   const agentName = useOfferStore((s) => s.agentName);
   const doctorName = useOfferStore((s) => s.doctorName);
   const patientName = `${patient.firstName} ${patient.lastName}`.trim() || "Valued Patient";
-  const preparedByName = doctorName.trim() ? `for Dr. ${doctorName.trim()}` : "";
+  const trimmedDoctorName = doctorName.trim();
+  // `doctorName` may already come prefixed with "Dr." from settings —
+  // avoid rendering "for Dr. Dr. Nilgun".
+  const docPrefix = trimmedDoctorName.startsWith("Dr.") ? "" : "Dr. ";
+  const preparedByName = trimmedDoctorName ? `for ${docPrefix}${trimmedDoctorName}` : "";
   const generatedDate = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -74,7 +78,7 @@ export function CoverSection() {
             </span>
           </div>
           <h1 className="m-0 text-[clamp(44px,6.4vw,84px)] font-black leading-[.96] tracking-[-.03em] text-white [text-wrap:balance]">
-            Bespoke
+            Personalised
             <br />
             Treatment Proposal
           </h1>

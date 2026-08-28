@@ -143,7 +143,7 @@ export function OfferBuilder() {
             disabled={isExporting}
             className="w-full rounded-full bg-navy-800 px-6 py-4 text-sm font-bold uppercase tracking-[.14em] text-white shadow-lux transition hover:bg-navy-700 hover:text-gold-300 disabled:opacity-50"
           >
-            {isExporting ? "Generating…" : "Export Offer PDF"}
+            {isExporting ? "Generating…" : "Export Treatment Plan PDF"}
           </button>
           {exportError ? <p className="mt-2 text-center text-xs text-red-600">{exportError}</p> : null}
         </div>
