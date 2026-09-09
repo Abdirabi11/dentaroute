@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
+import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 
 const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard" },
@@ -59,6 +60,7 @@ export function AppHeader() {
               </Link>
             );
           })}
+          <LanguageSwitcher />
           <ThemeToggle />
           <button
             type="button"
