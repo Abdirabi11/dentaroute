@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { Figtree, Geist_Mono } from "next/font/google";
+import { notFound } from "next/navigation";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages } from "next-intl/server";
 import { SessionProviderWrapper } from "@/components/providers/SessionProviderWrapper";
 import { ThemeProvider } from "@/components/providers/theme-provider";
-import "./globals.css";
+import { routing } from "@/lib/i18n";
+import "@/app/globals.css";
 
 const figtree = Figtree({
   variable: "--font-figtree",
@@ -19,10 +23,22 @@ export const metadata: Metadata = {
   description: "Treatment plan builder and luxury offer PDF exporter",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children, params }: LayoutProps<"/[locale]">) {
+  const { locale } = await params;
+  // With `routing.localePrefix: "never"` (lib/i18n.ts) this segment's value
+  // only ever comes from proxy.ts's own internal rewrite (a negotiated,
+  // always-valid locale), never a raw URL segment — this guard is standard
+  // next-intl/next.js boilerplate belt-and-suspenders, not a route this app
+  // can actually reach today.
+  if (!routing.locales.includes(locale as (typeof routing.locales)[number])) {
+    notFound();
+  }
+
+  const messages = await getMessages();
+
   return (
     <html
-      lang="en"
+      lang={locale}
       // `next-themes` sets `class="dark"` (or leaves it off) via a script
       // that runs before hydration, based on the visitor's saved preference
       // or OS setting — something this server-rendered markup can never
@@ -33,9 +49,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${figtree.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <SessionProviderWrapper>{children}</SessionProviderWrapper>
-        </ThemeProvider>
+        <NextIntlClientProvider messages={messages}>
+          <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+            <SessionProviderWrapper>{children}</SessionProviderWrapper>
+          </ThemeProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

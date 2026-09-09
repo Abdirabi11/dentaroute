@@ -5,7 +5,9 @@
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { withAuth, type NextRequestWithAuth } from "next-auth/middleware";
+import createIntlMiddleware from "next-intl/middleware";
 import { loginRateLimit } from "@/lib/rate-limit";
+import { routing } from "@/lib/i18n";
 
 // `withAuth(options)` returns the actual auth proxy function, bound to our
 // custom sign-in page — a bare `export { default } from "next-auth/middleware"`
@@ -17,6 +19,21 @@ const authMiddleware = withAuth({
     signIn: "/login",
   },
 });
+
+/**
+ * Phase 2: `app/` was migrated to `app/[locale]/...` (`app/api` excepted —
+ * see that folder's own CRITICAL note), so every page request now needs
+ * `intlMiddleware`'s internal rewrite (`/dashboard` -> `/en/dashboard`) to
+ * resolve at all — `localePrefix: "never"` (lib/i18n.ts) keeps that
+ * rewrite invisible to the browser, so every external path this file
+ * already reasons about (`/admin`, `/dashboard`, …) is completely
+ * unaffected. This previously 404'd every route when tried before the
+ * `[locale]` tree existed (see this file's git history) — safe now that
+ * it does.
+ */
+const intlMiddleware = createIntlMiddleware(routing);
+
+const PROTECTED_PATH_PREFIXES = ["/dashboard", "/create", "/settings", "/history", "/treatments", "/admin"];
 
 /**
  * `withAuth` alone only checks *authentication* (is there a valid session?)
@@ -47,18 +64,26 @@ async function guardAdminRoute(req: NextRequest): Promise<NextResponse | null> {
 
 /**
  * Wraps `authMiddleware` with brute-force protection on the credentials
- * login POST and role-gating on `/admin`. Rate limiting runs first and can
- * short-circuit with a 429 before the request ever reaches NextAuth's
- * callback handler (and `authorize()`'s bcrypt compare); the admin guard
- * runs next; every other request — including a login POST that passes the
- * limit, or an admin request that passes the role check — falls through to
- * `authMiddleware` exactly as before. `NextRequest` has no `.ip` in this
+ * login POST, role-gating on `/admin`, and (new in Phase 2) locale
+ * negotiation for every page via `intlMiddleware`. Rate limiting runs
+ * first and can short-circuit with a 429 before the request ever reaches
+ * NextAuth's callback handler (and `authorize()`'s bcrypt compare) — that
+ * branch returns immediately and never touches `intlMiddleware`, since
+ * `/api` isn't part of the `[locale]` tree. For every other request: a
+ * `PROTECTED_PATH_PREFIXES` path still gets exactly the admin-guard +
+ * auth check it always got — an unauthenticated or wrong-role request is
+ * redirected before `intlMiddleware` ever runs — and only an
+ * authenticated request (or any public page, which was never gated here)
+ * falls through to `intlMiddleware`, which every page now needs to
+ * resolve into `app/[locale]/...`. `NextRequest` has no `.ip` in this
  * Next.js version (removed, not just deprecated — confirmed against the
  * bundled type declarations), so the IP comes from `x-forwarded-for`, the
  * mandate's own documented fallback.
  */
 export default async function proxy(req: NextRequestWithAuth, event: NextFetchEvent) {
-  if (req.nextUrl.pathname === "/api/auth/callback/credentials" && req.method === "POST") {
+  const { pathname } = req.nextUrl;
+
+  if (pathname === "/api/auth/callback/credentials" && req.method === "POST") {
     const forwardedFor = req.headers.get("x-forwarded-for");
     const ip = forwardedFor?.split(",")[0]?.trim() || "127.0.0.1";
 
@@ -66,22 +91,29 @@ export default async function proxy(req: NextRequestWithAuth, event: NextFetchEv
     if (!success) {
       return new NextResponse("Too Many Requests", { status: 429 });
     }
+    return NextResponse.next();
   }
 
-  const adminRedirect = await guardAdminRoute(req);
-  if (adminRedirect) return adminRedirect;
+  const isProtectedPath = PROTECTED_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  if (isProtectedPath) {
+    const adminRedirect = await guardAdminRoute(req);
+    if (adminRedirect) return adminRedirect;
 
-  return authMiddleware(req, event);
+    const authResult = await authMiddleware(req, event);
+    if (authResult) return authResult;
+    // Authorized — still falls through to `intlMiddleware` below.
+  }
+
+  return intlMiddleware(req);
 }
 
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/create/:path*",
-    "/settings/:path*",
-    "/history/:path*",
-    "/treatments/:path*",
-    "/admin/:path*",
     "/api/auth/callback/credentials",
+    // Everything except API routes, Next internals, Vercel internals, and
+    // any path with a file extension (static assets) — next-intl's own
+    // recommended pattern, so `intlMiddleware` can negotiate a locale on
+    // every page, public and protected alike.
+    "/((?!api|_next|_vercel|.*\\..*).*)",
   ],
 };
