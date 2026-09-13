@@ -2,15 +2,17 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/lib/session";
 import { logAuditEvent } from "@/lib/audit";
+import { getPresignedDownloadUrl, uploadExportToS3 } from "@/lib/s3";
 
 /**
- * SEC: admin-only, clinic-scoped data export. `requireAdminUser()`
- * (lib/session.ts) re-verifies role against Postgres rather than trusting
- * the JWT session claim — same reasoning as every other RBAC check in this
- * app (see SEC-02 note there) — and is also the only source of `clinicId`,
- * which is deliberately never attached to the session/JWT itself.
+ * SEC: admin-only, clinic-scoped data export, uploaded to S3 behind a
+ * short-lived pre-signed URL rather than streamed inline. `requireAdminUser()`
+ * (lib/session.ts) re-verifies role
+ * against Postgres rather than trusting the JWT session claim, and is also
+ * the only source of `clinicId` — this app's tenancy unit is `Clinic`
+ * (prisma/schema.prisma), never attached to the session/JWT itself.
  */
-export async function GET() {
+export async function POST() {
   let sessionUser;
   try {
     sessionUser = await requireAdminUser();
@@ -59,21 +61,26 @@ export async function GET() {
     return new NextResponse("Clinic not found", { status: 404 });
   }
 
+  const fileName = `${clinic.slug}-data-export-${new Date().toISOString().slice(0, 10)}.json`;
+  const body = Buffer.from(JSON.stringify(clinic, null, 2), "utf-8");
+
+  let downloadUrl: string;
+  try {
+    const key = await uploadExportToS3({ clinicId: clinic.id, fileName, body });
+    downloadUrl = await getPresignedDownloadUrl(key, fileName);
+  } catch (err) {
+    console.error("Failed to upload clinic data export to S3", err);
+    return new NextResponse("Failed to generate export", { status: 502 });
+  }
+
   await logAuditEvent({
     userId: sessionUser.id,
     clinicId: sessionUser.clinicId,
     action: "EXPORT_DATA",
     entityType: "CLINIC",
     entityId: clinic.id,
-    details: { patientCount: clinic.patients.length, userCount: clinic.users.length },
+    details: { patientCount: clinic.patients.length, userCount: clinic.users.length, destination: "s3" },
   });
 
-  const fileName = `${clinic.slug}-data-export-${new Date().toISOString().slice(0, 10)}.json`;
-
-  return new NextResponse(JSON.stringify(clinic, null, 2), {
-    headers: {
-      "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
-    },
-  });
+  return NextResponse.json({ url: downloadUrl, fileName });
 }
