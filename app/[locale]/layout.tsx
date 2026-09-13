@@ -49,7 +49,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
       className={`${figtree.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider locale={locale as (typeof routing.locales)[number]} messages={messages}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <SessionProviderWrapper>{children}</SessionProviderWrapper>
           </ThemeProvider>

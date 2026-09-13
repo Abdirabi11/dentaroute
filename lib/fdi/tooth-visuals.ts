@@ -121,15 +121,20 @@ export function fullFlags(tooth: PlanTooth | undefined): ToothFlags {
 }
 
 /**
- * Treatment Plan tab's pill row and "selected tooth" summary: planned
- * procedures only. `crown`, `implant` and `rootcanal` are shared flag keys
- * between a pre-treatment condition (EXISTING_CROWN, EXISTING_IMPLANT,
- * ROOT_CANAL_TREATED) and a billable procedure (CROWN, IMPLANT, ROOT_CANAL) —
- * `fullFlags` deliberately unions both for the tooth graphic, but that same
- * union must never drive the Treatment Plan tab's buttons/summary, or an
- * *existing* crown charted in Pre-Treatment would show as a *planned* one the
- * instant you switch tabs. `missing` still reads from `conditions`, since
- * Missing is toggled from this tab too and isn't a procedure.
+ * Treatment Plan tab's pill row and "selected tooth" summary, and the
+ * shared source of truth for both the web chart's and the PDF chart's
+ * "Missing" tally: planned procedures only. `crown`, `implant` and
+ * `rootcanal` are shared flag keys between a pre-treatment condition
+ * (EXISTING_CROWN, EXISTING_IMPLANT, ROOT_CANAL_TREATED) and a billable
+ * procedure (CROWN, IMPLANT, ROOT_CANAL) — `fullFlags` deliberately unions
+ * both for the tooth graphic, but that same union must never drive the
+ * Treatment Plan tab's buttons/summary, or an *existing* crown charted in
+ * Pre-Treatment would show as a *planned* one the instant you switch tabs.
+ * `missing` starts from `conditions`, since Missing is toggled from this
+ * tab too and isn't a procedure — but a planned Implant/Crown/Bridge/
+ * Abutment replaces the missing tooth, so it's cleared the same way
+ * `fullFlags` already clears it for the tooth graphic, keeping the
+ * "Missing" count from double-counting a tooth that's about to be filled.
  */
 export function treatmentPlanPanelFlags(tooth: PlanTooth | undefined): ToothFlags {
   const flags = { ...EMPTY_FLAGS };
@@ -139,6 +144,7 @@ export function treatmentPlanPanelFlags(tooth: PlanTooth | undefined): ToothFlag
     const key = PROCEDURE_FLAG[procedure.procedureType];
     if (key) flags[key] = true;
   }
+  if (flags.implant || flags.crown) flags.missing = false;
   return flags;
 }
 

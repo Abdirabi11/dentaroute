@@ -170,8 +170,14 @@ model Patient {
    * app's own types, shown on the proposal and in the history list. */
   caseId      String?
   dateOfBirth DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  /** Patient-reported age at the time the plan was created — matches
+   * `PatientDetails.age` in lib/types.ts. Not derived from `dateOfBirth`,
+   * which nothing in this app currently collects. */
+  age                Int?
+  gender             Gender?
+  countryOfResidence String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   // SEC-07: soft-delete support. Nothing writes this yet — there's no
   // standalone "delete a patient" action in this app today (a `Patient`
@@ -187,6 +193,14 @@ model Patient {
   @@map("patients")
 }
 
+/** Matches `Gender` in lib/types.ts. */
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  UNDISCLOSED
+}
+
 enum PlanStatus {
   DRAFT
   SENT
@@ -199,6 +213,19 @@ enum Currency {
   GBP
   USD
   EUR
+}
+
+// The PDF's language — a choice the agent makes per offer for the patient
+// reading it, entirely independent of the agent's own UI language
+// (next-intl's `routing.locales`, lib/i18n.ts). Deliberately its own enum,
+// not reused from anywhere UI-facing: this app's agents currently only work
+// in English or Turkish, but a patient may need the offer in Arabic — the
+// two lists are allowed to diverge, and this is why they're two separate
+// definitions rather than one shared "supported languages" list.
+enum Locale {
+  EN
+  TR
+  AR
 }
 
 model TreatmentPlan {
@@ -217,6 +244,11 @@ model TreatmentPlan {
   title    String
   status   PlanStatus @default(DRAFT)
   currency Currency   @default(GBP)
+  // The language this specific offer's PDF renders in — chosen by the agent
+  // per offer (see components/offer/PdfLanguagePicker.tsx), not derived from
+  // the agent's own UI language. Every row before this migration defaults
+  // to EN, since no such choice was ever recorded for them.
+  pdfLocale Locale @default(EN)
 
   // All monetary values are stored in minor units (e.g. pence, cents).
   subtotalMinor          Int @default(0)

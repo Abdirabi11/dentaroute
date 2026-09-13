@@ -15,6 +15,7 @@ import {
   deleteTreatmentPlanSchema,
 } from "@/lib/validation/treatment-schema";
 import type { Currency, ToothCondition } from "@/lib/types";
+import type { PdfLocale } from "@/lib/pdf/resolve-locale";
 
 export type SaveTreatmentPlanInput = z.infer<typeof saveTreatmentPlanSchema>;
 
@@ -36,6 +37,13 @@ export interface SavedTreatmentPlanSummary {
    * for a plan saved before this feature existed. Every plan saved from
    * now on always has one — see `saveTreatmentPlan`. */
   validUntil: string | null;
+  /** The language this plan's PDF renders in, chosen by the agent at save
+   * time (not the agent's own UI language) — lowercased from Prisma's
+   * `Locale` enum to match `lib/pdf/resolve-locale.ts`'s convention. The
+   * history page uses this, not the viewing agent's current UI locale, to
+   * build each row's "Download PDF" link — re-downloading an offer must
+   * always reproduce the language it was created in. */
+  pdfLocale: PdfLocale;
 }
 
 /** SAAS-07: a saved offer is valid for 30 days from creation — matches the
@@ -96,6 +104,12 @@ export const saveTreatmentPlan = createSafeAction(
           user: { connect: { id: userId } },
           title,
           currency: offer.currency,
+          // Prisma's `Locale` enum is uppercase (matching every other enum
+          // in this schema); `offer.pdfLocale` is lowercase (matching
+          // `PdfLocale`/BCP-47 convention) — this is the one write-side
+          // boundary where the two meet. `mapTreatmentPlanToOfferData`
+          // lowercases it back on the way out.
+          pdfLocale: offer.pdfLocale.toUpperCase() as "EN" | "TR" | "AR",
           subtotalMinor: pricing.subtotalMinor,
           headlineDiscountMinor: pricing.headlineDiscountMinor,
           effectiveDiscountMinor: pricing.effectiveDiscountMinor,
@@ -109,6 +123,9 @@ export const saveTreatmentPlan = createSafeAction(
               email: offer.patient.email || undefined,
               phone: offer.patient.phone || undefined,
               caseId: offer.patient.caseId || undefined,
+              age: offer.patient.age,
+              gender: offer.patient.gender,
+              countryOfResidence: offer.patient.countryOfResidence || undefined,
             },
           },
           visits: {
@@ -220,6 +237,9 @@ export async function getTreatmentPlans(page = 1): Promise<TreatmentPlansPage> {
       createdAt: plan.createdAt.toISOString(),
       agentName: plan.user.name || plan.user.email || "Unknown",
       validUntil: plan.validUntil ? plan.validUntil.toISOString() : null,
+      // Lowercased from Prisma's `Locale` enum — `include` (not `select`)
+      // above already returns every scalar column, `pdfLocale` included.
+      pdfLocale: plan.pdfLocale.toLowerCase() as PdfLocale,
     })),
     totalCount,
   };

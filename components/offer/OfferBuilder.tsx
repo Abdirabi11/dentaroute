@@ -18,6 +18,10 @@ import { exportOfferPdf } from "@/lib/pdf/export-client";
 const SECTION_LABEL = "mb-3 text-xs font-semibold uppercase tracking-widest text-zinc-400";
 
 export function OfferBuilder() {
+  // The PDF's language is a per-offer choice (PdfLanguagePicker below), not
+  // the agent's own UI language — see lib/store/offer-store.ts's
+  // `pdfLocale` field.
+  const pdfLocale = useOfferStore((s) => s.pdfLocale);
   const patient = useOfferStore((s) => s.patient);
   const currency = useOfferStore((s) => s.currency);
   const headlineDiscountPercent = useOfferStore((s) => s.headlineDiscountPercent);
@@ -86,6 +90,7 @@ export function OfferBuilder() {
         visits,
         teeth: Object.values(teeth),
         media,
+        locale: pdfLocale,
       });
     } catch (err) {
       setExportError(err instanceof Error ? err.message : "Something went wrong");

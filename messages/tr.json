@@ -1,5 +1,214 @@
 {
   "Index": {
     "title": "Avrupa Diş Kliniğine Hoşgeldiniz"
+  },
+  "Navigation": {
+    "dashboard": "Panel",
+    "create": "Teklif Oluştur",
+    "treatments": "Tedaviler",
+    "history": "Geçmiş",
+    "settings": "Ayarlar"
+  },
+  "OfferBuilder": {
+    "pdfLanguageLabel": "Teklif dili"
+  },
+  "Pdf": {
+    "patientDetails": "HASTA BİLGİLERİ",
+    "age": "YAŞ",
+    "gender": "CİNSİYET",
+    "country": "İKAMET ÜLKESİ",
+    "treatmentPlan": "TEDAVİ PLANI",
+    "totalCost": "TOPLAM TUTAR",
+
+    "documentTitle": "{clinicName} — {patientName} için Tedavi Planı",
+
+    "cover": {
+      "kicker": "Estetik ve Restoratif Diş Hekimliği",
+      "subtitle": "Kişiye Özel Tedavi Teklifi",
+      "preparedFor": "Sayın",
+      "valuedPatient": "Değerli Hastamız",
+      "treatmentCoordinator": "Tedavi Koordinatörü",
+      "attendingDoctor": "Sorumlu Diş Hekimi",
+      "doctorPrefix": "Dr. ",
+      "generatedLabel": "Hazırlanma Tarihi",
+      "validUntilLabel": "Geçerlilik Tarihi"
+    },
+
+    "patientInfo": {
+      "pageHeader": "Hasta Profili",
+      "footer": "Hasta bilgileri",
+      "caseId": "Vaka No",
+      "fullName": "Ad Soyad",
+      "email": "E-posta",
+      "phone": "Telefon"
+    },
+
+    "genderLabels": {
+      "MALE": "Erkek",
+      "FEMALE": "Kadın",
+      "OTHER": "Diğer",
+      "UNDISCLOSED": "Belirtmek istemiyor"
+    },
+
+    "clinicalAssessment": {
+      "pageHeader": "Klinik Değerlendirme",
+      "currentConditionTitle": "Mevcut Klinik Durum",
+      "currentConditionCaption": "Grafikte işaretlenen bulgular: çürükler, kırıklar, eksik dişler ve mevcut restorasyonlar.",
+      "proposedPlanTitle": "Önerilen Tedavi Planı",
+      "proposedPlanCaption": "Aynı çene yapısı, planlanan tüm restorasyonlar işlenmiş haliyle.",
+      "findingsSummaryTitle": "Bulgu Özeti",
+      "colFinding": "Bulgu",
+      "colTeethAffected": "Etkilenen Diş",
+      "colCount": "Adet",
+      "footerCurrent": "Klinik değerlendirme — mevcut durum",
+      "footerPlan": "Klinik değerlendirme — tedavi planı"
+    },
+
+    "conditionLabels": {
+      "HEALTHY": "Sağlıklı",
+      "MISSING": "Eksik Diş",
+      "DECAYED": "Çürük",
+      "FRACTURED": "Kırık",
+      "IMPACTED": "Gömülü Diş",
+      "EXISTING_IMPLANT": "Mevcut İmplant",
+      "EXISTING_CROWN": "Mevcut Kron",
+      "EXISTING_BRIDGE": "Mevcut Köprü",
+      "ROOT_CANAL_TREATED": "Kanal Tedavili (Mevcut)",
+      "PERIODONTAL_DISEASE": "Diş Eti Hastalığı"
+    },
+
+    "chartLegend": {
+      "pre": {
+        "missing": "Eksik",
+        "implant": "Mevcut İmplant",
+        "crown": "Mevcut Kron",
+        "rootcanal": "Kanal Tedavisi (mevcut)",
+        "decayed": "Çürük",
+        "fractured": "Kırık"
+      },
+      "plan": {
+        "missing": "Eksik",
+        "implant": "İmplant",
+        "crown": "Kron",
+        "veneer": "Kaplama",
+        "rootcanal": "Kanal Tedavisi",
+        "filling": "Dolgu"
+      }
+    },
+
+    "schedule": {
+      "pageHeader": "Tedavi Programı",
+      "colTeeth": "Diş",
+      "colProcedure": "İşlem",
+      "colQty": "Adet",
+      "colTotal": "Toplam",
+      "subtotal": "Ara Toplam",
+      "appliedDiscount": "Uygulanan İndirim (%{percent})",
+      "exemptNote": "İmplant ve kemik grefti uygulamaları maliyet fiyatına sunulur ve uygulanan indirime dahil değildir.",
+      "footer": "Tedavi programı ve mali özet",
+      "visitLabel": "{number}. Seans"
+    },
+
+    "archTitle": {
+      "upper": "Üst",
+      "lower": "Alt"
+    },
+
+    "procedureLabels": {
+      "FILLING": "Kompozit Dolgu",
+      "CROWN": "Zirkonyum Kron",
+      "BRIDGE": "Sabit Köprü",
+      "VENEER": "Porselen Kaplama",
+      "IMPLANT": "Diş İmplantı",
+      "ABUTMENT": "İmplant Üstü Kron",
+      "ROOT_CANAL": "Kanal Tedavisi",
+      "EXTRACTION": "Diş Çekimi",
+      "BONE_GRAFT": "Kemik Grefti",
+      "SCALE_AND_POLISH": "Diş Taşı Temizliği",
+      "WHITENING": "Profesyonel Diş Beyazlatma",
+      "ORTHODONTIC_ALIGNER": "Ortodontik Şeffaf Plak"
+    },
+
+    "footerDisclaimer": "{clinicName} · Bu tedavi planı sağlanan bilgilere dayalı bir tahmindir ve yüz yüze klinik muayene sonrasında kesinleşecektir.",
+
+    "records": {
+      "pageHeader": "Hasta Kayıtları ve Röntgenler",
+      "sectionTitle": "Tanısal Görüntüleme",
+      "footer": "Hasta kayıtları"
+    },
+
+    "mediaKind": {
+      "XRAY": "Röntgen / Tarama",
+      "PHOTO": "Fotoğraf"
+    },
+
+    "gallery": {
+      "pageHeader": "Vaka Galerisi",
+      "before": "Öncesi",
+      "after": "Sonrası",
+      "footer": "Vaka galerisi",
+      "cases": {
+        "implants": { "title": "İmplant Gülüşü", "body": "Vidalı zirkonyum ile tam ağız rehabilitasyonu." },
+        "veneers": { "title": "Kaplama Gülüşü", "body": "Dijital tasarımla yirmi laminat kaplama." },
+        "crowns": { "title": "Kron Gülüşü", "body": "Hazırlanan dişlere uygulanan yirmi üç zirkonyum kron." }
+      }
+    },
+
+    "accommodation": {
+      "pageHeader": "Konaklama",
+      "sectionTitle": "Beş Yıldızlı Konaklama",
+      "footer": "Konaklama"
+    },
+
+    "policy": {
+      "pageHeader": "Tedavi Detayları ve Ödeme Politikası",
+      "sectionTitle": "Hizmet Kapsamı ve Ödeme Koşulları",
+      "paymentSectionTitle": "Ödeme Politikası",
+      "footer": "Tedavi detayları ve ödeme politikası",
+      "services": {
+        "hotel": { "title": "Lüks Otel Konaklaması", "body": "Kahvaltı dahil lüks otel konaklaması sağlıyoruz; talep üzerine bir refakatçi de ağırlanabilir." },
+        "transport": { "title": "VIP Ulaşım", "body": "Havalimanı karşılama ve uğurlama ile klinik-otel arası tüm transferler VIP hizmet kapsamındadır." },
+        "medicalCare": { "title": "Kapsamlı Tıbbi Bakım", "body": "İlaçlar, tedaviler ve tedavi öncesi/sonrası tüm değerlendirmeler dahil olmak üzere kapsamlı tıbbi bakım sunulur." },
+        "interpreter": { "title": "Profesyonel Tercüman", "body": "Tedaviniz boyunca net iletişim için size özel bir tercüman eşlik eder." },
+        "imaging": { "title": "Ücretsiz Röntgen ve 3D Tomografi", "body": "Doğru teşhis ve kişiye özel tedavi planlaması için ileri görüntüleme dahildir." },
+        "guarantee": { "title": "Ömür Boyu Malzeme Garantisi", "body": "Tedavinizde kullanılan premium malzemeler için ömür boyu garanti güvencesi sunuyoruz." }
+      },
+      "payment": {
+        "terms": { "title": "Ödeme Koşulları", "body": "Uluslararası geçerliliği olan tüm banka kartlarını kabul ediyoruz. Kart ile ödemelerde %15 yerel vergi uygulandığını belirtmek isteriz. Bu ek maliyetten kaçınmak için tedavi başlangıcında nakit ödemeyi öneririz." }
+      }
+    },
+
+    "catalog": {
+      "pageHeader": "Tedavilerimiz",
+      "bannerTitle": "Sunduğumuz Diş Tedavileri",
+      "footer": "Diş tedavilerimiz",
+      "items": {
+        "implants": { "title": "Diş İmplantları", "body": "Eksik dişleri ve doğal gülüşü yeniden kazandıran, uygun fiyatlı ve yüksek kaliteli diş implantları." },
+        "hollywoodSmile": { "title": "Hollywood Gülüşü", "body": "Kusursuz, parlak ve doğal görünümlü bir gülüş için kişiye özel tedaviler." },
+        "crowns": { "title": "Diş Kronları", "body": "Hasar görmüş dişleri onarıp koruyan, dayanıklılığı ve görünümü artıran yüksek kaliteli kronlar." },
+        "veneers": { "title": "Diş Kaplamaları", "body": "Düzensiz, kırık veya aralıklı dişlerin şeklini ve görünümünü iyileştiren ince kaplamalar." },
+        "whitening": { "title": "Diş Beyazlatma", "body": "Işıltılı bir gülüş için lekeli dişleri profesyonelce beyazlatma." },
+        "smileDesign": { "title": "Dijital Gülüş Tasarımı", "body": "Tedavi başlamadan önce ideal gülüşünüzün kişiye özel dijital ön izlemesi." },
+        "gingivalEsthetics": { "title": "Diş Eti Estetiği", "body": "Daha dengeli ve çekici bir gülüş için diş etlerinin görünümünü ve şeklini iyileştirir." },
+        "orthodontics": { "title": "Ortodonti", "body": "Braket veya şeffaf plaklarla çarpık dişleri düzleştirip hizalayarak sağlıklı bir denge sağlar." }
+      }
+    },
+
+    "about": {
+      "title": "{clinicName} Hakkında",
+      "beyondClinicHeading": "Bir Klinikten Daha Fazlası",
+      "beyondClinicBody": "2000'li yılların başında kurulan Avrupa Diş, İstanbul'un iki yakası ve Antalya'da toplam 12 şube ile hastalarına hizmet vermektedir. 120'den fazla uzman diş hekimiyle uluslararası standartlarda ağız ve diş sağlığı çözümleri sunuyoruz.",
+      "highlight1": "12 modern şubeden oluşan geniş hizmet ağı",
+      "highlight2": "120'den fazla uzman diş hekiminden oluşan ekip",
+      "highlight3": "25 yılı aşkın sektör deneyimi",
+      "visionHeading": "Vizyonumuz",
+      "visionBody": "Küresel gelişmeleri yakından takip ederek, sürekli gelişmek ve hastalar için tercih edilen bir kurum olmak suretiyle, ağız ve diş teşhis ve tedavisinde ülkenin önde gelen sağlık kuruluşlarından biri olmayı hedefliyoruz. Yurt içi ve yurt dışında öncü kurumlarla hizmet gücünü birleştiren, bu gücü bilimsel ve kanıta dayalı uygulamalarla başarıyla hayata geçiren, uluslararası alanda tanınan bir marka olmayı amaçlıyoruz.",
+      "footerLine": "Liderlik • Yenilik • Gelişim",
+      "contactLabel": "İletişim",
+      "address": "Adres",
+      "phone": "Telefon",
+      "email": "E-posta",
+      "instagram": "Instagram"
+    }
   }
 }

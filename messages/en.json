@@ -1,5 +1,214 @@
 {
   "Index": {
     "title": "Welcome to Europe Dental Clinic"
+  },
+  "Navigation": {
+    "dashboard": "Dashboard",
+    "create": "Create Offer",
+    "treatments": "Treatments",
+    "history": "History",
+    "settings": "Settings"
+  },
+  "OfferBuilder": {
+    "pdfLanguageLabel": "Offer language"
+  },
+  "Pdf": {
+    "patientDetails": "PATIENT DETAILS",
+    "age": "AGE",
+    "gender": "GENDER",
+    "country": "COUNTRY OF RESIDENCE",
+    "treatmentPlan": "TREATMENT PLAN",
+    "totalCost": "TOTAL COST",
+
+    "documentTitle": "{clinicName} — Treatment Plan for {patientName}",
+
+    "cover": {
+      "kicker": "Aesthetic & Restorative Dentistry",
+      "subtitle": "Personalised Treatment Proposal",
+      "preparedFor": "Prepared for",
+      "valuedPatient": "Valued Patient",
+      "treatmentCoordinator": "Treatment Coordinator",
+      "attendingDoctor": "Attending Doctor",
+      "doctorPrefix": "Dr. ",
+      "generatedLabel": "Generated",
+      "validUntilLabel": "Valid until"
+    },
+
+    "patientInfo": {
+      "pageHeader": "Patient Information",
+      "footer": "Patient information",
+      "caseId": "Case ID",
+      "fullName": "Full Name",
+      "email": "Email",
+      "phone": "Phone"
+    },
+
+    "genderLabels": {
+      "MALE": "Male",
+      "FEMALE": "Female",
+      "OTHER": "Other",
+      "UNDISCLOSED": "Prefer not to say"
+    },
+
+    "clinicalAssessment": {
+      "pageHeader": "Clinical Assessment",
+      "currentConditionTitle": "Current Clinical Condition",
+      "currentConditionCaption": "Findings as charted — decay, fractures, missing teeth and existing restorations.",
+      "proposedPlanTitle": "Proposed Treatment Plan",
+      "proposedPlanCaption": "The same arch with every planned restoration layered on top.",
+      "findingsSummaryTitle": "Baseline Findings Summary",
+      "colFinding": "Finding",
+      "colTeethAffected": "Teeth Affected",
+      "colCount": "Count",
+      "footerCurrent": "Clinical assessment — current condition",
+      "footerPlan": "Clinical assessment — treatment plan"
+    },
+
+    "conditionLabels": {
+      "HEALTHY": "Healthy",
+      "MISSING": "Missing Tooth",
+      "DECAYED": "Decayed (Caries)",
+      "FRACTURED": "Fractured",
+      "IMPACTED": "Impacted",
+      "EXISTING_IMPLANT": "Existing Implant",
+      "EXISTING_CROWN": "Existing Crown",
+      "EXISTING_BRIDGE": "Existing Bridge",
+      "ROOT_CANAL_TREATED": "Root Canal (Existing)",
+      "PERIODONTAL_DISEASE": "Periodontal Disease"
+    },
+
+    "chartLegend": {
+      "pre": {
+        "missing": "Missing",
+        "implant": "Existing Implant",
+        "crown": "Existing Crown",
+        "rootcanal": "Root Canal (existing)",
+        "decayed": "Decayed",
+        "fractured": "Fractured"
+      },
+      "plan": {
+        "missing": "Missing",
+        "implant": "Implant",
+        "crown": "Crown",
+        "veneer": "Veneer Laminate",
+        "rootcanal": "Root Canal",
+        "filling": "Filling / Bonding"
+      }
+    },
+
+    "schedule": {
+      "pageHeader": "Treatment Schedule",
+      "colTeeth": "Teeth",
+      "colProcedure": "Procedure",
+      "colQty": "Qty",
+      "colTotal": "Total",
+      "subtotal": "Subtotal",
+      "appliedDiscount": "Applied Discount ({percent}%)",
+      "exemptNote": "Implants and bone grafts are priced at cost and are not eligible for the applied discount.",
+      "footer": "Treatment schedule & financial summary",
+      "visitLabel": "Visit {number}"
+    },
+
+    "archTitle": {
+      "upper": "Upper",
+      "lower": "Lower"
+    },
+
+    "procedureLabels": {
+      "FILLING": "Composite Filling",
+      "CROWN": "Zirconium Crown",
+      "BRIDGE": "Fixed Bridge",
+      "VENEER": "Porcelain Veneer",
+      "IMPLANT": "Dental Implant",
+      "ABUTMENT": "Implant Abutment & Crown",
+      "ROOT_CANAL": "Root Canal Treatment",
+      "EXTRACTION": "Extraction",
+      "BONE_GRAFT": "Bone Graft",
+      "SCALE_AND_POLISH": "Scale & Polish",
+      "WHITENING": "Professional Whitening",
+      "ORTHODONTIC_ALIGNER": "Orthodontic Aligner"
+    },
+
+    "footerDisclaimer": "{clinicName} · This treatment plan is an estimate based on the information provided and is subject to confirmation following in-person clinical examination.",
+
+    "records": {
+      "pageHeader": "Patient Records & X-Rays",
+      "sectionTitle": "Diagnostic Imaging",
+      "footer": "Patient records"
+    },
+
+    "mediaKind": {
+      "XRAY": "X-ray / scan",
+      "PHOTO": "Photograph"
+    },
+
+    "gallery": {
+      "pageHeader": "Case Gallery",
+      "before": "Before",
+      "after": "After",
+      "footer": "Case gallery",
+      "cases": {
+        "implants": { "title": "Implants Smile", "body": "Full-arch rehabilitation with screwed zirconia." },
+        "veneers": { "title": "Veneers Smile", "body": "Twenty laminate veneers, digitally designed." },
+        "crowns": { "title": "Crowns Smile", "body": "Twenty-three zirconium crowns on prepared teeth." }
+      }
+    },
+
+    "accommodation": {
+      "pageHeader": "Accommodation",
+      "sectionTitle": "Accommodation",
+      "footer": "Accommodation"
+    },
+
+    "policy": {
+      "pageHeader": "Treatment Details & Payment Policy",
+      "sectionTitle": "Treatment Details and Payment Policy",
+      "paymentSectionTitle": "Payment Policy",
+      "footer": "Treatment details & payment policy",
+      "services": {
+        "hotel": { "title": "Luxury Hotel Stay", "body": "We arrange luxury hotel stays with daily breakfast, ensuring a smooth and comfortable treatment experience. You are welcome to bring a companion upon request." },
+        "transport": { "title": "VIP Transportation", "body": "Experience VIP service with airport reception and farewell, as well as smooth transfers between the hospital and hotel." },
+        "medicalCare": { "title": "Comprehensive Medical Care", "body": "Receive all-inclusive medical care, including medications, treatments, and full pre- and post-treatment evaluations." },
+        "interpreter": { "title": "Professional Interpreter", "body": "A dedicated interpreter will accompany you throughout your treatment to ensure clear communication." },
+        "imaging": { "title": "Free X-ray & 3D CBCT Scan", "body": "Advanced imaging included to ensure accurate diagnosis and personalized treatment planning." },
+        "guarantee": { "title": "Lifetime Material Guarantee", "body": "Enjoy absolute peace of mind with a lifetime guarantee on the premium materials used in your treatment." }
+      },
+      "payment": {
+        "terms": { "title": "PAYMENT TERMS", "body": "We accept all internationally recognized bank cards. However, please note that card payments are subject to a 15% local tax. To avoid these additional charges, we highly recommend cash payment at the start of your treatment." }
+      }
+    },
+
+    "catalog": {
+      "pageHeader": "Our Treatments",
+      "bannerTitle": "Our Dental Treatments",
+      "footer": "Our dental treatments",
+      "items": {
+        "implants": { "title": "Dental Implants", "body": "Affordable, high-quality dental implants to restore missing teeth and natural smiles." },
+        "hollywoodSmile": { "title": "Hollywood Smile", "body": "Customized treatments to create a perfect, bright, and natural-looking smile." },
+        "crowns": { "title": "Dental Crowns", "body": "High-quality crowns to restore and protect damaged teeth, improving strength and appearance." },
+        "veneers": { "title": "Dental Veneers", "body": "Thin veneers to improve the shape and look of uneven, chipped, or gapped teeth." },
+        "whitening": { "title": "Teeth Whitening", "body": "Professional whitening to brighten stained teeth for a radiant smile." },
+        "smileDesign": { "title": "Digital Smile Design", "body": "A customized digital preview of your ideal smile before treatment begins." },
+        "gingivalEsthetics": { "title": "Gingival Esthetics", "body": "Improves the look and shape of the gums for a more balanced and attractive smile." },
+        "orthodontics": { "title": "Orthodontics", "body": "Straightens and aligns crooked teeth using braces or clear aligners for a healthy balance." }
+      }
+    },
+
+    "about": {
+      "title": "About {clinicName}",
+      "beyondClinicHeading": "Beyond a Clinic",
+      "beyondClinicBody": "Founded in the early 2000s, Avrupa Diş now serves patients with a total of 12 branches across both sides of Istanbul and in Antalya. With over 120 specialist dentists, we provide oral and dental health solutions at international standards.",
+      "highlight1": "A broad service network with 12 modern branches",
+      "highlight2": "A team of 120+ specialist dentists",
+      "highlight3": "25+ years of industry experience",
+      "visionHeading": "Our Vision",
+      "visionBody": "To become one of the country's leading healthcare institutions in oral and dental diagnosis and treatment by closely following global developments, continuously improving, and being a preferred choice for patients. We aim to be an internationally recognized brand that combines its service strength with pioneering institutions at home and abroad—and demonstrates the ability to apply this strength successfully through science and evidence-based practice.",
+      "footerLine": "Leadership • Innovation • Growth",
+      "contactLabel": "Contact",
+      "address": "Address",
+      "phone": "Phone",
+      "email": "Email",
+      "instagram": "Instagram"
+    }
   }
 }

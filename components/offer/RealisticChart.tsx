@@ -347,11 +347,11 @@ function Tooth({ fdi, isUpper, labelAbove, flags, selected, onSelect }: ToothPro
               <g>
                 {flags.implant ? (
                   <g>
-                    <path d={SCREW_PATH} fill="#9CA7B5" stroke="#5B6675" strokeWidth={0.9} strokeLinejoin="round" />
+                    <path d={SCREW_PATH} fill="#B0B8C1" stroke="#4A5568" strokeWidth={1} strokeLinejoin="round" />
                     {IMPLANT_THREADS.map((t, i) => (
-                      <path key={i} d={t.d} fill="none" stroke="#6B7683" strokeWidth={0.85} strokeLinecap="round" />
+                      <path key={`thread-${i}`} d={t.d} fill="none" stroke="#4A5568" strokeWidth={1.5} strokeLinecap="round" />
                     ))}
-                    <path d={ABUTMENT_PATH} fill="#C3CBD6" stroke="#5B6675" strokeWidth={0.8} strokeLinejoin="round" />
+                    <path d={ABUTMENT_PATH} fill="#CBD5E1" stroke="#4A5568" strokeWidth={1} strokeLinejoin="round" />
                   </g>
                 ) : (
                   shape.roots.map((d, i) => (

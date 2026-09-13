@@ -5,6 +5,7 @@ import { immer } from "zustand/middleware/immer";
 import { isValidFdiNumber } from "@/lib/fdi/constants";
 import { calculatePricing } from "@/lib/pricing";
 import { mapTreatmentPlanToOfferData } from "@/lib/treatment-plan-mapping";
+import { DEFAULT_PDF_LOCALE, type PdfLocale } from "@/lib/pdf/resolve-locale";
 import type { TreatmentPlanDetail } from "@/app/actions/treatments";
 import type { CatalogItemSummary } from "@/app/actions/catalog";
 import type {
@@ -43,6 +44,15 @@ interface OfferState {
    * offer's cover page — e.g. "Prepared by {agentName} for Dr. {doctorName}".
    * Empty by default; the cover page degrades gracefully when unset. */
   doctorName: string;
+  /** The PDF's language — chosen per offer, for the *patient* reading it,
+   * completely independent of the agent's own UI language. Defaults to the
+   * agent's current UI locale the first time `PdfLanguagePicker` mounts
+   * (components/offer/PdfLanguagePicker.tsx seeds it via `useLocale()`),
+   * but from then on is a plain, overridable, persisted field like any
+   * other offer detail — not re-derived from the UI on every render, so an
+   * agent's choice sticks even if their own interface language changes
+   * mid-edit. */
+  pdfLocale: PdfLocale;
 
   setPatient: (patient: Partial<PatientDetails>) => void;
   setCurrency: (currency: Currency) => void;
@@ -83,6 +93,7 @@ interface OfferState {
   setChartView: (view: "pre" | "plan") => void;
   setAgentName: (name: string) => void;
   setDoctorName: (name: string) => void;
+  setPdfLocale: (locale: PdfLocale) => void;
 
   /** Hydrates `patient`/`currency`/`headlineDiscountPercent`/`visits`/`teeth`
    * from a saved plan fetched via `getTreatmentPlanById` — resume-editing.
@@ -113,6 +124,11 @@ const initialState = {
   chartView: "pre" as "pre" | "plan",
   agentName: "Medical Coordinator",
   doctorName: "",
+  // `PdfLanguagePicker` overwrites this to the agent's own UI locale the
+  // instant it mounts (a real per-offer choice needs a real default, not
+  // an arbitrary hardcoded one) — this static "en" only matters for the
+  // brief window before that first client-side effect runs, and for SSR.
+  pdfLocale: DEFAULT_PDF_LOCALE,
 };
 
 function generateProcedureId(): string {
@@ -312,6 +328,11 @@ export const useOfferStore = create<OfferState>()(
           state.doctorName = name;
         }),
 
+      setPdfLocale: (locale) =>
+        set((state) => {
+          state.pdfLocale = locale;
+        }),
+
       loadTreatmentPlan: (plan) =>
         set((state) => {
           const data = mapTreatmentPlanToOfferData(plan);
@@ -321,6 +342,7 @@ export const useOfferStore = create<OfferState>()(
           state.visits = data.visits;
           state.teeth = Object.fromEntries(data.teeth.map((tooth) => [tooth.fdiNumber, tooth]));
           state.media = [];
+          state.pdfLocale = data.pdfLocale;
         }),
 
       reset: () =>

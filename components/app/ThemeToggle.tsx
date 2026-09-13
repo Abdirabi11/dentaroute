@@ -1,7 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
+
+// There's nothing to subscribe to — mount status never changes after it
+// happens — so this never notifies. `useSyncExternalStore` still gives the
+// right value at the right time on its own: the server snapshot (`false`)
+// on both the server render and the client's first (hydrating) render, then
+// the client snapshot (`true`) from the immediate post-hydration re-render
+// React schedules for exactly this hook. That's the same "unselected until
+// a moment after the first paint" behavior a `useState` + `useEffect(() =>
+// setMounted(true), [])` pair gives, without a setState call inside the
+// effect body — which is its own flagged anti-pattern (cascading renders).
+function subscribe() {
+  return () => {};
+}
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 const ICON_PROPS = {
   width: 14,
@@ -58,9 +73,7 @@ const THEME_OPTIONS = [
  */
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
+  const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
 
   return (
     <div

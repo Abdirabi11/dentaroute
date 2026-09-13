@@ -31,6 +31,19 @@ const nextConfig: NextConfig = {
   // isn't installed, and listing a package that's never imported wouldn't
   // do anything.
   serverExternalPackages: ["@prisma/client", "bcryptjs"],
+  // The two PDF-export route handlers (app/api/offer/pdf/route.tsx,
+  // app/api/offer/pdf/[id]/route.tsx) register lib/pdf/fonts/*.ttf by
+  // absolute path at module load (lib/pdf/theme.ts) rather than reading
+  // from `public/` — Vercel's serverless output doesn't reliably ship
+  // `public/` alongside a function's own trace, but files matched here are
+  // guaranteed to be bundled with that function. `[id]`'s brackets are
+  // escaped (`\\[id\\]`) so picomatch treats them as literal path text, not
+  // a character class — same convention Next's own docs use for dynamic
+  // route keys here.
+  outputFileTracingIncludes: {
+    "/api/offer/pdf": ["lib/pdf/fonts/**/*"],
+    "/api/offer/pdf/\\[id\\]": ["lib/pdf/fonts/**/*"],
+  },
   async headers() {
     return [
       {

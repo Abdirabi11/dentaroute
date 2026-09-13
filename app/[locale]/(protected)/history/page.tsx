@@ -108,7 +108,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                         Open
                       </Link>
                       <a
-                        href={`/api/offer/pdf/${plan.id}`}
+                        href={`/api/offer/pdf/${plan.id}?locale=${plan.pdfLocale}`}
                         className="rounded-full bg-navy-800 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-white transition hover:bg-navy-700 hover:text-gold-300"
                       >
                         Download PDF

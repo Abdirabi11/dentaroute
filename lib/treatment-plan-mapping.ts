@@ -8,6 +8,7 @@
  */
 import type { Currency, PatientDetails, PlanTooth, Visit } from "@/lib/types";
 import type { TreatmentPlanDetail } from "@/app/actions/treatments";
+import type { PdfLocale } from "@/lib/pdf/resolve-locale";
 
 export interface OfferPlanData {
   patient: PatientDetails;
@@ -15,6 +16,13 @@ export interface OfferPlanData {
   headlineDiscountPercent: number;
   visits: Visit[];
   teeth: PlanTooth[];
+  /** The language this plan's PDF renders in, chosen by the agent at save
+   * time — lowercased from Prisma's `Locale` enum. `app/api/offer/pdf/
+   * [id]/route.tsx` uses this directly as the PDF's locale, not any
+   * request-level negotiation, so re-downloading a saved offer always
+   * reproduces the language it was created in regardless of the
+   * downloading agent's own current UI language. */
+  pdfLocale: PdfLocale;
   /** SAAS-07: ISO string, `undefined` for a plan saved before this feature
    * existed — matches `offerRequestSchema`'s own `validUntil: z.string()
    * .optional()` shape (lib/validation/offer-schema.ts), since this is the
@@ -28,12 +36,10 @@ export interface OfferPlanData {
 }
 
 /**
- * Two losses from the forward mapping can't be recovered here:
+ * One loss from the forward mapping can't be recovered here:
  *  - `PlanTooth.conditions` comes back as a single-element array — the
  *    original could hold several simultaneous findings before saving
  *    collapsed it to Prisma's single `condition` column.
- *  - `patient.age`/`gender`/`countryOfResidence` are gone — `Patient` has no
- *    columns for them.
  * `headlineDiscountPercent` is back-derived from the saved minor-unit
  * amounts (Prisma only stores the resolved discount, not the original
  * percentage) — exact except where the forward rounding already lost a
@@ -50,9 +56,13 @@ export function mapTreatmentPlanToOfferData(plan: NonNullable<TreatmentPlanDetai
       email: plan.patient.email ?? undefined,
       phone: plan.patient.phone ?? undefined,
       caseId: plan.patient.caseId ?? undefined,
+      age: plan.patient.age ?? undefined,
+      gender: plan.patient.gender ?? undefined,
+      countryOfResidence: plan.patient.countryOfResidence ?? undefined,
     },
     currency: plan.currency,
     headlineDiscountPercent,
+    pdfLocale: plan.pdfLocale.toLowerCase() as PdfLocale,
     validUntil: plan.validUntil ? plan.validUntil.toISOString() : undefined,
     visits: [...plan.visits]
       .sort((a, b) => a.visitNumber - b.visitNumber)

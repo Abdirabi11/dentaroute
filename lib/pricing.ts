@@ -92,7 +92,22 @@ const CURRENCY_LOCALE: Record<Currency, string> = {
   EUR: "de-DE",
 };
 
-/** Formats a minor-unit integer as a localized currency string. */
+/**
+ * Formats a minor-unit integer as a localized currency string.
+ *
+ * DELIBERATELY keyed by `currency`, never by the PDF's/document's language
+ * (see lib/pdf/resolve-locale.ts's `PdfLocale`) — do not "simplify" this to
+ * take a locale instead. Confirmed empirically while building the Arabic
+ * PDF: `new Intl.NumberFormat("ar", { style: "currency", currency: "GBP"
+ * })` prepends an invisible RLM (right-to-left mark, U+200F) control
+ * character to the formatted string, and renders the symbol as "UK£"
+ * instead of "£". That RLM is exactly the class of invisible Unicode mark
+ * proven (same investigation) to render as a visible garbage glyph in
+ * `@react-pdf/renderer` + Noto Sans Arabic, rather than staying invisible
+ * the way it does in a browser. Switching this function to format by
+ * document language instead of currency would silently reintroduce that
+ * bug into every Arabic PDF's prices.
+ */
 export function formatMinor(amountMinor: number, currency: Currency): string {
   return new Intl.NumberFormat(CURRENCY_LOCALE[currency], {
     style: "currency",

@@ -12,6 +12,14 @@ export const saveTreatmentPlanSchema = z.object({
   headlineDiscountPercent: z.number().min(0).max(100),
   visits: z.array(visitSchema).min(1),
   teeth: z.array(planToothSchema),
+  // The PDF's language, chosen per offer for the patient (not the agent's
+  // own UI language — see lib/pdf/resolve-locale.ts's `PDF_LOCALES`).
+  // Lowercase here (matching that same list) — `saveTreatmentPlan`
+  // (app/actions/treatments.ts) upper-cases it for Prisma's `Locale` enum,
+  // and `mapTreatmentPlanToOfferData` lower-cases it back on the way out —
+  // the one boundary where this app's usual "enums are uppercase, locale
+  // tags are lowercase" conventions meet.
+  pdfLocale: z.enum(["en", "tr", "ar"]).default("en"),
 });
 
 /** The same 4 values `EDITABLE_STATUSES` (app/actions/treatments.ts) always

@@ -6,6 +6,10 @@ import { mapTreatmentPlanToOfferData } from "@/lib/treatment-plan-mapping";
 import { requireSessionUser } from "@/lib/session";
 import { logAuditEvent } from "@/lib/audit";
 import { getClinicSettings } from "@/app/actions/settings";
+import { resolvePdfLocale } from "@/lib/pdf/resolve-locale";
+import { getPdfTranslator } from "@/lib/pdf/get-pdf-translator";
+import { buildContentDisposition } from "@/lib/pdf/build-pdf-filename";
+import { formatPdfDate } from "@/lib/pdf/format-pdf-date";
 
 // @react-pdf/renderer relies on Node APIs and cannot run on the Edge runtime.
 export const runtime = "nodejs";
@@ -34,18 +38,27 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
 
   const offerData = mapTreatmentPlanToOfferData(plan);
-  const generatedAt = new Date().toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+
+  // Locale for this regenerated PDF: the plan's own saved `pdfLocale` — the
+  // language the agent chose *when this offer was created*, not whatever
+  // language the downloading agent's UI happens to be in right now, and
+  // not a request-level negotiation either (the history page's link still
+  // carries `?locale=` for transparency, but this route doesn't read it —
+  // the database, not the query string, is authoritative here). A Turkish
+  // agent re-downloading a plan they made in Arabic still gets Arabic.
+  // `resolvePdfLocale` is still the validating step, defensive against a
+  // future data-shape drift rather than because this value is untrusted.
+  const locale = resolvePdfLocale(offerData.pdfLocale);
+  const t = getPdfTranslator(locale);
+
+  const generatedAt = formatPdfDate(new Date(), locale);
   // SAAS-07: `OfferDocument` (lib/pdf/OfferDocument.tsx) interpolates
   // `validUntil` into the page verbatim, with no formatting of its own —
   // `offerData.validUntil` is a raw ISO string, so it's formatted here,
   // the same way `generatedAt` above already is, rather than showing a raw
   // timestamp on an otherwise polished document.
   const validUntilFormatted = offerData.validUntil
-    ? new Date(offerData.validUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    ? formatPdfDate(new Date(offerData.validUntil), locale)
     : undefined;
 
   const buffer = await renderToBuffer(
@@ -61,10 +74,11 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       media={[]}
       validUntil={validUntilFormatted}
       generatedAt={generatedAt}
+      t={t}
+      locale={locale}
     />,
   );
 
-  const fileName = `${offerData.patient.lastName || "patient"}-treatment-offer.pdf`.replace(/\s+/g, "-");
   const arrayBuffer = new ArrayBuffer(buffer.byteLength);
   new Uint8Array(arrayBuffer).set(buffer);
 
@@ -79,7 +93,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   return new NextResponse(arrayBuffer, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Disposition": buildContentDisposition(offerData.patient.lastName, locale),
     },
   });
 }

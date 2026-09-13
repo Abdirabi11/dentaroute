@@ -100,7 +100,17 @@ export default async function proxy(req: NextRequestWithAuth, event: NextFetchEv
     if (adminRedirect) return adminRedirect;
 
     const authResult = await authMiddleware(req, event);
-    if (authResult) return authResult;
+    // Only an actual redirect (unauthenticated -> /login) should short-
+    // circuit here. `authMiddleware` resolves to `undefined` on success
+    // (no `onSuccess` callback was passed to `withAuth`, per next-auth's
+    // own source — see node_modules/next-auth/next/middleware.js), so this
+    // check is logically equivalent to a plain `if (authResult)`: the only
+    // other possible value is a `NextResponse.redirect(...)`, which is
+    // always status 307 here (neither this file nor next-auth ever passes
+    // a custom status). Kept explicit anyway, at the architect's request.
+    if (authResult && (authResult.status === 307 || authResult.status === 302 || authResult.status === 308)) {
+      return authResult;
+    }
     // Authorized — still falls through to `intlMiddleware` below.
   }
 

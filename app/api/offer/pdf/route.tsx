@@ -5,6 +5,10 @@ import { offerRequestSchema } from "@/lib/validation/offer-schema";
 import { requireSessionUser } from "@/lib/session";
 import { logAuditEvent } from "@/lib/audit";
 import { getClinicSettings } from "@/app/actions/settings";
+import { resolvePdfLocale } from "@/lib/pdf/resolve-locale";
+import { getPdfTranslator } from "@/lib/pdf/get-pdf-translator";
+import { buildContentDisposition } from "@/lib/pdf/build-pdf-filename";
+import { formatPdfDate } from "@/lib/pdf/format-pdf-date";
 
 // @react-pdf/renderer relies on Node APIs and cannot run on the Edge runtime.
 export const runtime = "nodejs";
@@ -50,11 +54,24 @@ export async function POST(request: NextRequest) {
   const { patient, currency, headlineDiscountPercent, visits, teeth, media, validUntil } = parsed.data;
   const clinicSettings = await getClinicSettings();
 
-  const generatedAt = new Date().toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  // Locale for this export: `?locale=` (sent by the caller's own current
+  // language, see lib/pdf/export-client.ts) takes priority; the `NEXT_LOCALE`
+  // cookie next-intl itself writes on a manual language switch (see
+  // lib/i18n-navigation.ts) is the fallback for a caller that didn't send
+  // one. `resolvePdfLocale` validates either against the app's supported
+  // locales and defaults to "en" — never trusts a raw, unvalidated string.
+  const rawLocale = request.nextUrl.searchParams.get("locale") ?? request.cookies.get("NEXT_LOCALE")?.value;
+  const locale = resolvePdfLocale(rawLocale);
+  const t = getPdfTranslator(locale);
+
+  // Unlike `[id]/route.tsx`'s `validUntil` (a raw ISO string straight from
+  // Postgres), this route's `validUntil` is whatever string the client
+  // already sent (offerRequestSchema: `z.string().optional()`, currently
+  // never actually populated by components/offer/OfferBuilder.tsx) — it was
+  // never parsed/formatted here before, so it still isn't; only
+  // `generatedAt`, which already had a `.toLocaleDateString()` call, gets
+  // the locale fix.
+  const generatedAt = formatPdfDate(new Date(), locale);
 
   const buffer = await renderToBuffer(
     <OfferDocument
@@ -69,10 +86,11 @@ export async function POST(request: NextRequest) {
       media={media}
       validUntil={validUntil}
       generatedAt={generatedAt}
+      t={t}
+      locale={locale}
     />,
   );
 
-  const fileName = `${patient.lastName || "patient"}-treatment-offer.pdf`.replace(/\s+/g, "-");
   const arrayBuffer = new ArrayBuffer(buffer.byteLength);
   new Uint8Array(arrayBuffer).set(buffer);
 
@@ -93,7 +111,7 @@ export async function POST(request: NextRequest) {
   return new NextResponse(arrayBuffer, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${fileName}"`,
+      "Content-Disposition": buildContentDisposition(patient.lastName, locale),
     },
   });
 }

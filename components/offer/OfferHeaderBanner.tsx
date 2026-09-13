@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useOfferStore } from "@/lib/store/offer-store";
 import { saveTreatmentPlan } from "@/app/actions/treatments";
 import { exportOfferPdf } from "@/lib/pdf/export-client";
+import { PdfLanguagePicker } from "@/components/offer/PdfLanguagePicker";
 
 const CLINIC_NAME = "EUROPE DENTAL CLINIC";
 
@@ -41,6 +42,10 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 type ExportState = "idle" | "exporting" | "error";
 
 export function OfferHeaderBanner() {
+  // The PDF's language is a per-offer choice (components/offer/
+  // PdfLanguagePicker.tsx), not the agent's own UI language — see
+  // lib/store/offer-store.ts's `pdfLocale` field.
+  const pdfLocale = useOfferStore((s) => s.pdfLocale);
   const patient = useOfferStore((s) => s.patient);
   const currency = useOfferStore((s) => s.currency);
   const headlineDiscountPercent = useOfferStore((s) => s.headlineDiscountPercent);
@@ -73,6 +78,7 @@ export function OfferHeaderBanner() {
       headlineDiscountPercent,
       visits,
       teeth: Object.values(teeth),
+      pdfLocale,
     });
     if ("error" in result) {
       setSaveState("error");
@@ -96,6 +102,7 @@ export function OfferHeaderBanner() {
         visits,
         teeth: Object.values(teeth),
         media,
+        locale: pdfLocale,
       });
       setExportState("idle");
     } catch {
@@ -126,6 +133,7 @@ export function OfferHeaderBanner() {
             <span className="h-1.5 w-1.5 rounded-full bg-mint-300" />
             <span className="text-[11px] font-semibold uppercase tracking-[.16em] text-white/80">Personalised care proposal</span>
           </span>
+          <PdfLanguagePicker />
           <div className="flex items-center gap-2">
             <button
               type="button"

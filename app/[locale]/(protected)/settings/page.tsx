@@ -20,7 +20,10 @@ export default async function SettingsPage() {
         <p className="mt-2 max-w-[52ch] text-sm text-slate-500 [text-wrap:pretty]">
           Shared by every agent at this clinic — shown on every generated offer&apos;s cover page, e.g. &ldquo;Prepared by{" "}
           {settings.agentName}
-          {settings.doctorName ? ` for Dr. ${settings.doctorName}` : ""}&rdquo;.
+          {settings.doctorName
+            ? ` for ${settings.doctorName.startsWith("Dr.") ? "" : "Dr. "}${settings.doctorName}`
+            : ""}
+          &rdquo;.
         </p>
 
         <ClinicSettingsForm initialSettings={settings} isAdmin={session?.user?.role === "ADMIN"} />

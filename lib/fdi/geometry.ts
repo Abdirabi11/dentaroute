@@ -70,9 +70,19 @@ const SHAPE_BY_TYPE: Record<ToothAnatomicalType, ToothShape> = {
 export const GHOST_PATH =
   "M10,52 C10,30 12,14 20,9 C28,14 30,30 30,52 C31,72 28,92 20,96 C12,92 9,72 10,52 Z";
 
-/** Implant fixture, drawn instead of the natural root(s). */
-export const SCREW_PATH = "M15,52 L25,52 L24,24 C24,17 20,12 20,12 C20,12 16,17 16,24 Z";
-export const ABUTMENT_PATH = "M16.5,52 L23.5,52 L22.5,63 L17.5,63 Z";
+/**
+ * Implant fixture, drawn instead of the natural root(s). Hardcoded to exact
+ * approved coordinates (classic 2D dental-chart reference) — a tapered
+ * screw body with a blunt tip, straight-sided at the platform (y52) up to
+ * y16 before tapering to the point at y12.
+ */
+export const SCREW_PATH = "M13,52 L27,52 L23,16 C22,12 18,12 17,16 Z";
+
+/**
+ * Abutment neck — the flared connector piece between the fixture and the
+ * crown. Hardcoded to exact approved coordinates.
+ */
+export const ABUTMENT_PATH = "M16,52 L17,60 L23,60 L24,52 Z";
 
 /**
  * Caries lesion mark — drawn over the crown when a tooth is charted as
@@ -98,15 +108,18 @@ export interface ThreadLine {
   d: string;
 }
 
-/** Threaded implant markings, evenly spaced down the fixture. */
-export const IMPLANT_THREADS: ThreadLine[] = (() => {
-  const out: ThreadLine[] = [];
-  for (let y = 20; y <= 48; y += 4) {
-    const halfWidth = 3.3 + (y - 20) * 0.045;
-    out.push({ d: `M${20 - halfWidth},${y} L${20 + halfWidth},${y + 1.8}` });
-  }
-  return out;
-})();
+/**
+ * Threaded implant markings, ringing the fixture from just below the
+ * blunt tip (y20) up to the platform (y46). Hardcoded to exact approved
+ * coordinates — thick, pronounced zig-zag/horizontal thread cuts.
+ */
+export const IMPLANT_THREADS: ThreadLine[] = [
+  { d: "M12.5,46 L27.5,44" },
+  { d: "M13.5,40 L26.5,38" },
+  { d: "M14.5,34 L25.5,32" },
+  { d: "M15.5,28 L24.5,26" },
+  { d: "M16.5,22 L23.5,20" },
+];
 
 /** FDI position -> anatomical class, third molars get the 2-root variant. */
 export function shapeFor(fdiNumber: number): ToothShape {

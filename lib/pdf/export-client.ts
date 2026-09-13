@@ -1,5 +1,7 @@
 "use client";
 
+import { buildPdfFilename } from "@/lib/pdf/build-pdf-filename";
+import type { PdfLocale } from "@/lib/pdf/resolve-locale";
 import type { Currency, PatientDetails, PatientMediaItem, PlanTooth, Visit } from "@/lib/types";
 
 export interface ExportPdfRequest {
@@ -12,6 +14,12 @@ export interface ExportPdfRequest {
   visits: Visit[];
   teeth: PlanTooth[];
   media: PatientMediaItem[];
+  /** The exporting page's own current language (`useLocale()`), sent as an
+   * explicit `?locale=` query param — the primary source the API route
+   * resolves from (see resolve-locale.ts's fallback chain: explicit param,
+   * then the `NEXT_LOCALE` cookie, then "en"). Required, not optional: a
+   * caller can't forget to say which language this export should render in. */
+  locale: PdfLocale;
 }
 
 /**
@@ -21,7 +29,7 @@ export interface ExportPdfRequest {
  * instead of each carrying its own copy of this fetch/blob/download dance.
  */
 export async function exportOfferPdf(request: ExportPdfRequest): Promise<void> {
-  const response = await fetch("/api/offer/pdf", {
+  const response = await fetch(`/api/offer/pdf?locale=${encodeURIComponent(request.locale)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
@@ -35,7 +43,12 @@ export async function exportOfferPdf(request: ExportPdfRequest): Promise<void> {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${request.patient.lastName || "patient"}-treatment-offer.pdf`;
+  // A blob: URL has no server-supplied filename to conflict with, so
+  // `download` (not the response's `Content-Disposition`) is what the
+  // browser actually shows — no RFC 5987 encoding needed here, unlike the
+  // API routes' header, since this is a plain attribute value, not an HTTP
+  // header (Unicode last names like "Şahin" are fine as-is).
+  link.download = buildPdfFilename(request.patient.lastName, request.locale).utf8;
   link.click();
   URL.revokeObjectURL(url);
 }

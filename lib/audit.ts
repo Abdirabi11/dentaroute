@@ -5,8 +5,8 @@ import type { Prisma } from "@prisma/client";
  * columns' own type, since those are plain `String` in the schema — see
  * prisma/schema.prisma for why) so every call site is still constrained to
  * one consistent vocabulary at the TypeScript level. */
-export type AuditAction = "CREATE" | "UPDATE" | "SOFT_DELETE" | "EXPORT_PDF";
-export type AuditEntityType = "TREATMENT_PLAN" | "CATALOG_ITEM" | "CLINIC_SETTINGS";
+export type AuditAction = "CREATE" | "UPDATE" | "SOFT_DELETE" | "EXPORT_PDF" | "EXPORT_DATA";
+export type AuditEntityType = "TREATMENT_PLAN" | "CATALOG_ITEM" | "CLINIC_SETTINGS" | "CLINIC";
 
 export interface LogAuditEventInput {
   userId: string;

@@ -18,24 +18,34 @@ export function LanguageSwitcher() {
   };
 
   return (
-    <div className="flex items-center rounded-md border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900">
+    <div role="radiogroup" aria-label="Language" className="flex items-center gap-0.5 rounded-full bg-slate-200/50 p-1 dark:bg-slate-800">
       <button
+        type="button"
+        role="radio"
+        aria-checked={locale === "en"}
+        aria-label="English"
+        title="English"
         onClick={() => switchLanguage("en")}
         disabled={isPending}
-        className={`px-3 py-1 text-sm font-medium rounded-sm transition-colors ${
+        className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold transition-all ${
           locale === "en"
-            ? "bg-white text-navy-800 shadow-sm dark:bg-slate-800 dark:text-white"
+            ? "bg-white text-navy-800 shadow-sm dark:bg-slate-700 dark:text-white"
             : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         }`}
       >
         EN
       </button>
       <button
+        type="button"
+        role="radio"
+        aria-checked={locale === "tr"}
+        aria-label="Türkçe"
+        title="Türkçe"
         onClick={() => switchLanguage("tr")}
         disabled={isPending}
-        className={`px-3 py-1 text-sm font-medium rounded-sm transition-colors ${
+        className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold transition-all ${
           locale === "tr"
-            ? "bg-white text-navy-800 shadow-sm dark:bg-slate-800 dark:text-white"
+            ? "bg-white text-navy-800 shadow-sm dark:bg-slate-700 dark:text-white"
             : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         }`}
       >
