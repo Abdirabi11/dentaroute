@@ -7,7 +7,56 @@
     "create": "Create Offer",
     "treatments": "Treatments",
     "history": "History",
-    "settings": "Settings"
+    "settings": "Settings",
+    "team": "Team",
+    "logOut": "Log out"
+  },
+  "Theme": {
+    "groupLabel": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "Common": {
+    "languageLabel": "Language"
+  },
+  "PlanStatus": {
+    "DRAFT": "Draft",
+    "SENT": "Sent",
+    "ACCEPTED": "Accepted",
+    "DECLINED": "Declined",
+    "EXPIRED": "Expired"
+  },
+  "Dashboard": {
+    "kicker": "{clinicName} Overview",
+    "title": "Dashboard",
+    "subtitleAdmin": "A live snapshot of every treatment plan your clinic has built.",
+    "subtitleAgent": "A live snapshot of the treatment plans you've built.",
+    "createOffer": "+ Create Offer",
+    "emptyState": {
+      "title": "No treatment plans yet",
+      "bodyPrefix": "Build one on the ",
+      "bodySuffix": " page and save it to see it here."
+    },
+    "kpi": {
+      "totalOffers": "Total Offers",
+      "totalPipelineValue": "Total Pipeline Value",
+      "averageDealSize": "Average Deal Size",
+      "acceptedRate": "Accepted Rate"
+    },
+    "charts": {
+      "statusTitle": "Pipeline by Status",
+      "statusCaption": "How every saved offer is distributed across the sales pipeline.",
+      "plansSeriesName": "Plans",
+      "trendTitle": "Pipeline Over Time",
+      "trendCaption": "Total offers generated and their potential pipeline value.",
+      "trendEmpty": "Not enough data yet",
+      "pipelineValueTooltip": "Pipeline Value",
+      "agentTitle": "Agent Performance (Admin View)",
+      "agentCaption": "Revenue and total offers broken down by who created each offer.",
+      "revenueSeriesName": "Total Revenue",
+      "offersSeriesName": "Total Offers Created"
+    }
   },
   "OfferBuilder": {
     "pdfLanguageLabel": "Offer language"

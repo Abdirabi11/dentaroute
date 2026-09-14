@@ -7,7 +7,56 @@
     "create": "Teklif Oluştur",
     "treatments": "Tedaviler",
     "history": "Geçmiş",
-    "settings": "Ayarlar"
+    "settings": "Ayarlar",
+    "team": "Ekip",
+    "logOut": "Çıkış Yap"
+  },
+  "Theme": {
+    "groupLabel": "Tema",
+    "light": "Açık",
+    "dark": "Koyu",
+    "system": "Sistem"
+  },
+  "Common": {
+    "languageLabel": "Dil"
+  },
+  "PlanStatus": {
+    "DRAFT": "Taslak",
+    "SENT": "Gönderildi",
+    "ACCEPTED": "Kabul Edildi",
+    "DECLINED": "Reddedildi",
+    "EXPIRED": "Süresi Doldu"
+  },
+  "Dashboard": {
+    "kicker": "{clinicName} Genel Bakış",
+    "title": "Panel",
+    "subtitleAdmin": "Kliniğinizin oluşturduğu tüm tedavi planlarının canlı görünümü.",
+    "subtitleAgent": "Sizin oluşturduğunuz tedavi planlarının canlı görünümü.",
+    "createOffer": "+ Teklif Oluştur",
+    "emptyState": {
+      "title": "Henüz tedavi planı yok",
+      "bodyPrefix": "Bir teklif oluşturmak için ",
+      "bodySuffix": " sayfasını ziyaret edin ve kaydedip burada görüntüleyin."
+    },
+    "kpi": {
+      "totalOffers": "Toplam Teklif",
+      "totalPipelineValue": "Toplam Teklif Değeri",
+      "averageDealSize": "Ortalama Anlaşma Büyüklüğü",
+      "acceptedRate": "Kabul Oranı"
+    },
+    "charts": {
+      "statusTitle": "Duruma Göre Teklifler",
+      "statusCaption": "Kaydedilen her teklifin satış sürecindeki dağılımı.",
+      "plansSeriesName": "Planlar",
+      "trendTitle": "Zaman İçinde Teklif Hacmi",
+      "trendCaption": "Oluşturulan toplam teklif sayısı ve potansiyel teklif değeri.",
+      "trendEmpty": "Henüz yeterli veri yok",
+      "pipelineValueTooltip": "Teklif Değeri",
+      "agentTitle": "Temsilci Performansı (Yönetici Görünümü)",
+      "agentCaption": "Her teklifi oluşturan kişiye göre gelir ve toplam teklif sayısı.",
+      "revenueSeriesName": "Toplam Gelir",
+      "offersSeriesName": "Oluşturulan Toplam Teklif"
+    }
   },
   "OfferBuilder": {
     "pdfLanguageLabel": "Teklif dili"

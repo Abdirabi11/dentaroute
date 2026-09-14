@@ -18,9 +18,9 @@ const NAV_LINK_KEYS = [
   { href: "/settings", key: "settings" },
 ] as const;
 
-// Not part of the "Navigation" message namespace (not asked for) — stays a
-// plain literal, same as before.
-const ADMIN_NAV_LINK = { href: "/admin/users", label: "Team" };
+// Label now comes from `t("team")` (Navigation namespace) inside the
+// component — only the href is a stable module-level constant.
+const ADMIN_NAV_HREF = "/admin/users";
 
 /**
  * Shared nav for every route under app/(protected) — kept out of
@@ -38,7 +38,7 @@ export function AppHeader() {
   const t = useTranslations("Navigation");
   const navLinks = [
     ...NAV_LINK_KEYS.map((link) => ({ href: link.href, label: t(link.key) })),
-    ...(session?.user?.role === "ADMIN" ? [ADMIN_NAV_LINK] : []),
+    ...(session?.user?.role === "ADMIN" ? [{ href: ADMIN_NAV_HREF, label: t("team") }] : []),
   ];
 
   return (
@@ -116,7 +116,7 @@ export function AppHeader() {
             onClick={() => signOut({ callbackUrl: "/" })}
             className="whitespace-nowrap rounded-full border border-slate-200 px-4 py-2 text-sm font-bold text-slate-500 transition hover:border-red-300 hover:text-red-500 dark:border-border dark:text-muted-foreground dark:hover:border-red-400/60 dark:hover:text-red-400"
           >
-            Log out
+            {t("logOut")}
           </button>
         </div>
       </div>

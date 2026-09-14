@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
+import { useTranslations } from "next-intl";
 
 // There's nothing to subscribe to — mount status never changes after it
 // happens — so this never notifies. `useSyncExternalStore` still gives the
@@ -55,10 +56,13 @@ function SystemIcon() {
   );
 }
 
+// `value` doubles as the key into the "Theme" message namespace (`t(value)`
+// below) — labels aren't listed here since `useTranslations` is a hook and
+// can't be called at module scope.
 const THEME_OPTIONS = [
-  { value: "light", label: "Light", Icon: SunIcon },
-  { value: "dark", label: "Dark", Icon: MoonIcon },
-  { value: "system", label: "System", Icon: SystemIcon },
+  { value: "light", Icon: SunIcon },
+  { value: "dark", Icon: MoonIcon },
+  { value: "system", Icon: SystemIcon },
 ] as const;
 
 /**
@@ -74,15 +78,17 @@ const THEME_OPTIONS = [
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
   const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const t = useTranslations("Theme");
 
   return (
     <div
       role="radiogroup"
-      aria-label="Theme"
+      aria-label={t("groupLabel")}
       className="flex items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 p-0.5 dark:border-border dark:bg-muted"
     >
-      {THEME_OPTIONS.map(({ value, label, Icon }) => {
+      {THEME_OPTIONS.map(({ value, Icon }) => {
         const active = mounted && theme === value;
+        const label = t(value);
         return (
           <button
             key={value}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/lib/i18n-navigation";
 import { useTransition } from "react";
 
@@ -9,6 +9,7 @@ export function LanguageSwitcher() {
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
+  const t = useTranslations("Common");
 
   const switchLanguage = (newLocale: "en" | "tr") => {
     if (newLocale === locale) return;
@@ -18,7 +19,7 @@ export function LanguageSwitcher() {
   };
 
   return (
-    <div role="radiogroup" aria-label="Language" className="flex items-center gap-0.5 rounded-full bg-slate-200/50 p-1 dark:bg-slate-800">
+    <div role="radiogroup" aria-label={t("languageLabel")} className="flex items-center gap-0.5 rounded-full bg-slate-200/50 p-1 dark:bg-slate-800">
       <button
         type="button"
         role="radio"

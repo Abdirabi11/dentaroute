@@ -1,14 +1,18 @@
 "use client";
 
 import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useTranslations } from "next-intl";
 import type { StatusCount } from "@/app/actions/analytics";
 
-const STATUS_META: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: "Draft", color: "#94A3B8" },
-  SENT: { label: "Sent", color: "#2BB3C8" },
-  ACCEPTED: { label: "Accepted", color: "#C8A96A" },
-  DECLINED: { label: "Declined", color: "#EF4444" },
-  EXPIRED: { label: "Expired", color: "#CBD5E1" },
+// Colour only — the label itself now comes from the "PlanStatus" message
+// namespace (shared with every other place in the app that shows a plan's
+// status, e.g. the History page), not redefined here.
+const STATUS_COLOR: Record<string, string> = {
+  DRAFT: "#94A3B8",
+  SENT: "#2BB3C8",
+  ACCEPTED: "#C8A96A",
+  DECLINED: "#EF4444",
+  EXPIRED: "#CBD5E1",
 };
 
 /** recharts needs a real DOM to measure into (`ResponsiveContainer`), so
@@ -16,10 +20,13 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
  * the dashboard Server Component fetches the data and passes it in as a
  * plain prop, this just draws it. */
 export function StatusBarChart({ data }: { data: StatusCount[] }) {
+  const tStatus = useTranslations("PlanStatus");
+  const tDashboard = useTranslations("Dashboard");
+
   const chartData = data.map((d) => ({
-    status: STATUS_META[d.status]?.label ?? d.status,
+    status: tStatus(d.status),
     count: d.count,
-    color: STATUS_META[d.status]?.color ?? "#94A3B8",
+    color: STATUS_COLOR[d.status] ?? "#94A3B8",
   }));
 
   return (
@@ -37,7 +44,7 @@ export function StatusBarChart({ data }: { data: StatusCount[] }) {
           contentStyle={{ borderRadius: 12, border: "1px solid #E4EAF2", fontSize: 12, boxShadow: "0 12px 24px -12px rgba(11,31,58,.25)" }}
           labelStyle={{ fontWeight: 700, color: "#0B1F3A" }}
         />
-        <Bar dataKey="count" name="Plans" radius={[8, 8, 0, 0]} maxBarSize={56}>
+        <Bar dataKey="count" name={tDashboard("charts.plansSeriesName")} radius={[8, 8, 0, 0]} maxBarSize={56}>
           {chartData.map((entry) => (
             <Cell key={entry.status} fill={entry.color} />
           ))}

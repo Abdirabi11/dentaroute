@@ -1,21 +1,35 @@
 "use client";
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useFormatter, useTranslations } from "next-intl";
 import type { MonthlyPipelinePoint } from "@/app/actions/analytics";
 
-function formatMonthLabel(month: string): string {
+function parseMonth(month: string): Date {
   const [year, m] = month.split("-").map(Number);
-  return new Date(year, m - 1, 1).toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+  return new Date(year, m - 1, 1);
 }
 
 /** Same client-boundary rationale as `StatusBarChart` — recharts needs a
  * real DOM to measure into, so this is the one client piece of an otherwise
- * server-rendered dashboard page. */
+ * server-rendered dashboard page.
+ *
+ * The clinic's pipeline currency is fixed to GBP (see `DISPLAY_CURRENCY` in
+ * the dashboard page) regardless of UI locale — only the *formatting*
+ * (symbol placement, grouping/decimal separators, month names) follows the
+ * active locale, via `useFormatter` rather than the previous hardcoded
+ * `en-GB`.
+ */
 export function PipelineTrendChart({ data }: { data: MonthlyPipelinePoint[] }) {
+  const format = useFormatter();
+  const t = useTranslations("Dashboard");
+
   const chartData = data.map((d) => ({
-    label: formatMonthLabel(d.month),
+    label: format.dateTime(parseMonth(d.month), { month: "short", year: "2-digit" }),
     valueMajor: Math.round(d.totalMinor) / 100,
   }));
+
+  const formatAxisCurrency = (value: number) =>
+    format.number(value, { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
 
   return (
     <ResponsiveContainer width="100%" height={280}>
@@ -31,11 +45,14 @@ export function PipelineTrendChart({ data }: { data: MonthlyPipelinePoint[] }) {
           tick={{ fontSize: 11, fill: "#94A3B8" }}
           axisLine={false}
           tickLine={false}
-          width={48}
-          tickFormatter={(value: number) => `£${value.toLocaleString("en-GB")}`}
+          width={56}
+          tickFormatter={formatAxisCurrency}
         />
         <Tooltip
-          formatter={(value) => [`£${Number(value ?? 0).toLocaleString("en-GB")}`, "Pipeline value"]}
+          formatter={(value) => [
+            format.number(Number(value ?? 0), { style: "currency", currency: "GBP" }),
+            t("charts.pipelineValueTooltip"),
+          ]}
           contentStyle={{ borderRadius: 12, border: "1px solid #E4EAF2", fontSize: 12, boxShadow: "0 12px 24px -12px rgba(11,31,58,.25)" }}
           labelStyle={{ fontWeight: 700, color: "#0B1F3A" }}
         />
