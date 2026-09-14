@@ -3,6 +3,7 @@ import { getTreatmentPlans } from "@/app/actions/treatments";
 import { HISTORY_PAGE_SIZE } from "@/lib/pagination";
 import { formatMinor } from "@/lib/pricing";
 import { DeleteTreatmentButton } from "@/components/history/DeleteTreatmentButton";
+import { DownloadSplitButton } from "@/components/history/DownloadSplitButton";
 import { StatusSelect } from "@/components/history/StatusSelect";
 
 // Always reflects the latest saved plans — must never be statically
@@ -42,7 +43,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
         </div>
       ) : (
         <>
-          <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+          <div className="rounded-4xl bg-white shadow-card">
             <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
               <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Patient</span>
               <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Agent</span>
@@ -70,7 +71,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                     key={plan.id}
                     className={`grid ${ROW_COLS} items-center gap-4 px-6 py-4 sm:px-8 ${
                       isExpired ? "bg-red-50/60" : i % 2 === 1 ? "bg-[#FAFCFE]" : ""
-                    } ${i < plans.length - 1 ? "border-b border-slate-100" : ""}`}
+                    } ${i < plans.length - 1 ? "border-b border-slate-100" : "rounded-b-4xl"}`}
                   >
                     <Link
                       href={`/create/${plan.id}`}
@@ -107,12 +108,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                       >
                         Open
                       </Link>
-                      <a
-                        href={`/api/offer/pdf/${plan.id}?locale=${plan.pdfLocale}`}
-                        className="rounded-full bg-navy-800 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-white transition hover:bg-navy-700 hover:text-gold-300"
-                      >
-                        Download PDF
-                      </a>
+                      <DownloadSplitButton id={plan.id} defaultLocale={plan.pdfLocale} />
                       <DeleteTreatmentButton id={plan.id} patientName={plan.patientName} />
                     </span>
                   </li>

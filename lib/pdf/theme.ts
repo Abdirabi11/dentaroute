@@ -104,6 +104,7 @@ export const COLOR = {
  * instance, not per glyph.
  */
 export function getSharedStyles(locale: PdfLocale) {
+  const isRtl = locale === "ar";
   return StyleSheet.create({
     page: {
       backgroundColor: COLOR.pageBg,
@@ -129,7 +130,7 @@ export function getSharedStyles(locale: PdfLocale) {
       paddingHorizontal: 50,
     },
     pageHeader: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       justifyContent: "space-between",
       alignItems: "center",
       marginBottom: 28,
@@ -155,6 +156,7 @@ export function getSharedStyles(locale: PdfLocale) {
       textTransform: "uppercase",
       letterSpacing: 2,
       marginBottom: 16,
+      textAlign: isRtl ? "right" : "left",
     },
     card: {
       borderWidth: 1,
@@ -168,9 +170,9 @@ export function getSharedStyles(locale: PdfLocale) {
       bottom: 36,
       left: 50,
       right: 50,
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       flexWrap: "wrap",
-      alignItems: "flex-start",
+      alignItems: isRtl ? "flex-end" : "flex-start",
       justifyContent: "space-between",
       fontSize: 9,
       lineHeight: 1.4,
@@ -184,17 +186,22 @@ export function getSharedStyles(locale: PdfLocale) {
     // usable width on its own — `flexShrink`/`flexBasis` let it wrap onto a
     // second line inside its own column instead of overlapping the
     // page-number Text next to it, which stays a fixed, un-shrinking width.
+    // The gutter (`paddingRight`/`paddingLeft`) faces whichever side the
+    // page-number block actually sits on now that `footer` reverses for
+    // Arabic — always the side opposite this note, never a fixed edge.
     footerNote: {
       flexShrink: 1,
       flexBasis: "70%",
       flexWrap: "wrap",
       lineHeight: 1.4,
-      paddingRight: 12,
+      paddingRight: isRtl ? 0 : 12,
+      paddingLeft: isRtl ? 12 : 0,
+      textAlign: isRtl ? "right" : "left",
     },
     footerPage: {
       flexShrink: 0,
       lineHeight: 1.4,
-      textAlign: "right",
+      textAlign: isRtl ? "left" : "right",
     },
   });
 }

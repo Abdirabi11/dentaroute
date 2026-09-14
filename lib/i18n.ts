@@ -6,13 +6,12 @@ import { defineRouting } from "next-intl/routing";
  * (below) and `proxy.ts`'s `createMiddleware(routing)`, so the supported
  * locales/default only ever live in one place.
  *
- * `localePrefix: "never"`: no `/en`/`/tr` URL prefix and no `[locale]`
- * route segment yet — this task only wires up the i18n plumbing, it
- * deliberately doesn't move any routes yet (see proxy.ts). The proxy still
- * negotiates a locale per request (`Accept-Language` header, then a
- * `NEXT_LOCALE` cookie once set) and this file resolves the matching
- * message file from it — that negotiation just isn't reflected in the URL
- * until the app is actually restructured under `[locale]`.
+ * `localePrefix: "never"`: no `/en`/`/tr` URL prefix, even though `app/` is
+ * now restructured under `app/[locale]/...` (see proxy.ts's own "Phase 2"
+ * note) — `intlMiddleware` still rewrites every request into that segment
+ * internally (`Accept-Language` header, then a `NEXT_LOCALE` cookie once
+ * set), it's just invisible to the browser, and this file resolves the
+ * matching message file from whatever locale that rewrite lands on.
  */
 export const routing = defineRouting({
   locales: ["en", "tr"],

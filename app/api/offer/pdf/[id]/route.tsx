@@ -13,6 +13,10 @@ import { formatPdfDate } from "@/lib/pdf/format-pdf-date";
 
 // @react-pdf/renderer relies on Node APIs and cannot run on the Edge runtime.
 export const runtime = "nodejs";
+// Never cache a previous `?locale=` render — every request re-resolves the
+// locale (query param override or the plan's saved `pdfLocale`) and must
+// regenerate the PDF for it, not reuse a response built for a different one.
+export const dynamic = "force-dynamic";
 
 /**
  * Regenerates a saved plan's PDF straight from Postgres — the "Download PDF"
@@ -22,7 +26,7 @@ export const runtime = "nodejs";
  * always shows the clinic's *current* settings rather than whatever was
  * configured at save time, same as the ad-hoc export route.
  */
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // `getTreatmentPlanById` already calls this internally to gate the fetch
   // itself — called again here (cheap: one indexed lookup) purely to get
@@ -39,16 +43,18 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 
   const offerData = mapTreatmentPlanToOfferData(plan);
 
-  // Locale for this regenerated PDF: the plan's own saved `pdfLocale` — the
-  // language the agent chose *when this offer was created*, not whatever
-  // language the downloading agent's UI happens to be in right now, and
-  // not a request-level negotiation either (the history page's link still
-  // carries `?locale=` for transparency, but this route doesn't read it —
-  // the database, not the query string, is authoritative here). A Turkish
-  // agent re-downloading a plan they made in Arabic still gets Arabic.
-  // `resolvePdfLocale` is still the validating step, defensive against a
-  // future data-shape drift rather than because this value is untrusted.
-  const locale = resolvePdfLocale(offerData.pdfLocale);
+  // Locale for this regenerated PDF: an explicit `?locale=` query param — the
+  // History page's download-split-button lets an agent override the saved
+  // language for a one-off render — takes precedence; otherwise the plan's
+  // own saved `pdfLocale` (the language chosen *when this offer was
+  // created*) is the fallback. Either way this is read-only — a GET must
+  // never mutate `plan.pdfLocale` itself, so an override here never touches
+  // the database, and the next default-button download still uses whatever
+  // locale was actually saved. `resolvePdfLocale` validates both sources
+  // the same way, falling back to the default locale for anything outside
+  // `PDF_LOCALES` rather than letting an arbitrary query value through.
+  const requestedLocale = request.nextUrl.searchParams.get("locale");
+  const locale = requestedLocale ? resolvePdfLocale(requestedLocale) : resolvePdfLocale(offerData.pdfLocale);
   const t = getPdfTranslator(locale);
 
   const generatedAt = formatPdfDate(new Date(), locale);

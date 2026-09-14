@@ -18,21 +18,39 @@ import {
 // `"Noto Sans Bold"` below has to resolve to the Arabic bold family instead
 // when `locale === "ar"`.
 function getStyles(locale: PdfLocale) {
+  const isRtl = locale === "ar";
   return StyleSheet.create({
   // The footer's right-hand column now stacks two lines (site url, then
   // page number) instead of `s.footerPage`'s single Text — wrapped in its
   // own `flexShrink: 0` View so it keeps the same fixed, un-shrinking
   // width `s.footerNote`'s sibling `flexBasis: "70%"` was written against.
-  footerRight: { flexShrink: 0, alignItems: "flex-end" },
+  footerRight: { flexShrink: 0, alignItems: isRtl ? "flex-start" : "flex-end" },
   footerSite: { fontSize: 9, fontFamily: pdfFontFamily(locale, true), color: COLOR.gold, lineHeight: 1.4, marginBottom: 2 },
 
   caseBlock: { marginBottom: 28 },
-  caseTitle: { fontSize: 15, fontFamily: pdfFontFamily(locale, true), color: COLOR.navy },
-  caseBody: { fontSize: 10, color: COLOR.muted, marginTop: 3, marginBottom: 10 },
-  caseImages: { flexDirection: "row", gap: 16 },
+  caseTitle: { fontSize: 15, fontFamily: pdfFontFamily(locale, true), color: COLOR.navy, textAlign: isRtl ? "right" : "left" },
+  caseBody: { fontSize: 10, color: COLOR.muted, marginTop: 3, marginBottom: 10, textAlign: isRtl ? "right" : "left" },
+  // "Before" reads first, chronologically — flipped to `row-reverse` for
+  // Arabic so it's the rightmost (first-read) image, "after" the leftmost,
+  // matching RTL reading order instead of leaving the pair in LTR order.
+  caseImages: { flexDirection: isRtl ? "row-reverse" : "row", gap: 16 },
   caseImageCol: { flex: 1 },
-  caseImageLabelBefore: { fontSize: 8.5, color: COLOR.muted, textTransform: "uppercase", letterSpacing: 1, marginBottom: 5 },
-  caseImageLabelAfter: { fontSize: 8.5, color: COLOR.gold, textTransform: "uppercase", letterSpacing: 1, marginBottom: 5 },
+  caseImageLabelBefore: {
+    fontSize: 8.5,
+    color: COLOR.muted,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 5,
+    textAlign: isRtl ? "right" : "left",
+  },
+  caseImageLabelAfter: {
+    fontSize: 8.5,
+    color: COLOR.gold,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 5,
+    textAlign: isRtl ? "right" : "left",
+  },
   caseImage: { width: "100%", height: 210, borderRadius: 14 },
 
   // The Accommodation section's *only* image block — every one of
@@ -51,14 +69,14 @@ function getStyles(locale: PdfLocale) {
   // (already luxuryNavy, per lib/pdf/theme.ts) section title text, called
   // out specifically for these pages rather than added to the shared
   // `s.sectionTitle` every other page also uses.
-  accentHeaderRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 16 },
+  accentHeaderRow: { flexDirection: isRtl ? "row-reverse" : "row", alignItems: "center", gap: 10, marginBottom: 16 },
   accentBar: { width: 4, height: 20, backgroundColor: COLOR.luxuryGold, borderRadius: 2 },
 
   /* ── Treatment Details & Payment Policy page ──────────────────────────── */
   // Services list: a literal "•" bullet glyph (not a shape) followed by the
   // service name in luxuryGold, description below it in luxuryNavy —
   // `marginBottom: 12` between items per the reference brochure's spacing.
-  detailBullet: { flexDirection: "row", gap: 8, marginBottom: 12 },
+  detailBullet: { flexDirection: isRtl ? "row-reverse" : "row", gap: 8, marginBottom: 12 },
   detailBulletMark: { fontSize: 13, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryGold, lineHeight: 1.2 },
   detailTitle: {
     fontSize: 11.5,
@@ -67,8 +85,9 @@ function getStyles(locale: PdfLocale) {
     textTransform: "uppercase",
     letterSpacing: 1,
     marginBottom: 3,
+    textAlign: isRtl ? "right" : "left",
   },
-  detailBody: { fontSize: 10, color: COLOR.luxuryNavy, lineHeight: 1.5 },
+  detailBody: { fontSize: 10, color: COLOR.luxuryNavy, lineHeight: 1.5, textAlign: isRtl ? "right" : "left" },
   policyDivider: { height: 1, backgroundColor: COLOR.hairline, marginTop: 6, marginBottom: 24 },
 
   // Payment Policy sub-headers ("Payment Options"/"Payment Method") are
@@ -86,8 +105,9 @@ function getStyles(locale: PdfLocale) {
     marginBottom: 6,
     borderBottomWidth: 1.5,
     borderBottomColor: COLOR.luxuryGold,
+    textAlign: isRtl ? "right" : "left",
   },
-  policyItemBody: { fontSize: 10, color: COLOR.slate, lineHeight: 1.5 },
+  policyItemBody: { fontSize: 10, color: COLOR.slate, lineHeight: 1.5, textAlign: isRtl ? "right" : "left" },
 
   /* ── Treatments Catalog page ───────────────────────────────────────────
    * A filled navy banner (not the thin `AccentSectionTitle` rule used
@@ -106,12 +126,21 @@ function getStyles(locale: PdfLocale) {
     color: COLOR.white,
     textTransform: "uppercase",
     letterSpacing: 2.5,
+    textAlign: isRtl ? "right" : "left",
   },
-  catalogBannerRule: { width: 48, height: 2.5, backgroundColor: COLOR.luxuryGold, marginTop: 10 },
+  catalogBannerRule: {
+    width: 48,
+    height: 2.5,
+    backgroundColor: COLOR.luxuryGold,
+    marginTop: 10,
+    alignSelf: isRtl ? "flex-end" : "flex-start",
+  },
   // Two-column flex grid — react-pdf has no CSS grid, so `flexWrap` on a
   // `flexDirection: "row"` container plus a fixed sub-100%-of-2 item width
   // (with a gap taken out of it) is what actually produces two columns.
-  catalogGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
+  // Reversed for Arabic so the first catalog item reads top-right, not
+  // top-left.
+  catalogGrid: { flexDirection: isRtl ? "row-reverse" : "row", flexWrap: "wrap", gap: 16 },
   catalogItem: {
     width: "47%",
     borderWidth: 1,
@@ -128,8 +157,9 @@ function getStyles(locale: PdfLocale) {
     textTransform: "uppercase",
     letterSpacing: 1,
     marginBottom: 6,
+    textAlign: isRtl ? "right" : "left",
   },
-  catalogItemBody: { fontSize: 9.5, color: COLOR.muted, lineHeight: 1.5 },
+  catalogItemBody: { fontSize: 9.5, color: COLOR.muted, lineHeight: 1.5, textAlign: isRtl ? "right" : "left" },
 
   /* ── About Clinic page — the document's back cover, mirroring the
    * front cover's full-bleed `luxuryNavy` treatment (lib/pdf/theme.ts's
@@ -141,9 +171,17 @@ function getStyles(locale: PdfLocale) {
     color: COLOR.luxuryGold,
     textTransform: "uppercase",
     letterSpacing: 1.5,
+    textAlign: isRtl ? "right" : "left",
   },
-  aboutRule: { width: 88, height: 3, backgroundColor: COLOR.luxuryGold, marginTop: 20, marginBottom: 24 },
-  aboutMission: { fontSize: 13, color: "#C7D2DB", lineHeight: 1.7 },
+  aboutRule: {
+    width: 88,
+    height: 3,
+    backgroundColor: COLOR.luxuryGold,
+    marginTop: 20,
+    marginBottom: 24,
+    alignSelf: isRtl ? "flex-end" : "flex-start",
+  },
+  aboutMission: { fontSize: 13, color: "#C7D2DB", lineHeight: 1.7, textAlign: isRtl ? "right" : "left" },
   // Each of the two brand-copy sections ("Beyond a Clinic" / "Our Vision")
   // gets its own bottom margin here rather than relying on the last
   // element inside it — bullets and the footer tagline both need their
@@ -156,11 +194,12 @@ function getStyles(locale: PdfLocale) {
     textTransform: "uppercase",
     letterSpacing: 2,
     marginBottom: 10,
+    textAlign: isRtl ? "right" : "left",
   },
   aboutBulletList: { marginTop: 14 },
-  aboutBulletRow: { flexDirection: "row", gap: 8, marginBottom: 6 },
+  aboutBulletRow: { flexDirection: isRtl ? "row-reverse" : "row", gap: 8, marginBottom: 6 },
   aboutBulletMark: { fontSize: 12, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryGold, lineHeight: 1.4 },
-  aboutBulletText: { fontSize: 11.5, color: "#C7D2DB", lineHeight: 1.5, flex: 1 },
+  aboutBulletText: { fontSize: 11.5, color: "#C7D2DB", lineHeight: 1.5, flex: 1, textAlign: isRtl ? "right" : "left" },
   aboutFooterLine: {
     fontSize: 11,
     fontFamily: pdfFontFamily(locale, true),
@@ -168,6 +207,7 @@ function getStyles(locale: PdfLocale) {
     textTransform: "uppercase",
     letterSpacing: 2,
     marginTop: 14,
+    textAlign: isRtl ? "right" : "left",
   },
   aboutContactBlock: {
     borderTopWidth: 1,
@@ -180,9 +220,22 @@ function getStyles(locale: PdfLocale) {
     textTransform: "uppercase",
     letterSpacing: 1.5,
     marginBottom: 10,
+    textAlign: isRtl ? "right" : "left",
   },
+  // Already flipped per-instance in JSX below (`locale === "ar" ? {
+  // flexDirection: "row-reverse" } : undefined`) — left as plain "row" here
+  // since that inline override takes precedence.
   aboutContactRow: { flexDirection: "row", gap: 6, marginBottom: 6 },
-  aboutContactKey: { fontSize: 11, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryGold, width: 60 },
+  aboutContactKey: {
+    fontSize: 11,
+    fontFamily: pdfFontFamily(locale, true),
+    color: COLOR.luxuryGold,
+    width: 60,
+    textAlign: isRtl ? "right" : "left",
+  },
+  // Deliberately left aligned unconditionally — address/phone/email/handle
+  // are Latin/numeric contact data, not reading content, regardless of
+  // which language the surrounding document is in.
   aboutContactValue: { fontSize: 11, color: COLOR.white },
   });
 }

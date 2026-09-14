@@ -32,25 +32,64 @@ const CHART_WIDTH = 480;
 // family instead when `locale === "ar"`. Called once per render (from
 // `OfferDocument`, `PageFooter`, and `PageHeader` below), not per `<Text>`.
 function getStyles(locale: PdfLocale) {
+  const isRtl = locale === "ar";
   return StyleSheet.create({
     /* ── Cover page ────────────────────────────────────────────────────── */
-    coverTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-    coverKicker: { fontSize: 11, color: COLOR.gold, letterSpacing: 3, textTransform: "uppercase" },
+    // Only one child ever renders here (the kicker) — `justifyContent`
+    // alone (not `flexDirection`) is what actually moves it, since a single
+    // flex child ignores row order entirely.
+    coverTop: { flexDirection: "row", justifyContent: isRtl ? "flex-end" : "flex-start", alignItems: "flex-start" },
+    coverKicker: { fontSize: 11, color: COLOR.gold, letterSpacing: 3, textTransform: "uppercase", textAlign: isRtl ? "right" : "left" },
     coverBody: { marginTop: "auto", marginBottom: "auto" },
-    coverClinicName: { fontSize: 40, fontFamily: pdfFontFamily(locale, true), letterSpacing: 0.5, color: COLOR.luxuryGold },
-    coverRule: { width: 88, height: 3, backgroundColor: COLOR.luxuryGold, marginTop: 22, marginBottom: 22 },
-    coverSubtitle: { fontSize: 14, color: "#C7D2DB", letterSpacing: 0.5 },
+    coverClinicName: {
+      fontSize: 40,
+      fontFamily: pdfFontFamily(locale, true),
+      letterSpacing: 0.5,
+      color: COLOR.luxuryGold,
+      textAlign: isRtl ? "right" : "left",
+    },
+    coverRule: {
+      width: 88,
+      height: 3,
+      backgroundColor: COLOR.luxuryGold,
+      marginTop: 22,
+      marginBottom: 22,
+      alignSelf: isRtl ? "flex-end" : "flex-start",
+    },
+    coverSubtitle: { fontSize: 14, color: "#C7D2DB", letterSpacing: 0.5, textAlign: isRtl ? "right" : "left" },
     coverFooter: {
       borderTopWidth: 1,
       borderTopColor: "rgba(255,255,255,0.18)",
       paddingTop: 22,
     },
-    coverFooterLabel: { fontSize: 10, color: "#8A94A6", textTransform: "uppercase", letterSpacing: 1.5 },
-    coverPatientName: { fontSize: 20, fontFamily: pdfFontFamily(locale, true), color: COLOR.white, marginTop: 5 },
-    coverDate: { fontSize: 11, color: "#C7D2DB", marginTop: 5 },
-    coverFooterRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-    coverFooterRight: { alignItems: "flex-end" },
-    coverPreparedBy: { fontSize: 15, fontFamily: pdfFontFamily(locale, true), color: COLOR.white, marginTop: 5, textAlign: "right" },
+    coverFooterLabel: {
+      fontSize: 10,
+      color: "#8A94A6",
+      textTransform: "uppercase",
+      letterSpacing: 1.5,
+      textAlign: isRtl ? "right" : "left",
+    },
+    coverPatientName: {
+      fontSize: 20,
+      fontFamily: pdfFontFamily(locale, true),
+      color: COLOR.white,
+      marginTop: 5,
+      textAlign: isRtl ? "right" : "left",
+    },
+    coverDate: { fontSize: 11, color: "#C7D2DB", marginTop: 5, textAlign: isRtl ? "right" : "left" },
+    // Patient info (primary, "start" of reading) and the coordinator/doctor
+    // block (secondary, "end") swap which side of the page they sit on for
+    // Arabic — each still hugs whichever edge is now its own "outer" margin,
+    // via `coverFooterRight`/`coverPreparedBy` below.
+    coverFooterRow: { flexDirection: isRtl ? "row-reverse" : "row", justifyContent: "space-between", alignItems: "flex-start" },
+    coverFooterRight: { alignItems: isRtl ? "flex-start" : "flex-end" },
+    coverPreparedBy: {
+      fontSize: 15,
+      fontFamily: pdfFontFamily(locale, true),
+      color: COLOR.white,
+      marginTop: 5,
+      textAlign: isRtl ? "left" : "right",
+    },
     // Separates the "Attending Doctor" label from the "Treatment Coordinator"
     // value directly above it — `coverPreparedBy`'s own marginTop already
     // spaces a label from *its* value, this is the extra gap between the two
@@ -58,8 +97,14 @@ function getStyles(locale: PdfLocale) {
     coverFooterLabelSpaced: { marginTop: 10 },
 
     /* ── Patient info — a wrapping grid of modern "cards", not a list ───── */
-    patientTitleRule: { width: 48, height: 1.5, backgroundColor: COLOR.gold, marginBottom: 26 },
-    infoGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+    patientTitleRule: {
+      width: 48,
+      height: 1.5,
+      backgroundColor: COLOR.gold,
+      marginBottom: 26,
+      alignSelf: isRtl ? "flex-end" : "flex-start",
+    },
+    infoGrid: { flexDirection: isRtl ? "row-reverse" : "row", flexWrap: "wrap", gap: 12 },
     infoCard: {
       width: "31%",
       backgroundColor: "#f8fafc",
@@ -67,11 +112,18 @@ function getStyles(locale: PdfLocale) {
       paddingVertical: 14,
       paddingHorizontal: 16,
     },
-    infoLabel: { fontSize: 9, color: COLOR.gold, textTransform: "uppercase", letterSpacing: 1.8, marginBottom: 6 },
-    infoValue: { fontSize: 14, fontFamily: pdfFontFamily(locale, true), color: COLOR.navy },
+    infoLabel: {
+      fontSize: 9,
+      color: COLOR.gold,
+      textTransform: "uppercase",
+      letterSpacing: 1.8,
+      marginBottom: 6,
+      textAlign: isRtl ? "right" : "left",
+    },
+    infoValue: { fontSize: 14, fontFamily: pdfFontFamily(locale, true), color: COLOR.navy, textAlign: isRtl ? "right" : "left" },
 
     /* ── Chart ─────────────────────────────────────────────────────────── */
-    chartCaption: { fontSize: 10, color: COLOR.muted, marginBottom: 14 },
+    chartCaption: { fontSize: 10, color: COLOR.muted, marginBottom: 14, textAlign: isRtl ? "right" : "left" },
     chartRow: { flexDirection: "row", justifyContent: "center", marginBottom: 30 },
 
     /* ── Pre-Treatment Conditions table ───────────────────────────────── */
@@ -83,9 +135,10 @@ function getStyles(locale: PdfLocale) {
       textTransform: "uppercase",
       letterSpacing: 1.5,
       marginBottom: 8,
+      textAlign: isRtl ? "right" : "left",
     },
     conditionsHeaderRow: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       backgroundColor: COLOR.luxuryNavy,
       borderRadius: 4,
       paddingVertical: 7,
@@ -100,7 +153,7 @@ function getStyles(locale: PdfLocale) {
       color: COLOR.luxuryGold,
     },
     conditionsRow: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       alignItems: "center",
       paddingVertical: 7,
       paddingHorizontal: 10,
@@ -108,14 +161,34 @@ function getStyles(locale: PdfLocale) {
       borderBottomColor: COLOR.hairline,
     },
     conditionsRowAlt: { backgroundColor: COLOR.offWhite },
-    condFindingCol: { width: "38%", fontSize: 10, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryNavy },
-    condTeethCol: { width: "42%", fontSize: 10, color: COLOR.slate, flexWrap: "wrap", paddingRight: 8 },
+    condFindingCol: {
+      width: "38%",
+      fontSize: 10,
+      fontFamily: pdfFontFamily(locale, true),
+      color: COLOR.luxuryNavy,
+      textAlign: isRtl ? "right" : "left",
+    },
+    // The gutter faces whichever column now sits next to this one — the
+    // right side once `conditionsHeaderRow`/`conditionsRow` reverse for
+    // Arabic, not a fixed edge.
+    condTeethCol: {
+      width: "42%",
+      fontSize: 10,
+      color: COLOR.slate,
+      flexWrap: "wrap",
+      paddingRight: isRtl ? 0 : 8,
+      paddingLeft: isRtl ? 8 : 0,
+      textAlign: isRtl ? "right" : "left",
+    },
+    // Deliberately still unconditionally right-aligned — a count column
+    // reads naturally right-aligned in both directions, same convention as
+    // `colTotal` below.
     condCountCol: { width: "20%", fontSize: 10, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryNavy, textAlign: "right" },
 
     /* ── Treatment schedule ────────────────────────────────────────────── */
     visitBlock: { marginBottom: 20 },
     visitHeader: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       justifyContent: "space-between",
       alignItems: "center",
       backgroundColor: COLOR.navy,
@@ -127,14 +200,14 @@ function getStyles(locale: PdfLocale) {
     visitLabel: { fontSize: 12.5, fontFamily: pdfFontFamily(locale, true), color: COLOR.white, letterSpacing: 0.5 },
     visitSubtotal: { fontSize: 11.5, color: "#C7D2DB" },
     tableHeader: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       paddingBottom: 6,
       marginBottom: 3,
       borderBottomWidth: 1,
       borderBottomColor: COLOR.navy,
     },
     tableRow: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       paddingVertical: 6,
       paddingHorizontal: 3,
       borderBottomWidth: 0.5,
@@ -144,19 +217,34 @@ function getStyles(locale: PdfLocale) {
     // Widened from the old single-tooth-number column (10%) — this now holds
     // a formatted tooth-range string (e.g. "11-18, 21-28") that can run
     // considerably longer than one two-digit FDI number, especially for a
-    // full-mouth procedure like Scale & Polish. `paddingRight` is the fix for
-    // the column visually bleeding into `colProcedure` immediately to its
-    // right — with no gutter between two adjacent, left-aligned text columns,
-    // a wrapped tooth-range's last line could sit flush against the next
-    // column's first word (e.g. "45" against "Implant") with nothing to
-    // read as a column break.
-    colTeeth: { width: "35%", fontSize: 10.5, flexWrap: "wrap", paddingRight: 10 },
-    colProcedure: { width: "40%", fontSize: 10.5, flexWrap: "wrap", paddingRight: 10 },
+    // full-mouth procedure like Scale & Polish. The gutter (`paddingRight`/
+    // `paddingLeft`) faces whichever column now sits next to it once
+    // `tableHeader`/`tableRow` reverse for Arabic — with no gutter between
+    // two adjacent, same-aligned text columns, a wrapped tooth-range's last
+    // line could sit flush against the next column's first word (e.g. "45"
+    // against "Implant") with nothing to read as a column break.
+    colTeeth: {
+      width: "35%",
+      fontSize: 10.5,
+      flexWrap: "wrap",
+      paddingRight: isRtl ? 0 : 10,
+      paddingLeft: isRtl ? 10 : 0,
+      textAlign: isRtl ? "right" : "left",
+    },
+    colProcedure: {
+      width: "40%",
+      fontSize: 10.5,
+      flexWrap: "wrap",
+      paddingRight: isRtl ? 0 : 10,
+      paddingLeft: isRtl ? 10 : 0,
+      textAlign: isRtl ? "right" : "left",
+    },
     colQty: { width: "10%", fontSize: 10.5, textAlign: "center" },
     // Renamed from `colPrice`: this is now a summed line total across every
     // tooth in the group, not one line item's unit price. Narrowed to 15% to
     // make room for `colTeeth`'s 22% -> 35% widening above — 35 + 40 + 10 + 15
-    // still totals 100%.
+    // still totals 100%. Deliberately still unconditionally right-aligned —
+    // a money column reads naturally right-aligned in both directions.
     colTotal: { width: "15%", fontSize: 10.5, textAlign: "right", fontFamily: pdfFontFamily(locale, true) },
     headerCell: {
       fontFamily: pdfFontFamily(locale, true),
@@ -167,18 +255,21 @@ function getStyles(locale: PdfLocale) {
     },
 
     /* ── Financial summary ────────────────────────────────────────────── */
+    // `alignSelf: "flex-end"` stays unconditional — a bottom-right financial
+    // total block is a convention this document keeps in both directions,
+    // not an LTR-specific choice.
     summaryBlock: { marginTop: 22, alignSelf: "flex-end", width: "60%" },
-    summaryRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
-    summaryLabel: { fontSize: 11, color: COLOR.muted },
+    summaryRow: { flexDirection: isRtl ? "row-reverse" : "row", justifyContent: "space-between", paddingVertical: 4 },
+    summaryLabel: { fontSize: 11, color: COLOR.muted, textAlign: isRtl ? "right" : "left" },
     summaryValue: { fontSize: 11, fontFamily: pdfFontFamily(locale, true) },
-    exemptNote: { fontSize: 9, color: COLOR.muted, marginTop: 3, marginBottom: 3 },
+    exemptNote: { fontSize: 9, color: COLOR.muted, marginTop: 3, marginBottom: 3, textAlign: isRtl ? "right" : "left" },
     // A distinctly premium treatment for the plan's headline figure: the
     // richer `luxuryNavy` (vs. the table's plain `navy`) plus a `luxuryGold`
     // top edge visually "anchors" the total the way a closing line does on a
     // luxury invoice — bolder than a pale tint, which would read as less
     // final/confident for the one number this whole page builds up to.
     totalRow: {
-      flexDirection: "row",
+      flexDirection: isRtl ? "row-reverse" : "row",
       justifyContent: "space-between",
       alignItems: "center",
       marginTop: 10,
@@ -190,13 +281,20 @@ function getStyles(locale: PdfLocale) {
       borderTopWidth: 2.5,
       borderTopColor: COLOR.luxuryGold,
     },
-    totalLabel: { fontSize: 14, fontFamily: pdfFontFamily(locale, true), color: COLOR.white, letterSpacing: 1.5, textTransform: "uppercase" },
+    totalLabel: {
+      fontSize: 14,
+      fontFamily: pdfFontFamily(locale, true),
+      color: COLOR.white,
+      letterSpacing: 1.5,
+      textTransform: "uppercase",
+      textAlign: isRtl ? "right" : "left",
+    },
     totalValue: { fontSize: 22, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryGold },
 
     /* ── Footer — same "site url above page number" column as
      * lib/pdf/MarketingSections.tsx's own `PageFooter` (this file has its own
      * separate copy of that component). ── */
-    footerRight: { flexShrink: 0, alignItems: "flex-end" },
+    footerRight: { flexShrink: 0, alignItems: isRtl ? "flex-start" : "flex-end" },
     footerSite: { fontSize: 9, fontFamily: pdfFontFamily(locale, true), color: COLOR.gold, lineHeight: 1.4, marginBottom: 2 },
   });
 }
