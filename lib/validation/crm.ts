@@ -1,0 +1,357 @@
+import { z } from "zod";
+
+/* -------------------------------------------------------------------------
+ * Shared enum vocabularies. Kept as inline literal lists (not imported from
+ * `@prisma/client`) — same convention every other file in lib/validation/
+ * already follows, so this layer stays independent of the generated
+ * Prisma client.
+ * ---------------------------------------------------------------------- */
+
+const GENDER_VALUES = ["MALE", "FEMALE", "OTHER", "UNDISCLOSED"] as const;
+const STAGE_KIND_VALUES = ["NEW", "ACTIVE", "WON", "LOST", "DISCARDED"] as const;
+const SOURCE_KIND_VALUES = ["WEBSITE", "CAMPAIGN", "CHANNEL", "REFERRAL", "MANUAL"] as const;
+
+/** Matches `settings-schema.ts`'s own `HEX_COLOR_PATTERN` — kept as a
+ * separate constant here rather than imported, so this file doesn't take a
+ * cross-domain dependency on the clinic-settings schema for one regex. */
+const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+/* -------------------------------------------------------------------------
+ * Lead
+ * ---------------------------------------------------------------------- */
+
+// A native `<select>` always submits a string, including for a "no
+// selection" placeholder option (value=""); `.optional()` alone only
+// tolerates a missing key, not an empty string, so every optional
+// `<select>`-backed field needs "" treated as "not provided" before the
+// rest of its schema runs — the same problem `email`'s own
+// `.or(z.literal(""))` already solves for a plain `<input>`. Built with
+// `.transform()`, not `z.preprocess()`: the latter's input type is always
+// `unknown`, which breaks `zodResolver`'s generic inference (react-hook-
+// form can no longer match its `Resolver<...>` type against this schema's
+// own inferred type) — `.transform()` keeps a concrete `string | undefined`
+// input type, so that inference still works. Centralized here rather than
+// repeated per field.
+const optionalSelectId = z
+  .string()
+  .optional()
+  .transform((value) => (value ? value : undefined));
+
+export const createLeadSchema = z.object({
+  fullName: z.string().trim().min(1).optional(),
+  // Raw, exactly as typed/pasted by staff. Normalized into `phoneE164`/
+  // `phoneCountry`/`phoneInvalid` by `lib/phone.ts`'s `parsePhone`, inside
+  // the Leads Service — not here: an unparsable number must still be
+  // allowed to save (see `Lead.phoneInvalid` and the "needs cleanup" queue
+  // in lib/services/leads.ts), so this schema only rejects an empty string,
+  // never a malformed one.
+  phone: z.string().trim().min(1, "Phone is required"),
+  email: z.email("Enter a valid email").optional().or(z.literal("")),
+  country: z.string().trim().optional(),
+  gender: z
+    .string()
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .pipe(z.enum(GENDER_VALUES).optional()),
+  teamId: optionalSelectId,
+  assignedToId: optionalSelectId,
+  sourceId: z.string().min(1, "Source is required"),
+  stageId: z.string().min(1, "Stage is required"),
+  serviceIds: z.array(z.string().min(1)).default([]),
+});
+
+/** The parsed/output shape — what `lib/services/leads.ts`'s `createLead`
+ * actually receives once `createSafeAction`'s own `schema.safeParse` has
+ * already run. Naming matches every other schema in this file
+ * (`CreateStageInput`, etc.), all of which are output types too. */
+export type CreateLeadInput = z.infer<typeof createLeadSchema>;
+
+/** The raw, pre-transform shape a `<form>` actually produces (every native
+ * `<select>` submits a plain string, including for gender/teamId/
+ * assignedToId's "" placeholder option) — paired with `CreateLeadInput`
+ * (the output) in `useForm`'s triple-generic form, same pattern
+ * lib/validation/patient-schema.ts's `PatientFormInput`/`PatientFormValues`
+ * already established for exactly this input-vs-output split. */
+export type CreateLeadFormInput = z.input<typeof createLeadSchema>;
+
+export const updateLeadStageSchema = z.object({
+  id: z.string().min(1),
+  stageId: z.string().min(1, "Stage is required"),
+});
+
+export type UpdateLeadStageInput = z.infer<typeof updateLeadStageSchema>;
+
+/* -------------------------------------------------------------------------
+ * Definitions — Team / Stage / Source / Service. Every "create" schema
+ * requires exactly what the model itself requires; every "update" schema
+ * takes an `id` plus only the fields a definition edit can actually
+ * change — never `clinicId` (a definition never moves clinics; enforced in
+ * lib/services/definitions.ts, not here) and never `sortOrder` (assigned
+ * by the service on create — see that file's own note).
+ * ---------------------------------------------------------------------- */
+
+export const createTeamSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  locale: z.string().trim().min(1, "Locale is required"),
+});
+export const updateTeamSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Name is required").optional(),
+  locale: z.string().trim().min(1, "Locale is required").optional(),
+});
+
+export const createStageSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  kind: z.enum(STAGE_KIND_VALUES),
+  color: z.string().trim().regex(HEX_COLOR_PATTERN, "Color must be a 6-digit hex value, e.g. #3B82F6"),
+  staleAfterDays: z.number().int().positive().optional(),
+});
+export const updateStageSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Name is required").optional(),
+  kind: z.enum(STAGE_KIND_VALUES).optional(),
+  color: z.string().trim().regex(HEX_COLOR_PATTERN, "Color must be a 6-digit hex value, e.g. #3B82F6").optional(),
+  staleAfterDays: z.number().int().positive().nullable().optional(),
+});
+
+export const createSourceSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  kind: z.enum(SOURCE_KIND_VALUES),
+});
+export const updateSourceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Name is required").optional(),
+  kind: z.enum(SOURCE_KIND_VALUES).optional(),
+});
+
+export const createServiceSchema = z.object({
+  nameEn: z.string().trim().min(1, "English name is required"),
+  nameTr: z.string().trim().optional(),
+  nameAr: z.string().trim().optional(),
+  nameDe: z.string().trim().optional(),
+  nameFr: z.string().trim().optional(),
+  catalogItemId: z.string().min(1).optional(),
+});
+export const updateServiceSchema = z.object({
+  id: z.string().min(1),
+  nameEn: z.string().trim().min(1, "English name is required").optional(),
+  nameTr: z.string().trim().optional(),
+  nameAr: z.string().trim().optional(),
+  nameDe: z.string().trim().optional(),
+  nameFr: z.string().trim().optional(),
+  catalogItemId: z.string().min(1).nullable().optional(),
+});
+
+export const archiveDefinitionSchema = z.object({
+  id: z.string().min(1),
+});
+
+export const reorderDefinitionSchema = z.object({
+  id: z.string().min(1),
+  direction: z.enum(["up", "down"]),
+});
+
+/* -------------------------------------------------------------------------
+ * Definitions — Doctor / Hospital / Hotel / CountrySetting / MedicalQuestion.
+ * Same create/update split and rules as the block above.
+ * ---------------------------------------------------------------------- */
+
+const ANSWER_TYPE_VALUES = ["YES_NO", "YES_NO_DETAIL", "TEXT", "NUMBER", "DATE"] as const;
+
+export const createDoctorSchema = z.object({
+  fullName: z.string().trim().min(1, "Full name is required"),
+  title: z.string().trim().optional(),
+  specialty: z.string().trim().optional(),
+});
+export const updateDoctorSchema = z.object({
+  id: z.string().min(1),
+  fullName: z.string().trim().min(1, "Full name is required").optional(),
+  title: z.string().trim().optional(),
+  specialty: z.string().trim().optional(),
+});
+
+export const createHospitalSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  city: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+});
+export const updateHospitalSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Name is required").optional(),
+  city: z.string().trim().optional(),
+  address: z.string().trim().optional(),
+});
+
+export const createHotelSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  stars: z.coerce.number().int().min(1, "1-5 stars").max(5, "1-5 stars").optional(),
+  city: z.string().trim().optional(),
+  // Minor units, same convention as every other price column in this app.
+  nightlyRate: z.coerce.number().int().nonnegative("Must be zero or more").optional(),
+  currency: z.string().trim().optional(),
+});
+export const updateHotelSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, "Name is required").optional(),
+  stars: z.coerce.number().int().min(1, "1-5 stars").max(5, "1-5 stars").nullable().optional(),
+  city: z.string().trim().optional(),
+  nightlyRate: z.coerce.number().int().nonnegative("Must be zero or more").nullable().optional(),
+  currency: z.string().trim().optional(),
+});
+
+export const createCountrySettingSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .length(2, "Country code must be 2 letters")
+    .transform((value) => value.toUpperCase()),
+  defaultCurrency: z.string().trim().optional(),
+  defaultPdfLocale: z.string().trim().optional(),
+});
+export const updateCountrySettingSchema = z.object({
+  id: z.string().min(1),
+  code: z
+    .string()
+    .trim()
+    .length(2, "Country code must be 2 letters")
+    .transform((value) => value.toUpperCase())
+    .optional(),
+  defaultCurrency: z.string().trim().optional(),
+  defaultPdfLocale: z.string().trim().optional(),
+});
+
+export const createMedicalQuestionSchema = z.object({
+  textEn: z.string().trim().min(1, "English text is required"),
+  textTr: z.string().trim().optional(),
+  textAr: z.string().trim().optional(),
+  textDe: z.string().trim().optional(),
+  textFr: z.string().trim().optional(),
+  answerType: z.enum(ANSWER_TYPE_VALUES),
+  isCritical: z.boolean().optional(),
+});
+export const updateMedicalQuestionSchema = z.object({
+  id: z.string().min(1),
+  textEn: z.string().trim().min(1, "English text is required").optional(),
+  textTr: z.string().trim().optional(),
+  textAr: z.string().trim().optional(),
+  textDe: z.string().trim().optional(),
+  textFr: z.string().trim().optional(),
+  answerType: z.enum(ANSWER_TYPE_VALUES).optional(),
+  isCritical: z.boolean().optional(),
+});
+
+/* -------------------------------------------------------------------------
+ * Task 6 — Bank Accounts & API Keys. Both ADMIN-only, per lib/session.ts's
+ * `requireAdminUser`; enforced in app/actions/apikeys.ts and
+ * app/actions/bank-accounts.ts, not here.
+ * ---------------------------------------------------------------------- */
+
+// General IBAN shape (ISO 13616): 2-letter country code, 2 check digits,
+// then up to 30 alphanumeric characters — not a full mod-97 checksum
+// validator (a real one is a meaningfully bigger piece of work than this
+// task's "bespoke form" scope), but enough to catch obviously-wrong input
+// before it reaches Postgres. Spaces are stripped and the value upper-cased
+// first, since IBANs are commonly copy-pasted with spaces from bank
+// portals ("TR33 0006 1005 1978 6457 8413 26").
+const IBAN_PATTERN = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/;
+const normalizeIban = (value: string) => value.replace(/\s+/g, "").toUpperCase();
+
+export const createBankAccountSchema = z.object({
+  label: z.string().trim().min(1, "Label is required"),
+  bankName: z.string().trim().min(1, "Bank name is required"),
+  accountHolder: z.string().trim().min(1, "Account holder is required"),
+  iban: z
+    .string()
+    .trim()
+    .transform(normalizeIban)
+    .pipe(z.string().regex(IBAN_PATTERN, "Enter a valid IBAN")),
+  swift: z.string().trim().optional(),
+  currency: z.string().trim().min(1, "Currency is required"),
+});
+export const updateBankAccountSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().trim().min(1, "Label is required").optional(),
+  bankName: z.string().trim().min(1, "Bank name is required").optional(),
+  accountHolder: z.string().trim().min(1, "Account holder is required").optional(),
+  iban: z
+    .string()
+    .trim()
+    .transform(normalizeIban)
+    .pipe(z.string().regex(IBAN_PATTERN, "Enter a valid IBAN"))
+    .optional(),
+  swift: z.string().trim().optional(),
+  currency: z.string().trim().min(1, "Currency is required").optional(),
+});
+
+export const createApiKeySchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+});
+export const revokeApiKeySchema = z.object({
+  id: z.string().min(1),
+});
+
+/* -------------------------------------------------------------------------
+ * Task 7 — the merge tool. Kept here (not in lib/services/merge.ts) so
+ * lib/services keeps depending on lib/validation, not the reverse — the
+ * same direction every other service in this app already follows.
+ * ---------------------------------------------------------------------- */
+
+export const MERGEABLE_ENTITY_TYPES = [
+  "Stage",
+  "Source",
+  "Team",
+  "CountrySetting",
+  "Hotel",
+  "MedicalQuestion",
+  "Service",
+  "Doctor",
+  "Hospital",
+] as const;
+
+export type MergeableEntityType = (typeof MERGEABLE_ENTITY_TYPES)[number];
+
+export const mergeDefinitionsSchema = z
+  .object({
+    entityType: z.enum(MERGEABLE_ENTITY_TYPES),
+    survivorId: z.string().min(1, "Choose a record to keep"),
+    loserId: z.string().min(1, "Choose a record to merge away"),
+  })
+  .refine((value) => value.survivorId !== value.loserId, {
+    message: "Survivor and loser must be different records",
+    path: ["loserId"],
+  });
+
+/* -------------------------------------------------------------------------
+ * Task 9 — Leads list search params. Not RHF-bound (no `zodResolver`
+ * involved), so `z.preprocess` is safe to use freely here — the generic-
+ * inference friction it caused for `createLeadSchema` (see that schema's
+ * own `optionalSelectId` note) is specific to react-hook-form's `Resolver`
+ * typing, not a general Zod limitation.
+ * ---------------------------------------------------------------------- */
+
+// A URL search param that's present but empty (`?search=`) should behave
+// exactly like the key being absent, not like an explicit empty value.
+const emptyStringToUndefined = (value: unknown) => (value === "" ? undefined : value);
+const optionalSearchParam = () => z.preprocess(emptyStringToUndefined, z.string().trim().optional());
+const optionalSearchDate = () => z.preprocess(emptyStringToUndefined, z.coerce.date().optional());
+
+export const listLeadsSearchParamsSchema = z.object({
+  page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().optional()).default(1),
+  perPage: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().max(100).optional()).default(20),
+  search: optionalSearchParam(),
+  dateFrom: optionalSearchDate(),
+  dateTo: optionalSearchDate(),
+  opDateFrom: optionalSearchDate(),
+  opDateTo: optionalSearchDate(),
+  agentId: optionalSearchParam(),
+  teamId: optionalSearchParam(),
+  stageId: optionalSearchParam(),
+  sourceId: optionalSearchParam(),
+  serviceId: optionalSearchParam(),
+  // Absent/"false" both mean "don't filter" — collapsing them to the same
+  // `false` here (rather than `undefined`) is fine since the service
+  // treats them identically either way.
+  needsCleanup: z.preprocess((value) => value === "true", z.boolean()),
+});
+
+export type ListLeadsSearchParams = z.infer<typeof listLeadsSearchParamsSchema>;

@@ -12,6 +12,8 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 // is a hook and can't be called at module scope.
 const NAV_LINK_KEYS = [
   { href: "/dashboard", key: "dashboard" },
+  { href: "/leads", key: "leads" },
+  { href: "/leads/create", key: "newLead" },
   { href: "/create", key: "create" },
   { href: "/treatments", key: "treatments" },
   { href: "/history", key: "history" },

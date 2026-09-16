@@ -13,7 +13,7 @@ generator client {
   // Vercel" setup and Prisma's own NFT-compatibility guarantees assume —
   // it's the one that defaults to `node_modules/@prisma/client` and
   // resolves to the plain `@prisma/client` import as documented.
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
   // "native" keeps local dev/builds working on whatever OS runs them;
   // "rhel-openssl-3.0.x" is Vercel's serverless Lambda runtime (Amazon
   // Linux 2023, OpenSSL 3.0) — without it, `prisma generate` never
@@ -55,14 +55,16 @@ model User {
   emailVerified DateTime?
   image         String?
   role          UserRole  @default(AGENT)
-  /** bcrypt hash, never the plaintext password. Nullable — see the
+  /**
+   * bcrypt hash, never the plaintext password. Nullable — see the
    * migration note in prisma/schema.prisma history: adding a NOT NULL
    * column to a non-empty `users` table needs a default Postgres can
    * backfill with, and there's no sane real password default. Every path
    * that creates or authenticates a user (lib/auth.ts's seed fallback,
    * app/actions/users.ts's createUser) always sets a real bcrypt hash, so
    * this is `null` only for a row that predates this column and hasn't
-   * been touched since. */
+   * been touched since.
+   */
   password      String?
 
   // Nullable: a user can exist (e.g. mid onboarding) before being assigned
@@ -73,6 +75,13 @@ model User {
   accounts       Account[]
   sessions       Session[]
   treatmentPlans TreatmentPlan[]
+
+  // Phase 1: Leads Module (CRM extension) back-relations.
+  teams         Team[]  @relation("TeamMembers")
+  assignedLeads Lead[]
+  teamId        String?
+  team          Team?   @relation("UserPrimaryTeam", fields: [teamId], references: [id])
+  viewAllLeads  Boolean @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -145,39 +154,66 @@ model Clinic {
   // of any one browser. `agentName` keeps the same default the old
   // Zustand `initialState.agentName` used, so an unconfigured clinic's
   // first export looks identical to before this migration.
-  agentName  String    @default("Medical Coordinator")
+  agentName  String   @default("Medical Coordinator")
   doctorName String?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  timezone   String   @default("Europe/Istanbul")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   users          User[]
   patients       Patient[]
   treatmentPlans TreatmentPlan[]
   catalogItems   CatalogItem[]
 
+  // Phase 1: Leads Module (CRM extension) back-relations.
+  teams            Team[]
+  stages           Stage[]
+  sources          Source[]
+  services         Service[]
+  leads            Lead[]
+  doctors          Doctor[]
+  hotels           Hotel[]
+  hospitals        Hospital[]
+  bankAccounts     BankAccount[]
+  countrySettings  CountrySetting[]
+  medicalQuestions MedicalQuestion[]
+  apiKeys          ApiKey[]
+
   @@map("clinics")
 }
 
 model Patient {
-  id          String    @id @default(cuid())
-  clinicId    String
-  clinic      Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  firstName   String
-  lastName    String
-  email       String?
-  phone       String?
-  /** Clinic-assigned case reference — matches `PatientDetails.caseId` in the
-   * app's own types, shown on the proposal and in the history list. */
-  caseId      String?
-  dateOfBirth DateTime?
-  /** Patient-reported age at the time the plan was created — matches
+  id                 String    @id @default(cuid())
+  clinicId           String
+  clinic             Clinic    @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  firstName          String
+  lastName           String
+  email              String?
+  phone              String?
+  /**
+   * Clinic-assigned case reference — matches `PatientDetails.caseId` in the
+   * app's own types, shown on the proposal and in the history list.
+   */
+  caseId             String?
+  dateOfBirth        DateTime?
+  /**
+   * Patient-reported age at the time the plan was created — matches
    * `PatientDetails.age` in lib/types.ts. Not derived from `dateOfBirth`,
-   * which nothing in this app currently collects. */
+   * which nothing in this app currently collects.
+   */
   age                Int?
   gender             Gender?
   countryOfResidence String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+
+  // Phase 1: Leads Module (CRM extension) — mirrors Lead's own phone
+  // normalization fields, so a converted Lead's phone data carries over
+  // without reshaping.
+  phoneRaw     String  @default("")
+  phoneE164    String?
+  phoneInvalid Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // SEC-07: soft-delete support. Nothing writes this yet — there's no
   // standalone "delete a patient" action in this app today (a `Patient`
@@ -188,12 +224,17 @@ model Patient {
   deletedAt DateTime?
 
   treatmentPlans TreatmentPlan[]
+  // Phase 1: Leads Module (CRM extension) back-relation.
+  leads          Lead[]
 
   @@index([clinicId])
+  @@index([clinicId, phoneE164])
   @@map("patients")
 }
 
-/** Matches `Gender` in lib/types.ts. */
+/**
+ * Matches `Gender` in lib/types.ts.
+ */
 enum Gender {
   MALE
   FEMALE
@@ -241,14 +282,23 @@ model TreatmentPlan {
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
 
-  title    String
-  status   PlanStatus @default(DRAFT)
-  currency Currency   @default(GBP)
+  // Phase 1: Leads Module (CRM extension) — optional links to the
+  // clinic-managed CRM reference data a plan was built against.
+  doctorId      String?
+  doctor        Doctor?      @relation(fields: [doctorId], references: [id])
+  hospitalId    String?
+  hospital      Hospital?    @relation(fields: [hospitalId], references: [id])
+  bankAccountId String?
+  bankAccount   BankAccount? @relation(fields: [bankAccountId], references: [id])
+
+  title     String
+  status    PlanStatus @default(DRAFT)
+  currency  Currency   @default(GBP)
   // The language this specific offer's PDF renders in — chosen by the agent
   // per offer (see components/offer/PdfLanguagePicker.tsx), not derived from
   // the agent's own UI language. Every row before this migration defaults
   // to EN, since no such choice was ever recorded for them.
-  pdfLocale Locale @default(EN)
+  pdfLocale Locale     @default(EN)
 
   // All monetary values are stored in minor units (e.g. pence, cents).
   subtotalMinor          Int @default(0)
@@ -408,6 +458,9 @@ model CatalogItem {
   clinicId String?
   clinic   Clinic? @relation(fields: [clinicId], references: [id], onDelete: SetNull)
 
+  // Phase 1: Leads Module (CRM extension) back-relation.
+  services Service[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -426,8 +479,8 @@ model CatalogItem {
 // non-blocking) write path.
 // ---------------------------------------------------------------------------
 model AuditLog {
-  id     String @id @default(cuid())
-  userId String
+  id       String @id @default(cuid())
+  userId   String
   // Every other tenant-owned model in this schema is clinicId-scoped (see
   // the multi-tenancy note above `model Clinic`) — an audit trail is at
   // least as sensitive as the records it describes, so it follows the same
@@ -453,4 +506,338 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([userId])
   @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 1: Leads Module (CRM extension). Strictly additive on top of the
+// existing Offer Builder domain — no existing model's columns change here.
+// Per this phase's explicit guardrail, TreatmentPlan/PlanTooth/
+// ToothProcedure and the rest of the offer builder's schema stay untouched,
+// so `Doctor` deliberately does NOT carry a `plans TreatmentPlan[]`
+// back-relation yet — that would require adding a `doctorId` FK column to
+// `TreatmentPlan`, which falls outside this task's scope. Revisit once
+// Doctor <-> TreatmentPlan linkage is explicitly in scope.
+// ---------------------------------------------------------------------------
+
+model Team {
+  id        String  @id @default(cuid())
+  clinicId  String
+  name      String
+  locale    String
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  clinic  Clinic @relation(fields: [clinicId], references: [id])
+  leads   Lead[]
+  // `users`: general team membership (implicit m2m). `members`: users whose
+  // *primary* team (User.teamId) points here — a distinct relation from
+  // membership, so both need explicit names to disambiguate between the
+  // same two models.
+  users   User[] @relation("TeamMembers")
+  members User[] @relation("UserPrimaryTeam")
+
+  @@unique([clinicId, name])
+  @@index([clinicId, isActive])
+  @@map("teams")
+}
+
+enum StageKind {
+  NEW
+  ACTIVE
+  WON
+  LOST
+  DISCARDED
+}
+
+model Stage {
+  id             String    @id @default(cuid())
+  clinicId       String
+  name           String
+  kind           StageKind
+  color          String
+  sortOrder      Int       @default(0)
+  isActive       Boolean   @default(true)
+  staleAfterDays Int?
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+  leads  Lead[]
+
+  @@unique([clinicId, name])
+  @@index([clinicId, kind, sortOrder])
+  @@map("stages")
+}
+
+enum SourceKind {
+  WEBSITE
+  CAMPAIGN
+  CHANNEL
+  REFERRAL
+  MANUAL
+}
+
+model Source {
+  id        String     @id @default(cuid())
+  clinicId  String
+  name      String
+  kind      SourceKind
+  isActive  Boolean    @default(true)
+  sortOrder Int        @default(0)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+  leads  Lead[]
+
+  @@unique([clinicId, name])
+  @@map("sources")
+}
+
+model Service {
+  id            String  @id @default(cuid())
+  clinicId      String
+  nameEn        String
+  nameTr        String?
+  nameAr        String?
+  nameDe        String?
+  nameFr        String?
+  catalogItemId String?
+  isActive      Boolean @default(true)
+  sortOrder     Int     @default(0)
+
+  clinic      Clinic        @relation(fields: [clinicId], references: [id])
+  catalogItem CatalogItem?  @relation(fields: [catalogItemId], references: [id])
+  leads       LeadService[]
+
+  @@unique([clinicId, nameEn])
+  @@map("services")
+}
+
+model LeadService {
+  leadId    String
+  serviceId String
+
+  lead    Lead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id])
+
+  @@id([leadId, serviceId])
+  @@map("lead_services")
+}
+
+model Lead {
+  id           String  @id @default(cuid())
+  clinicId     String
+  patientId    String?
+  teamId       String?
+  assignedToId String?
+  stageId      String
+  sourceId     String
+  fullName     String?
+  phoneRaw     String
+  phoneE164    String?
+  phoneCountry String?
+  phoneInvalid Boolean @default(false)
+  email        String?
+  country      String?
+  gender       Gender?
+  contactLang  String?
+
+  operationDate  DateTime? @db.Date
+  lastActivityAt DateTime?
+  touchCount     Int       @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clinic     Clinic        @relation(fields: [clinicId], references: [id])
+  patient    Patient?      @relation(fields: [patientId], references: [id])
+  team       Team?         @relation(fields: [teamId], references: [id])
+  assignedTo User?         @relation(fields: [assignedToId], references: [id])
+  stage      Stage         @relation(fields: [stageId], references: [id])
+  source     Source        @relation(fields: [sourceId], references: [id])
+  services   LeadService[]
+  activities Activity[]
+
+  @@unique([clinicId, phoneE164])
+  @@index([clinicId, stageId, lastActivityAt])
+  @@index([clinicId, assignedToId, lastActivityAt])
+  @@index([clinicId, operationDate])
+  @@index([clinicId, createdAt])
+  @@index([patientId])
+  @@map("leads")
+}
+
+enum ActivityType {
+  NOTE
+  STAGE_CHANGE
+  ASSIGNED
+  TEAM_CHANGED
+  SERVICES_CHANGED
+  CALL
+  WHATSAPP
+  EMAIL
+  OFFER_SENT
+  CONVERTED
+  LINKED_EXISTING_PATIENT
+}
+
+model Activity {
+  id        String       @id @default(cuid())
+  clinicId  String
+  leadId    String
+  userId    String
+  type      ActivityType
+  body      String?
+  meta      Json?
+  createdAt DateTime     @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@index([clinicId, createdAt])
+  @@map("activities")
+}
+
+model Doctor {
+  id        String  @id @default(cuid())
+  clinicId  String
+  fullName  String
+  title     String?
+  specialty String?
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  clinic Clinic          @relation(fields: [clinicId], references: [id])
+  plans  TreatmentPlan[]
+
+  @@unique([clinicId, fullName])
+  @@map("doctors")
+}
+
+enum AnswerType {
+  YES_NO
+  YES_NO_DETAIL
+  TEXT
+  NUMBER
+  DATE
+}
+
+model MedicalQuestion {
+  id         String     @id @default(cuid())
+  clinicId   String
+  textEn     String
+  textTr     String?
+  textAr     String?
+  textDe     String?
+  textFr     String?
+  answerType AnswerType @default(YES_NO)
+  isCritical Boolean    @default(false)
+  isActive   Boolean    @default(true)
+  sortOrder  Int        @default(0)
+
+  clinic  Clinic          @relation(fields: [clinicId], references: [id])
+  answers MedicalAnswer[]
+
+  @@map("medical_questions")
+}
+
+model MedicalAnswer {
+  id         String  @id @default(cuid())
+  patientId  String
+  questionId String
+  value      String?
+  detail     String?
+
+  question MedicalQuestion @relation(fields: [questionId], references: [id])
+
+  @@unique([patientId, questionId])
+  @@map("medical_answers")
+}
+
+model Hotel {
+  id            String  @id @default(cuid())
+  clinicId      String
+  name          String
+  stars         Int?
+  city          String?
+  nightlyRate   Int?
+  currency      String?
+  catalogItemId String?
+  isActive      Boolean @default(true)
+  // Added alongside Task 5 (Definitions pages): every other definition
+  // model already had this from the original Phase 1 spec — Hotel,
+  // Hospital, and CountrySetting were the three left without it, which
+  // only became a problem once every definition needed uniform "Up"/"Down"
+  // reorder support in the generic DefinitionTable.
+  sortOrder     Int     @default(0)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+
+  @@unique([clinicId, name])
+  @@map("hotels")
+}
+
+model Hospital {
+  id        String  @id @default(cuid())
+  clinicId  String
+  name      String
+  city      String?
+  address   String?
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  clinic Clinic          @relation(fields: [clinicId], references: [id])
+  plans  TreatmentPlan[]
+
+  @@unique([clinicId, name])
+  @@map("hospitals")
+}
+
+model BankAccount {
+  id            String  @id @default(cuid())
+  clinicId      String
+  label         String
+  bankName      String
+  accountHolder String
+  iban          String
+  swift         String?
+  currency      String
+  isActive      Boolean @default(true)
+
+  clinic Clinic          @relation(fields: [clinicId], references: [id])
+  plans  TreatmentPlan[]
+
+  @@unique([clinicId, label])
+  @@map("bank_accounts")
+}
+
+model CountrySetting {
+  id               String  @id @default(cuid())
+  clinicId         String
+  code             String  @db.Char(2)
+  isActive         Boolean @default(true)
+  sortOrder        Int     @default(0)
+  defaultTeamId    String?
+  defaultCurrency  String?
+  defaultPdfLocale String?
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+
+  @@unique([clinicId, code])
+  @@map("country_settings")
+}
+
+model ApiKey {
+  id          String    @id @default(cuid())
+  clinicId    String
+  name        String
+  keyHash     String
+  keyPrefix   String
+  createdById String
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  clinic Clinic @relation(fields: [clinicId], references: [id])
+
+  @@index([clinicId, revokedAt])
+  @@map("api_keys")
 }

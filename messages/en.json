@@ -4,6 +4,8 @@
   },
   "Navigation": {
     "dashboard": "Dashboard",
+    "leads": "Leads",
+    "newLead": "New Lead",
     "create": "Create Offer",
     "treatments": "Treatments",
     "history": "History",

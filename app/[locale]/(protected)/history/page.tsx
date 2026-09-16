@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getFormatter } from "next-intl/server";
 import { getTreatmentPlans } from "@/app/actions/treatments";
 import { HISTORY_PAGE_SIZE } from "@/lib/pagination";
 import { formatMinor } from "@/lib/pricing";
@@ -20,6 +21,7 @@ interface HistoryPageProps {
 export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
+  const format = await getFormatter();
 
   const { items: plans, totalCount } = await getTreatmentPlans(page);
   const totalPages = Math.max(1, Math.ceil(totalCount / HISTORY_PAGE_SIZE));
@@ -84,11 +86,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                       {plan.caseId || "—"}
                     </span>
                     <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
-                      {new Date(plan.createdAt).toLocaleDateString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {format.dateTime(new Date(plan.createdAt), { day: "numeric", month: "short", year: "numeric" })}
                     </span>
                     <span className="flex flex-col items-start gap-1">
                       <StatusSelect id={plan.id} status={plan.status} />

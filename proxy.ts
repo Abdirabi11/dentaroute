@@ -33,22 +33,48 @@ const authMiddleware = withAuth({
  */
 const intlMiddleware = createIntlMiddleware(routing);
 
-const PROTECTED_PATH_PREFIXES = ["/dashboard", "/create", "/settings", "/history", "/treatments", "/admin"];
+const PROTECTED_PATH_PREFIXES = [
+  "/dashboard",
+  "/leads",
+  "/create",
+  "/settings",
+  "/history",
+  "/treatments",
+  "/admin",
+  "/definitions",
+];
+
+// `/definitions/services|doctors|hospitals|bank-accounts|api-keys` are
+// ADMIN-only for the same reason `/admin` is (app/actions/definitions.ts's
+// `getServices`/`getDoctors`/`getHospitals`, and app/actions/apikeys.ts's /
+// app/actions/bank-accounts.ts's own reads, all call `requireAdminUser()`)
+// — without this, an AGENT hitting one of those URLs directly gets a raw
+// 500 (the page-level `requireAdminUser()` throw, uncaught) instead of the
+// same clean redirect `/admin` already gives a wrong-role request.
+const ADMIN_ONLY_PATH_PREFIXES = [
+  "/admin",
+  "/definitions/services",
+  "/definitions/doctors",
+  "/definitions/hospitals",
+  "/definitions/bank-accounts",
+  "/definitions/api-keys",
+  "/definitions/merge",
+];
 
 /**
  * `withAuth` alone only checks *authentication* (is there a valid session?)
- * — it has no concept of role, so `/admin/:path*` needs its own explicit
- * check. Read directly with `getToken` (the same primitive `withAuth` uses
- * internally) rather than `withAuth`'s `callbacks.authorized` option,
- * because that option can only return true/false and both outcomes funnel
- * into the same "redirect to sign-in" behavior — which would bounce an
- * already-authenticated AGENT back to `/login` for a role failure, a
+ * — it has no concept of role, so these admin-only paths need their own
+ * explicit check. Read directly with `getToken` (the same primitive
+ * `withAuth` uses internally) rather than `withAuth`'s `callbacks.authorized`
+ * option, because that option can only return true/false and both outcomes
+ * funnel into the same "redirect to sign-in" behavior — which would bounce
+ * an already-authenticated AGENT back to `/login` for a role failure, a
  * confusing "please sign in" for someone who very much is signed in.
  * Redirecting straight to `/dashboard` here is a real UX improvement, not
  * just satisfying "denying access to agents" on paper.
  */
 async function guardAdminRoute(req: NextRequest): Promise<NextResponse | null> {
-  if (!req.nextUrl.pathname.startsWith("/admin")) return null;
+  if (!ADMIN_ONLY_PATH_PREFIXES.some((prefix) => req.nextUrl.pathname.startsWith(prefix))) return null;
 
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET });
   if (!token) {

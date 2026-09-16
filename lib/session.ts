@@ -7,6 +7,11 @@ export interface SessionUser {
   id: string;
   role: UserRole;
   clinicId: string;
+  /** Task 9 (lib/services/leads.ts's `listLeads`): whether this user can
+   * see every clinic member's leads, not just their own assigned ones.
+   * Fetched fresh alongside role/clinicId for the same reason those are —
+   * see this function's own note below. */
+  viewAllLeads: boolean;
 }
 
 /**
@@ -33,7 +38,7 @@ export async function requireSessionUser(): Promise<SessionUser> {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, role: true, clinicId: true },
+    select: { id: true, role: true, clinicId: true, viewAllLeads: true },
   });
   if (!user) {
     throw new Error("Not authenticated");
@@ -42,7 +47,7 @@ export async function requireSessionUser(): Promise<SessionUser> {
     throw new Error("Your account isn't assigned to a clinic yet");
   }
 
-  return { id: user.id, role: user.role, clinicId: user.clinicId };
+  return { id: user.id, role: user.role, clinicId: user.clinicId, viewAllLeads: user.viewAllLeads };
 }
 
 /** Admin-only Server Actions (app/actions/users.ts) call this instead. */

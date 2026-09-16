@@ -4,6 +4,8 @@
   },
   "Navigation": {
     "dashboard": "Panel",
+    "leads": "Müşteri Adayları",
+    "newLead": "Yeni Aday",
     "create": "Teklif Oluştur",
     "treatments": "Tedaviler",
     "history": "Geçmiş",
