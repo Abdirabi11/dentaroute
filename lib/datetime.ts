@@ -161,3 +161,35 @@ export function utcToZonedDateTimeInputValue(date: Date, timeZone: string): stri
   const get = (type: string) => parts.find((part) => part.type === type)!.value;
   return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }
+
+/**
+ * Phase 2 Task 19 (Sales Reporting) — [start, end) of the *current
+ * calendar month, in the clinic's own timezone*, as real UTC instants.
+ * "What month is it right now" is exactly as zone-sensitive as "what day
+ * is it right now" (`getClinicTodayBoundaries`'s own reasoning) — a
+ * clinic just west of UTC could otherwise see the month flip over hours
+ * before its own local midnight on the 1st actually arrives. Built the
+ * same way `getClinicTodayBoundaries` is (an offset round-trip), but via
+ * the already-verified `zonedDateTimeToUtc` (Task 17) applied to the 1st
+ * of this month and the 1st of next month, rather than re-deriving the
+ * offset math a third time.
+ *
+ * Only the *default* date range for `/reports` uses this — an explicit
+ * `?dateFrom=`/`?dateTo=` override from the picker is treated as a plain
+ * calendar-date range instead (matching `listLeads`'s own existing
+ * `dateFrom`/`dateTo` filter precedent, lib/services/leads.ts), not
+ * reconverted through the clinic's zone: only "what is 'this month'
+ * *right now*" is a real-time question sensitive enough to need it.
+ */
+export function getClinicCurrentMonthBoundaries(timezone: string, now: Date = new Date()): { start: Date; end: Date } {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: timezone, year: "numeric", month: "2-digit" }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)!.value;
+  const year = Number(get("year"));
+  const month = Number(get("month")); // 1-12
+
+  const start = zonedDateTimeToUtc(`${get("year")}-${get("month")}-01T00:00`, timezone);
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const nextMonthYear = month === 12 ? year + 1 : year;
+  const end = zonedDateTimeToUtc(`${nextMonthYear}-${String(nextMonth).padStart(2, "0")}-01T00:00`, timezone);
+  return { start, end };
+}

@@ -22,9 +22,15 @@ const NAV_LINK_KEYS = [
   { href: "/settings", key: "settings" },
 ] as const;
 
-// Label now comes from `t("team")` (Navigation namespace) inside the
-// component — only the href is a stable module-level constant.
-const ADMIN_NAV_HREF = "/admin/users";
+// Labels come from `t(key)` (Navigation namespace) inside the component —
+// only the hrefs are stable module-level constants. Phase 2 Task 19 adds
+// "Reports" here alongside the existing admin-only "Team" link — same
+// UI-only convenience, not the real boundary (see this file's own note
+// below).
+const ADMIN_NAV_LINKS = [
+  { href: "/admin/users", key: "team" },
+  { href: "/reports", key: "reports" },
+] as const;
 
 /**
  * Shared nav for every route under app/(protected) — kept out of
@@ -42,7 +48,7 @@ export function AppHeader() {
   const t = useTranslations("Navigation");
   const navLinks = [
     ...NAV_LINK_KEYS.map((link) => ({ href: link.href, label: t(link.key) })),
-    ...(session?.user?.role === "ADMIN" ? [{ href: ADMIN_NAV_HREF, label: t("team") }] : []),
+    ...(session?.user?.role === "ADMIN" ? ADMIN_NAV_LINKS.map((link) => ({ href: link.href, label: t(link.key) })) : []),
   ];
 
   return (
