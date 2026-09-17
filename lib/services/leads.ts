@@ -427,6 +427,7 @@ export interface LeadFilters {
   stageId?: string;
   sourceId?: string;
   serviceId?: string;
+  tagId?: string;
   needsCleanup?: boolean;
   /** Task 11 — mirrors `needsAttention`'s own bucket definitions exactly,
    * so a dashboard "View All" link reproduces that bucket's *entire*
@@ -514,6 +515,7 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
   if (filters.stageId) where.stageId = filters.stageId;
   if (filters.sourceId) where.sourceId = filters.sourceId;
   if (filters.serviceId) where.services = { some: { serviceId: filters.serviceId } };
+  if (filters.tagId) where.tags = { some: { tagId: filters.tagId } };
   if (filters.needsCleanup) where.phoneInvalid = true;
 
   // Both static (a fixed cutoff Date, or a plain null/kind check) — safe
@@ -581,6 +583,8 @@ export async function getLeadById(clinicId: string, id: string) {
       team: true,
       assignedTo: { select: { id: true, name: true, email: true } },
       services: { include: { service: { include: { catalogItem: true } } } },
+      // Phase 2: Lead Tags.
+      tags: { include: { tag: true } },
       activities: { orderBy: { createdAt: "desc" } },
       patient: { include: { treatmentPlans: { orderBy: { createdAt: "desc" } } } },
     },
@@ -765,6 +769,62 @@ export function addLeadService(clinicId: string, actorId: string, leadId: string
 
 export function removeLeadService(clinicId: string, actorId: string, leadId: string, serviceId: string): Promise<Lead> {
   return toggleLeadService(clinicId, actorId, leadId, serviceId, "removed");
+}
+
+/** Phase 2: Lead Tags. Exact same shape as `toggleLeadService` above —
+ * ownership-checked `Tag`, upsert/delete the `LeadTag` join row, bump
+ * `lastActivityAt`/`touchCount` (attaching/removing a tag is a real touch,
+ * same reasoning `toggleLeadService` already applies), and log a
+ * `TAG_ADDED`/`TAG_REMOVED` `Activity` — all inside one transaction. */
+async function toggleLeadTag(
+  clinicId: string,
+  actorId: string,
+  leadId: string,
+  tagId: string,
+  action: "added" | "removed",
+): Promise<Lead> {
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true } });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+    const tag = await tx.tag.findUnique({ where: { id: tagId }, select: { clinicId: true } });
+    if (!tag || tag.clinicId !== clinicId) throw new Error("Tag not found");
+
+    if (action === "added") {
+      await tx.leadTag.upsert({
+        where: { leadId_tagId: { leadId, tagId } },
+        update: {},
+        create: { leadId, tagId },
+      });
+    } else {
+      await tx.leadTag.deleteMany({ where: { leadId, tagId } });
+    }
+
+    const lead = await tx.lead.update({
+      where: { id: leadId },
+      data: { lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
+      data: {
+        clinicId,
+        leadId,
+        userId: actorId,
+        type: action === "added" ? "TAG_ADDED" : "TAG_REMOVED",
+        meta: { tagId },
+      },
+    });
+
+    return lead;
+  });
+}
+
+export function addLeadTag(clinicId: string, actorId: string, leadId: string, tagId: string): Promise<Lead> {
+  return toggleLeadTag(clinicId, actorId, leadId, tagId, "added");
+}
+
+export function removeLeadTag(clinicId: string, actorId: string, leadId: string, tagId: string): Promise<Lead> {
+  return toggleLeadTag(clinicId, actorId, leadId, tagId, "removed");
 }
 
 /** A single-field read, not routed through app/actions/settings.ts's

@@ -9,6 +9,7 @@ import type {
   Service,
   Source,
   Stage,
+  Tag,
   Team,
 } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -21,6 +22,7 @@ import type {
   createServiceSchema,
   createSourceSchema,
   createStageSchema,
+  createTagSchema,
   createTeamSchema,
   updateCountrySettingSchema,
   updateDoctorSchema,
@@ -30,6 +32,7 @@ import type {
   updateServiceSchema,
   updateSourceSchema,
   updateStageSchema,
+  updateTagSchema,
   updateTeamSchema,
 } from "@/lib/validation/crm";
 
@@ -41,6 +44,8 @@ type CreateSourceInput = z.infer<typeof createSourceSchema>;
 type UpdateSourceInput = z.infer<typeof updateSourceSchema>;
 type CreateServiceInput = z.infer<typeof createServiceSchema>;
 type UpdateServiceInput = z.infer<typeof updateServiceSchema>;
+type CreateTagInput = z.infer<typeof createTagSchema>;
+type UpdateTagInput = z.infer<typeof updateTagSchema>;
 type CreateDoctorInput = z.infer<typeof createDoctorSchema>;
 type UpdateDoctorInput = z.infer<typeof updateDoctorSchema>;
 type CreateHospitalInput = z.infer<typeof createHospitalSchema>;
@@ -282,6 +287,49 @@ export async function archiveService(clinicId: string, id: string): Promise<Serv
 export function reorderService(clinicId: string, id: string, direction: ReorderDirection): Promise<Service> {
   return reorderDefinition(
     { findMany: (args) => prisma.service.findMany(args), update: (args) => prisma.service.update(args) },
+    clinicId,
+    id,
+    direction,
+  );
+}
+
+/* ----------------------------------- Tag ---------------------------------- */
+/* Phase 2: Lead Tags. Same shape as Service above — a many-to-many join
+ * with Lead (LeadTag, mirroring LeadService), archive blocked while any
+ * Lead still carries the tag. */
+
+export function getActiveTags(clinicId: string): Promise<Tag[]> {
+  return prisma.tag.findMany({ where: { clinicId, isActive: true }, orderBy: { sortOrder: "asc" } });
+}
+
+export async function createTag(clinicId: string, input: CreateTagInput): Promise<Tag> {
+  const sortOrder = await prisma.tag.count({ where: { clinicId } });
+  return prisma.tag.create({ data: { clinicId, label: input.label, color: input.color, sortOrder } });
+}
+
+export async function updateTag(clinicId: string, input: UpdateTagInput): Promise<Tag> {
+  const { id, ...rest } = input;
+  const existing = await prisma.tag.findUnique({ where: { id }, select: { clinicId: true } });
+  if (!existing || existing.clinicId !== clinicId) throw new Error("Tag not found");
+  return prisma.tag.update({ where: { id }, data: rest });
+}
+
+/** Blocked while any Lead still carries this tag — same guard
+ * `archiveService` already applies to its own many-to-many `LeadService`
+ * join, here against `LeadTag`. */
+export async function archiveTag(clinicId: string, id: string): Promise<Tag> {
+  const existing = await prisma.tag.findUnique({ where: { id }, select: { clinicId: true } });
+  if (!existing || existing.clinicId !== clinicId) throw new Error("Tag not found");
+
+  const leadCount = await prisma.leadTag.count({ where: { tagId: id, lead: { clinicId } } });
+  if (leadCount > 0) throw new Error("Cannot archive a tag that is still attached to leads");
+
+  return prisma.tag.update({ where: { id }, data: { isActive: false } });
+}
+
+export function reorderTag(clinicId: string, id: string, direction: ReorderDirection): Promise<Tag> {
+  return reorderDefinition(
+    { findMany: (args) => prisma.tag.findMany(args), update: (args) => prisma.tag.update(args) },
     clinicId,
     id,
     direction,

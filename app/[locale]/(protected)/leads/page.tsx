@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSessionUser } from "@/lib/session";
-import { getActiveServices, getActiveSources, getActiveStages, getActiveTeams } from "@/lib/services/definitions";
+import { getActiveServices, getActiveSources, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
 import { getAssignableAgents, getClinicTimezone, getNeedsAttention, listLeads } from "@/app/actions/leads";
 import { LeadFiltersBar } from "@/components/leads/LeadFiltersBar";
 import { LeadListTable } from "@/components/leads/LeadListTable";
@@ -30,6 +30,7 @@ async function AllLeadsSection({
   teams,
   sources,
   services,
+  tags,
   agents,
   canFilterByAgent,
   clinicTimezone,
@@ -39,6 +40,7 @@ async function AllLeadsSection({
   teams: Option[];
   sources: Option[];
   services: Option[];
+  tags: Option[];
   agents: Option[];
   canFilterByAgent: boolean;
   clinicTimezone: string;
@@ -49,7 +51,15 @@ async function AllLeadsSection({
 
   return (
     <>
-      <LeadFiltersBar stages={stages} teams={teams} sources={sources} services={services} agents={agents} canFilterByAgent={canFilterByAgent} />
+      <LeadFiltersBar
+        stages={stages}
+        teams={teams}
+        sources={sources}
+        services={services}
+        tags={tags}
+        agents={agents}
+        canFilterByAgent={canFilterByAgent}
+      />
       <LeadListTable rows={rows} total={total} page={page} perPage={perPage} clinicTimezone={clinicTimezone} />
     </>
   );
@@ -68,11 +78,12 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
   const canFilterByAgent = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
   const view = resolvedSearchParams.view === "all" ? "all" : "attention";
 
-  const [stages, sources, teams, services, agents, clinicTimezone] = await Promise.all([
+  const [stages, sources, teams, services, tags, agents, clinicTimezone] = await Promise.all([
     getActiveStages(sessionUser.clinicId),
     getActiveSources(sessionUser.clinicId),
     getActiveTeams(sessionUser.clinicId),
     getActiveServices(sessionUser.clinicId),
+    getActiveTags(sessionUser.clinicId),
     getAssignableAgents(),
     getClinicTimezone(),
   ]);
@@ -81,6 +92,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
   const teamOptions = teams.map((team) => ({ id: team.id, label: team.name }));
   const sourceOptions = sources.map((source) => ({ id: source.id, label: source.name }));
   const serviceOptions = services.map((service) => ({ id: service.id, label: service.nameEn }));
+  const tagOptions = tags.map((tag) => ({ id: tag.id, label: tag.label }));
   const agentOptions = agents.map((agent) => ({ id: agent.id, label: agent.name }));
 
   return (
@@ -126,6 +138,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
           teams={teamOptions}
           sources={sourceOptions}
           services={serviceOptions}
+          tags={tagOptions}
           agents={agentOptions}
           canFilterByAgent={canFilterByAgent}
           clinicTimezone={clinicTimezone}

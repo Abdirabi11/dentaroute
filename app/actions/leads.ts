@@ -11,6 +11,7 @@ import {
   createLeadSchema,
   listLeadsSearchParamsSchema,
   toggleLeadServiceSchema,
+  toggleLeadTagSchema,
   updateLeadInfoSchema,
   updateLeadStageSchema,
   updateLeadTeamSchema,
@@ -18,6 +19,7 @@ import {
 import {
   addLeadNote as addLeadNoteService,
   addLeadService as addLeadServiceService,
+  addLeadTag as addLeadTagService,
   assignLead as assignLeadService,
   checkPhoneDuplicate as checkPhoneDuplicateService,
   convertLead as convertLeadService,
@@ -29,6 +31,7 @@ import {
   listLeads as listLeadsService,
   needsAttention as needsAttentionService,
   removeLeadService as removeLeadServiceService,
+  removeLeadTag as removeLeadTagService,
   updateLeadInfo as updateLeadInfoService,
   updateLeadStage as updateLeadStageService,
   updateLeadTeam as updateLeadTeamService,
@@ -132,6 +135,7 @@ export async function listLeads(rawSearchParams: Record<string, string | string[
       stageId: parsed.stageId,
       sourceId: parsed.sourceId,
       serviceId: parsed.serviceId,
+      tagId: parsed.tagId,
       needsCleanup: parsed.needsCleanup,
       neverContacted: parsed.neverContacted,
       goingCold: parsed.goingCold,
@@ -176,6 +180,8 @@ export interface LeadDetailDto {
     nameEn: string;
     catalogItem: { name: string; priceMinor: number; currency: string } | null;
   }>;
+  // Phase 2: Lead Tags.
+  tags: Array<{ tagId: string; label: string; color: string }>;
   activities: Array<{
     id: string;
     type: string;
@@ -230,6 +236,7 @@ function toLeadDetailDto(lead: LeadDetail): LeadDetailDto {
           }
         : null,
     })),
+    tags: lead.tags.map((link) => ({ tagId: link.tagId, label: link.tag.label, color: link.tag.color })),
     activities: lead.activities.map((activity) => ({
       id: activity.id,
       type: activity.type,
@@ -315,6 +322,18 @@ export const removeLeadServiceLink = createSafeAction(
     return { id: lead.id };
   },
 );
+
+export const addLeadTag = createSafeAction(toggleLeadTagSchema, requireSessionUser, async ({ id, tagId }, user) => {
+  const lead = await addLeadTagService(user.clinicId, user.id, id, tagId);
+  revalidatePath(`/leads/${id}`);
+  return { id: lead.id };
+});
+
+export const removeLeadTag = createSafeAction(toggleLeadTagSchema, requireSessionUser, async ({ id, tagId }, user) => {
+  const lead = await removeLeadTagService(user.clinicId, user.id, id, tagId);
+  revalidatePath(`/leads/${id}`);
+  return { id: lead.id };
+});
 
 /** ISO-string DTO for one `needsAttention` bucket row — same discipline as
  * `LeadListRowDto`/`LeadDetailDto` above. */

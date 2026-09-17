@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSessionUser } from "@/lib/session";
-import { getActiveServices, getActiveStages, getActiveTeams } from "@/lib/services/definitions";
-import { getAssignableAgents, getLeadById } from "@/app/actions/leads";
+import { getActiveServices, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
+import { getAssignableAgents, getClinicTimezone, getLeadById } from "@/app/actions/leads";
+import { getLeadTasks } from "@/app/actions/tasks";
 import { LeadInlineEditBar } from "@/components/leads/LeadInlineEditBar";
 import { LeadDetailTabs } from "@/components/leads/LeadDetailTabs";
+import { TagPicker } from "@/components/leads/TagPicker";
 
 export const dynamic = "force-dynamic";
 
@@ -19,16 +21,20 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
   const lead = await getLeadById(id);
   if (!lead) notFound();
 
-  const [stages, teams, services, agents] = await Promise.all([
+  const [stages, teams, services, tags, agents, tasks, clinicTimezone] = await Promise.all([
     getActiveStages(sessionUser.clinicId),
     getActiveTeams(sessionUser.clinicId),
     getActiveServices(sessionUser.clinicId),
+    getActiveTags(sessionUser.clinicId),
     getAssignableAgents(),
+    getLeadTasks(id),
+    getClinicTimezone(),
   ]);
 
   const stageOptions = stages.map((stage) => ({ id: stage.id, label: stage.name }));
   const teamOptions = teams.map((team) => ({ id: team.id, label: team.name }));
   const serviceOptions = services.map((service) => ({ id: service.id, label: service.nameEn }));
+  const tagOptions = tags.map((tag) => ({ id: tag.id, label: tag.label, color: tag.color }));
   const agentOptions = agents.map((agent) => ({ id: agent.id, label: agent.name }));
 
   return (
@@ -68,7 +74,18 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
 
       <LeadInlineEditBar lead={lead} stages={stageOptions} teams={teamOptions} agents={agentOptions} />
 
-      <LeadDetailTabs lead={lead} stages={stageOptions} teams={teamOptions} agents={agentOptions} activeServices={serviceOptions} />
+      <TagPicker lead={lead} activeTags={tagOptions} />
+
+      <LeadDetailTabs
+        lead={lead}
+        stages={stageOptions}
+        teams={teamOptions}
+        agents={agentOptions}
+        activeServices={serviceOptions}
+        tasks={tasks}
+        currentUserId={sessionUser.id}
+        clinicTimezone={clinicTimezone}
+      />
     </main>
   );
 }

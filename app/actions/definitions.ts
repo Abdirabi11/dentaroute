@@ -14,6 +14,7 @@ import {
   createServiceSchema,
   createSourceSchema,
   createStageSchema,
+  createTagSchema,
   createTeamSchema,
   reorderDefinitionSchema,
   updateCountrySettingSchema,
@@ -24,6 +25,7 @@ import {
   updateServiceSchema,
   updateSourceSchema,
   updateStageSchema,
+  updateTagSchema,
   updateTeamSchema,
 } from "@/lib/validation/crm";
 import {
@@ -35,6 +37,7 @@ import {
   archiveService as archiveServiceService,
   archiveSource as archiveSourceService,
   archiveStage as archiveStageService,
+  archiveTag as archiveTagService,
   archiveTeam as archiveTeamService,
   createCountrySetting as createCountrySettingService,
   createDoctor as createDoctorService,
@@ -44,6 +47,7 @@ import {
   createService as createServiceService,
   createSource as createSourceService,
   createStage as createStageService,
+  createTag as createTagService,
   createTeam as createTeamService,
   getActiveCountrySettings,
   getActiveDoctors,
@@ -53,6 +57,7 @@ import {
   getActiveServices,
   getActiveSources,
   getActiveStages,
+  getActiveTags,
   getActiveTeams,
   reorderCountrySetting as reorderCountrySettingService,
   reorderDoctor as reorderDoctorService,
@@ -62,6 +67,7 @@ import {
   reorderService as reorderServiceService,
   reorderSource as reorderSourceService,
   reorderStage as reorderStageService,
+  reorderTag as reorderTagService,
   reorderTeam as reorderTeamService,
   updateCountrySetting as updateCountrySettingService,
   updateDoctor as updateDoctorService,
@@ -71,6 +77,7 @@ import {
   updateService as updateServiceService,
   updateSource as updateSourceService,
   updateStage as updateStageService,
+  updateTag as updateTagService,
   updateTeam as updateTeamService,
 } from "@/lib/services/definitions";
 
@@ -374,6 +381,39 @@ export const reorderService = createSafeAction(
     return { id: service.id };
   },
 );
+
+export async function getTags() {
+  const sessionUser = await requireAdminUser();
+  const [tags, counts] = await Promise.all([
+    getActiveTags(sessionUser.clinicId),
+    prisma.leadTag.groupBy({ by: ["tagId"], where: { lead: { clinicId: sessionUser.clinicId } }, _count: true }),
+  ]);
+  return withUsageCounts(tags, new Map(counts.map((c) => [c.tagId, c._count])));
+}
+
+export const createTag = createSafeAction(createTagSchema, requireAdminUser, async (input, user) => {
+  const tag = await createTagService(user.clinicId, input);
+  revalidatePath("/definitions/tags");
+  return { id: tag.id };
+});
+
+export const updateTag = createSafeAction(updateTagSchema, requireAdminUser, async (input, user) => {
+  const tag = await updateTagService(user.clinicId, input);
+  revalidatePath("/definitions/tags");
+  return { id: tag.id };
+});
+
+export const archiveTag = createSafeAction(archiveDefinitionSchema, requireAdminUser, async ({ id }, user) => {
+  const tag = await archiveTagService(user.clinicId, id);
+  revalidatePath("/definitions/tags");
+  return { id: tag.id };
+});
+
+export const reorderTag = createSafeAction(reorderDefinitionSchema, requireAdminUser, async ({ id, direction }, user) => {
+  const tag = await reorderTagService(user.clinicId, id, direction);
+  revalidatePath("/definitions/tags");
+  return { id: tag.id };
+});
 
 export async function getDoctors() {
   const sessionUser = await requireAdminUser();

@@ -54,6 +54,7 @@ const PROTECTED_PATH_PREFIXES = [
 const ADMIN_ONLY_PATH_PREFIXES = [
   "/admin",
   "/definitions/services",
+  "/definitions/tags",
   "/definitions/doctors",
   "/definitions/hospitals",
   "/definitions/bank-accounts",

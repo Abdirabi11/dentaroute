@@ -29,6 +29,11 @@ const ACTIVITY_TYPE_LABEL: Record<string, string> = {
   OFFER_SENT: "Offer sent",
   CONVERTED: "Converted",
   LINKED_EXISTING_PATIENT: "Linked to existing patient",
+  // Phase 2: Lead Tags — fills a gap Task 14 left behind: with no entry
+  // here, TAG_ADDED/TAG_REMOVED fell through `describe()`'s own default
+  // case and rendered as the raw enum string instead of a label.
+  TAG_ADDED: "Tag added",
+  TAG_REMOVED: "Tag removed",
 };
 
 /**
@@ -73,6 +78,17 @@ export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadA
         const action = meta.action === "removed" ? "removed" : "added";
         return `Service ${action}: ${resolveName(services, meta.serviceId, "Unknown service")}`;
       }
+      // Phase 2: Follow-up Tasks — `meta.title` is a snapshot of the task's
+      // title at the time of this event (not a live lookup), same
+      // deliberate "not a fully historically-accurate log" tradeoff this
+      // function's own doc comment already accepts for stage/team/agent
+      // names.
+      case "TASK_CREATED":
+        return `Task created: ${typeof meta.title === "string" ? meta.title : "Untitled task"}`;
+      case "TASK_COMPLETED":
+        return `Task completed: ${typeof meta.title === "string" ? meta.title : "Untitled task"}`;
+      case "TASK_CANCELLED":
+        return `Task cancelled: ${typeof meta.title === "string" ? meta.title : "Untitled task"}`;
       default:
         return ACTIVITY_TYPE_LABEL[activity.type] ?? activity.type;
     }

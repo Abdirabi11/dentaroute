@@ -698,6 +698,7 @@ enum ActivityType {
   // Phase 2: CRM Depth & Operations.
   TASK_CREATED
   TASK_COMPLETED
+  TASK_CANCELLED
   TASK_REASSIGNED
   TAG_ADDED
   TAG_REMOVED

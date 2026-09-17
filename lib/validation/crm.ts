@@ -10,6 +10,8 @@ import { z } from "zod";
 const GENDER_VALUES = ["MALE", "FEMALE", "OTHER", "UNDISCLOSED"] as const;
 const STAGE_KIND_VALUES = ["NEW", "ACTIVE", "WON", "LOST", "DISCARDED"] as const;
 const SOURCE_KIND_VALUES = ["WEBSITE", "CAMPAIGN", "CHANNEL", "REFERRAL", "MANUAL"] as const;
+const TASK_TYPE_VALUES = ["CALL", "WHATSAPP", "EMAIL", "MEETING", "GENERIC"] as const;
+const TASK_STATUS_VALUES = ["OPEN", "DONE", "CANCELLED"] as const;
 
 /** Matches `settings-schema.ts`'s own `HEX_COLOR_PATTERN` — kept as a
  * separate constant here rather than imported, so this file doesn't take a
@@ -74,6 +76,21 @@ const optionalFormDate = () =>
     .optional()
     .transform((value) => (value ? new Date(value) : undefined))
     .refine((date) => date === undefined || !Number.isNaN(date.getTime()), "Enter a valid date");
+
+// Same shape as `optionalFormDate`, but for a *required* `<input
+// type="datetime-local">` (Task.dueAt has no "not set" state — a follow-up
+// always has a due date). The native input's value has no timezone
+// component ("YYYY-MM-DDTHH:mm") — `new Date(value)` interprets it as the
+// browser's own local wall-clock time, which is the right reading here:
+// unlike a flight's airport-local time (Phase 2's Operations module),
+// a follow-up task's due time is the *agent's own* local time, with no
+// separate zone to track alongside it.
+const requiredFormDateTime = () =>
+  z
+    .string()
+    .min(1, "Due date is required")
+    .transform((value) => new Date(value))
+    .refine((date) => !Number.isNaN(date.getTime()), "Enter a valid date");
 
 export const createLeadSchema = z.object({
   fullName: optionalTrimmedText(),
@@ -156,6 +173,11 @@ export type UpdateLeadInfoFormInput = z.input<typeof updateLeadInfoSchema>;
 export const toggleLeadServiceSchema = z.object({
   id: z.string().min(1),
   serviceId: z.string().min(1),
+});
+
+export const toggleLeadTagSchema = z.object({
+  id: z.string().min(1),
+  tagId: z.string().min(1),
 });
 
 // Same empty-string-means-absent shape as `optionalFormDate` above, for a
@@ -277,6 +299,45 @@ export const updateServiceSchema = z.object({
   nameDe: z.string().trim().optional(),
   nameFr: z.string().trim().optional(),
   catalogItemId: z.string().min(1).nullable().optional(),
+});
+
+// Phase 2: Lead Tags. Same create/update split as every other Definition —
+// `color` reuses `HEX_COLOR_PATTERN`, same as `createStageSchema`'s own.
+export const createTagSchema = z.object({
+  label: z.string().trim().min(1, "Label is required"),
+  color: z.string().trim().regex(HEX_COLOR_PATTERN, "Color must be a 6-digit hex value, e.g. #3B82F6"),
+});
+export const updateTagSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().trim().min(1, "Label is required").optional(),
+  color: z.string().trim().regex(HEX_COLOR_PATTERN, "Color must be a 6-digit hex value, e.g. #3B82F6").optional(),
+});
+
+/* -------------------------------------------------------------------------
+ * Phase 2: Follow-up Tasks. `leadId`/`assignedToId` reuse `optionalSelectId`
+ * — a task can exist with no Lead at all (see plan-phase2.md §2.1), and an
+ * unassigned task is a normal state, same as `Lead.assignedToId`'s own
+ * "Unassigned" option.
+ * ---------------------------------------------------------------------- */
+
+export const createTaskSchema = z.object({
+  leadId: optionalSelectId,
+  title: z.string().trim().min(1, "Title is required"),
+  description: optionalTrimmedText(),
+  type: z.enum(TASK_TYPE_VALUES),
+  dueAt: requiredFormDateTime(),
+  assignedToId: optionalSelectId,
+});
+
+export type CreateTaskInput = z.infer<typeof createTaskSchema>;
+/** Raw form-input shape (see `CreateLeadFormInput`'s own note on why this
+ * split exists) — `LeadTasksTab.tsx`'s Quick Add form is RHF-bound the
+ * same triple-generic way `LeadCreateForm.tsx` is. */
+export type CreateTaskFormInput = z.input<typeof createTaskSchema>;
+
+export const updateTaskStatusSchema = z.object({
+  id: z.string().min(1),
+  status: z.enum(TASK_STATUS_VALUES),
 });
 
 export const archiveDefinitionSchema = z.object({
@@ -485,6 +546,7 @@ export const listLeadsSearchParamsSchema = z.object({
   stageId: optionalSearchParam(),
   sourceId: optionalSearchParam(),
   serviceId: optionalSearchParam(),
+  tagId: optionalSearchParam(),
   // Absent/"false" both mean "don't filter" — collapsing them to the same
   // `false` here (rather than `undefined`) is fine since the service
   // treats them identically either way.

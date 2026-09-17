@@ -2,10 +2,12 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { LeadDetailDto } from "@/app/actions/leads";
+import type { TaskDto } from "@/app/actions/tasks";
 import { LeadActivityTab } from "./LeadActivityTab";
 import { LeadInfoTab } from "./LeadInfoTab";
 import { LeadServicesTab } from "./LeadServicesTab";
 import { LeadOffersTab } from "./LeadOffersTab";
+import { LeadTasksTab } from "./LeadTasksTab";
 
 interface Option {
   id: string;
@@ -16,6 +18,7 @@ const TABS = [
   { id: "activity", label: "Activity" },
   { id: "info", label: "Info" },
   { id: "services", label: "Services" },
+  { id: "tasks", label: "Tasks" },
   { id: "offers", label: "Offers" },
 ] as const;
 
@@ -31,6 +34,9 @@ interface LeadDetailTabsProps {
   teams: Option[];
   agents: Option[];
   activeServices: Option[];
+  tasks: TaskDto[];
+  currentUserId: string;
+  clinicTimezone: string;
 }
 
 /** URL-driven (`?tab=`), not local state — Task 10's own spec allows
@@ -38,7 +44,16 @@ interface LeadDetailTabsProps {
  * reasoning as every other filter/pagination param in this app
  * (components/leads/LeadFiltersBar.tsx). Defaults to "activity" (Task 10
  * Step 3's own "Activity Tab (Default)") when absent. */
-export function LeadDetailTabs({ lead, stages, teams, agents, activeServices }: LeadDetailTabsProps) {
+export function LeadDetailTabs({
+  lead,
+  stages,
+  teams,
+  agents,
+  activeServices,
+  tasks,
+  currentUserId,
+  clinicTimezone,
+}: LeadDetailTabsProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -75,6 +90,9 @@ export function LeadDetailTabs({ lead, stages, teams, agents, activeServices }: 
       ) : null}
       {activeTab === "info" ? <LeadInfoTab lead={lead} /> : null}
       {activeTab === "services" ? <LeadServicesTab lead={lead} activeServices={activeServices} /> : null}
+      {activeTab === "tasks" ? (
+        <LeadTasksTab lead={lead} tasks={tasks} agents={agents} currentUserId={currentUserId} clinicTimezone={clinicTimezone} />
+      ) : null}
       {activeTab === "offers" ? <LeadOffersTab lead={lead} /> : null}
     </div>
   );

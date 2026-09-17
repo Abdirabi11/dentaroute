@@ -23,6 +23,7 @@ export interface LeadFiltersBarProps {
   teams: Option[];
   sources: Option[];
   services: Option[];
+  tags: Option[];
   agents: Option[];
   /** Hides the "Agent" filter entirely when the caller can't see other
    * agents' leads anyway (lib/services/leads.ts's `listLeads` already
@@ -32,7 +33,7 @@ export interface LeadFiltersBarProps {
   canFilterByAgent: boolean;
 }
 
-export function LeadFiltersBar({ stages, teams, sources, services, agents, canFilterByAgent }: LeadFiltersBarProps) {
+export function LeadFiltersBar({ stages, teams, sources, services, tags, agents, canFilterByAgent }: LeadFiltersBarProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -149,6 +150,20 @@ export function LeadFiltersBar({ stages, teams, sources, services, agents, canFi
             {services.map((service) => (
               <option key={service.id} value={service.id}>
                 {service.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label htmlFor="leadTag" className={FIELD_LABEL}>
+            Tag
+          </label>
+          <select id="leadTag" value={searchParams.get("tagId") ?? ""} onChange={handleSelectChange("tagId")} className={FIELD_INPUT}>
+            <option value="">All tags</option>
+            {tags.map((tag) => (
+              <option key={tag.id} value={tag.id}>
+                {tag.label}
               </option>
             ))}
           </select>

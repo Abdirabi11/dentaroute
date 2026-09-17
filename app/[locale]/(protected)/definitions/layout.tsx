@@ -13,6 +13,7 @@ const AGENT_LINKS: DefinitionsNavLink[] = [
 
 const ADMIN_ONLY_LINKS: DefinitionsNavLink[] = [
   { href: "/definitions/services", label: "Services" },
+  { href: "/definitions/tags", label: "Tags" },
   { href: "/definitions/doctors", label: "Doctors" },
   { href: "/definitions/hospitals", label: "Hospitals" },
   { href: "/definitions/bank-accounts", label: "Bank Accounts" },
