@@ -88,3 +88,76 @@ export function getClinicTodayBoundaries(timezone: string, now: Date = new Date(
   const end = new Date(start.getTime() + DAY_MS);
   return { start, end };
 }
+
+/**
+ * Phase 2 Task 17 (Operations) — converts a plain wall-clock string with no
+ * zone info ("YYYY-MM-DDTHH:mm", matching a native `<input
+ * type="datetime-local">`'s own value format) into the real UTC instant it
+ * represents *in `timeZone`*. This is the one place `OperationFlight.
+ * scheduledAt`/`OperationTransfer.scheduledAt` actually get computed —
+ * never the browser's own local zone (irrelevant to an airport's wall
+ * clock) and never the clinic's zone either (plan-phase2.md §6.1's whole
+ * point: a flight's time means something in the *airport's* zone).
+ *
+ * Same offset round-trip technique as `getClinicTodayBoundaries` above,
+ * generalized from "midnight on a given date" to an arbitrary wall-clock
+ * instant — kept as a separate, independent function rather than
+ * refactoring that one to share this, so Task 16's already-verified
+ * boundary math is never put at risk by a change made for Task 17's sake.
+ */
+export function zonedDateTimeToUtc(wallClockDateTime: string, timeZone: string): Date {
+  // A deliberate misread: parse the wall-clock string as if it were
+  // already UTC, purely to get a real `Date` instant to anchor the
+  // `Intl.DateTimeFormat` round-trip below — its absolute value is
+  // discarded once the real offset is known.
+  const hasSeconds = /:\d{2}:\d{2}$/.test(wallClockDateTime);
+  const guessUtc = new Date(`${wallClockDateTime}${hasSeconds ? "" : ":00"}Z`);
+  if (Number.isNaN(guessUtc.getTime())) {
+    throw new Error(`Invalid datetime: ${wallClockDateTime}`);
+  }
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(guessUtc);
+  const get = (type: string) => parts.find((part) => part.type === type)!.value;
+
+  // How the guessed instant reads when displayed in `timeZone`, re-parsed
+  // as if that reading were itself UTC — comparing this to the guess
+  // isolates exactly `timeZone`'s UTC offset at this moment.
+  const zonedReadingAsUtc = new Date(`${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}Z`);
+  const offsetMs = zonedReadingAsUtc.getTime() - guessUtc.getTime();
+
+  return new Date(guessUtc.getTime() - offsetMs);
+}
+
+/**
+ * The inverse of `zonedDateTimeToUtc` above — renders a real UTC instant
+ * back into a "YYYY-MM-DDTHH:mm" wall-clock string *as it reads in
+ * `timeZone`*, matching a native `<input type="datetime-local">`'s own
+ * value format exactly. For pre-filling an edit form's flight/transfer
+ * leg fields from an already-saved `scheduledAt`: it must show the time
+ * the way it was originally entered (airport-local), not however the
+ * editing agent's own browser timezone happens to be set. No offset
+ * round-trip needed here — `Intl.DateTimeFormat`'s `timeZone` option
+ * already does exactly this rendering natively.
+ */
+export function utcToZonedDateTimeInputValue(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (type: string) => parts.find((part) => part.type === type)!.value;
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}

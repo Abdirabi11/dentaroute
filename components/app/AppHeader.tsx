@@ -15,6 +15,7 @@ const NAV_LINK_KEYS = [
   { href: "/leads", key: "leads" },
   { href: "/leads/create", key: "newLead" },
   { href: "/tasks", key: "tasks" },
+  { href: "/operations", key: "operations" },
   { href: "/create", key: "create" },
   { href: "/treatments", key: "treatments" },
   { href: "/history", key: "history" },

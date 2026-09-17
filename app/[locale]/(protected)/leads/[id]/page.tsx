@@ -55,21 +55,45 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
           {lead.email ? <p className="m-0 text-sm text-slate-500">{lead.email}</p> : null}
         </div>
 
-        {lead.patient ? (
-          <Link
-            href={`/patients/${lead.patient.id}`}
-            className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
-          >
-            View Patient Record
-          </Link>
-        ) : (
-          <Link
-            href={`/leads/${id}/convert`}
-            className="w-fit shrink-0 rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
-          >
-            Convert to Patient
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {lead.patient ? (
+            <Link
+              href={`/patients/${lead.patient.id}`}
+              className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
+            >
+              View Patient Record
+            </Link>
+          ) : (
+            <Link
+              href={`/leads/${id}/convert`}
+              className="w-fit shrink-0 rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
+            >
+              Convert to Patient
+            </Link>
+          )}
+
+          {/* Task 17 Step 4 — only once the lead is actually WON; within
+              that, disabled with an explanatory tooltip until there's a
+              real `patientId` to schedule the trip against (this lead
+              hasn't been converted yet — see the Convert button above). */}
+          {lead.stage.kind === "WON" ? (
+            lead.patient ? (
+              <Link
+                href={`/operations/new?patientId=${lead.patient.id}`}
+                className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
+              >
+                Schedule Trip
+              </Link>
+            ) : (
+              <span
+                title="Convert this lead to a patient first"
+                className="w-fit shrink-0 cursor-not-allowed rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-slate-400"
+              >
+                Schedule Trip
+              </span>
+            )
+          ) : null}
+        </div>
       </div>
 
       <LeadInlineEditBar lead={lead} stages={stageOptions} teams={teamOptions} agents={agentOptions} />

@@ -37,6 +37,7 @@ const PROTECTED_PATH_PREFIXES = [
   "/dashboard",
   "/leads",
   "/tasks",
+  "/operations",
   "/create",
   "/settings",
   "/history",
