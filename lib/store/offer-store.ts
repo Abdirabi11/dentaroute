@@ -61,6 +61,15 @@ interface OfferState {
   doctorId: string | null;
   hospitalId: string | null;
   bankAccountId: string | null;
+  /** CRM bridge (Phase 1 finale): `CatalogItem` ids drawn from a Lead's
+   * assigned services, seeded once by `CreateOfferPageClient.tsx` when
+   * `/create` is visited with a `?leadId=`. Informational only — a
+   * `Procedure` always belongs to a specific charted tooth (see
+   * `PlanTooth.procedures`, lib/types.ts), and a Lead's service has no
+   * tooth to attach to, so this can't auto-add real procedures. Surfaced by
+   * `RecommendedServices.tsx` as a reference panel the agent charts
+   * against manually. */
+  recommendedCatalogItemIds: string[];
 
   setPatient: (patient: Partial<PatientDetails>) => void;
   setCurrency: (currency: Currency) => void;
@@ -105,6 +114,7 @@ interface OfferState {
   setDoctorId: (id: string | null) => void;
   setHospitalId: (id: string | null) => void;
   setBankAccountId: (id: string | null) => void;
+  setRecommendedCatalogItemIds: (ids: string[]) => void;
 
   /** Hydrates `patient`/`currency`/`headlineDiscountPercent`/`visits`/`teeth`
    * from a saved plan fetched via `getTreatmentPlanById` — resume-editing.
@@ -143,6 +153,7 @@ const initialState = {
   doctorId: null as string | null,
   hospitalId: null as string | null,
   bankAccountId: null as string | null,
+  recommendedCatalogItemIds: [] as string[],
 };
 
 function generateProcedureId(): string {
@@ -362,6 +373,11 @@ export const useOfferStore = create<OfferState>()(
           state.bankAccountId = id;
         }),
 
+      setRecommendedCatalogItemIds: (ids) =>
+        set((state) => {
+          state.recommendedCatalogItemIds = ids;
+        }),
+
       loadTreatmentPlan: (plan) =>
         set((state) => {
           const data = mapTreatmentPlanToOfferData(plan);
@@ -375,6 +391,12 @@ export const useOfferStore = create<OfferState>()(
           state.doctorId = data.doctorId;
           state.hospitalId = data.hospitalId;
           state.bankAccountId = data.bankAccountId;
+          // A saved `TreatmentPlan` carries no Lead reference at all (only
+          // `Patient` <-> `TreatmentPlan` is a real relation) — any
+          // recommendation left over from an earlier `/create?leadId=`
+          // session on this same browser is unrelated to whatever plan is
+          // being resumed here, so it's cleared rather than carried over.
+          state.recommendedCatalogItemIds = [];
         }),
 
       reset: () =>

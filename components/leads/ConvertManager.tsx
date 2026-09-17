@@ -87,7 +87,7 @@ export function ConvertManager({ lead, matches }: ConvertManagerProps) {
   };
 
   if (convertedPatientId) {
-    return <SuccessBanner patientId={convertedPatientId} />;
+    return <SuccessBanner patientId={convertedPatientId} leadId={lead.id} />;
   }
 
   if (view === "create") {
@@ -374,12 +374,14 @@ function CreatePatientForm({
 
 /** Two large, clear next steps once a Lead has become a Patient — matches
  * this task's own spec exactly. "Go to Patient Record" points at
- * `/patients/[id]`, a route this task's guardrail doesn't cover building
- * (out of scope here — see the final report); "Create Offer" points at
- * `/create?patientId=[id]`, which the *existing* Offer Builder (forbidden
- * to modify per this task's own guardrail) doesn't yet read either, so the
- * link exists but the query param isn't consumed on the other end yet. */
-function SuccessBanner({ patientId }: { patientId: string }) {
+ * `/patients/[id]`, a route no task has built yet (out of scope here — see
+ * the final report); "Create Offer" points at `/create?patientId=&leadId=`
+ * — now that the Phase 1 finale wired that query string into the Offer
+ * Builder's own prehydration (`getPrehydrationData`, app/actions/
+ * treatments.ts, read by `CreateOfferPageClient.tsx`), this pre-fills the
+ * new offer's patient details and surfaces the lead's assigned services as
+ * a reference panel, closing the gap the Task 12.5 report flagged. */
+function SuccessBanner({ patientId, leadId }: { patientId: string; leadId: string }) {
   return (
     <div className="flex flex-col items-center gap-5 rounded-3xl bg-white p-10 text-center shadow-card">
       <span className="flex h-14 w-14 items-center justify-center rounded-full bg-mint-100 text-2xl text-mint-600">✓</span>
@@ -395,7 +397,7 @@ function SuccessBanner({ patientId }: { patientId: string }) {
           Go to Patient Record
         </Link>
         <Link
-          href={`/create?patientId=${patientId}`}
+          href={`/create?patientId=${patientId}&leadId=${leadId}`}
           className="rounded-full border border-navy-800/20 bg-white px-6 py-3 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
         >
           Create Offer

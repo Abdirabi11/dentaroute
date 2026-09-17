@@ -8,6 +8,7 @@ import { CoverSection } from "@/components/offer/CoverSection";
 import { OfferHeaderBanner } from "@/components/offer/OfferHeaderBanner";
 import { PatientForm } from "@/components/offer/PatientForm";
 import { PatientRecords } from "@/components/offer/PatientRecords";
+import { RecommendedServices } from "@/components/offer/RecommendedServices";
 import { ToothEditor } from "@/components/offer/ToothEditor";
 import { VisitPricingTable } from "@/components/offer/VisitPricingTable";
 import { PricingSummary } from "@/components/offer/PricingSummary";
@@ -115,6 +116,8 @@ export function OfferBuilder() {
           <OfferHeaderBanner />
           <PatientForm />
         </div>
+
+        <RecommendedServices />
 
         <div className="w-full max-w-[1080px]">
           <PatientRecords />

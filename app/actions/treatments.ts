@@ -16,7 +16,7 @@ import {
   updateTreatmentStatusSchema,
   deleteTreatmentPlanSchema,
 } from "@/lib/validation/treatment-schema";
-import type { Currency, ToothCondition } from "@/lib/types";
+import type { Currency, PatientDetails, ToothCondition } from "@/lib/types";
 import type { PdfLocale } from "@/lib/pdf/resolve-locale";
 
 export type SaveTreatmentPlanInput = z.infer<typeof saveTreatmentPlanSchema>;
@@ -477,6 +477,83 @@ export interface ResolvedOfferAssignments {
  * export over this," and it must never leak another clinic's data for a
  * spoofed id either.
  */
+export interface PrehydrationData {
+  /** `null` when no `patientId` was given, or it didn't resolve to a real
+   * row in the caller's own clinic — the Offer Builder falls back to its
+   * usual blank patient in either case, same lenient posture as
+   * `resolveOfferAssignments` above. Deliberately omits `caseId`: a case
+   * reference is per-*offer*, not per-patient (a returning patient's new
+   * offer gets its own fresh one, generated client-side, not the one their
+   * last treatment plan happened to have). */
+  patient: Omit<PatientDetails, "caseId"> | null;
+  /** `CatalogItem` ids linked to the Lead's assigned `Service`s (via
+   * `Service.catalogItemId`) — de-duplicated, and only ever non-empty when
+   * a `leadId` was given and resolved. See `recommendedCatalogItemIds` on
+   * lib/store/offer-store.ts's `OfferState` for why this can't become real
+   * procedures automatically. */
+  recommendedCatalogItemIds: string[];
+}
+
+/**
+ * Bridges the CRM into the Offer Builder: `/create?patientId=&leadId=`
+ * (CreateOfferPage, app/[locale]/(protected)/create/page.tsx) calls this
+ * once, server-side, and hands the result to `CreateOfferPageClient.tsx`
+ * to seed the Zustand store with. Both ids are optional and independent —
+ * either can arrive alone (e.g. a patient with no known originating lead,
+ * or — not currently linked from anywhere in this app, but a legitimate
+ * caller — a lead whose patient isn't resolved yet) — and each is
+ * silently ignored if it doesn't resolve to a row in the caller's own
+ * clinic, rather than throwing: a bad/stale id here should degrade to "no
+ * prefill," never block a new offer from being started at all.
+ */
+export async function getPrehydrationData(patientId?: string, leadId?: string): Promise<PrehydrationData> {
+  const sessionUser = await requireSessionUser();
+
+  const [patientRow, leadRow] = await Promise.all([
+    patientId
+      ? prisma.patient.findFirst({
+          where: { id: patientId, clinicId: sessionUser.clinicId, deletedAt: null },
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+            phone: true,
+            age: true,
+            gender: true,
+            countryOfResidence: true,
+          },
+        })
+      : null,
+    leadId
+      ? prisma.lead.findFirst({
+          where: { id: leadId, clinicId: sessionUser.clinicId },
+          select: { services: { select: { service: { select: { catalogItemId: true } } } } },
+        })
+      : null,
+  ]);
+
+  const recommendedCatalogItemIds = leadRow
+    ? Array.from(
+        new Set(leadRow.services.map((link) => link.service.catalogItemId).filter((id): id is string => Boolean(id))),
+      )
+    : [];
+
+  return {
+    patient: patientRow
+      ? {
+          firstName: patientRow.firstName,
+          lastName: patientRow.lastName,
+          email: patientRow.email ?? undefined,
+          phone: patientRow.phone ?? undefined,
+          age: patientRow.age ?? undefined,
+          gender: patientRow.gender ?? undefined,
+          countryOfResidence: patientRow.countryOfResidence ?? undefined,
+        }
+      : null,
+    recommendedCatalogItemIds,
+  };
+}
+
 export async function resolveOfferAssignments(
   clinicId: string,
   ids: { doctorId?: string | null; hospitalId?: string | null; bankAccountId?: string | null },
