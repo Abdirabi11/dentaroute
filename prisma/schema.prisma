@@ -83,6 +83,12 @@ model User {
   team          Team?   @relation("UserPrimaryTeam", fields: [teamId], references: [id])
   viewAllLeads  Boolean @default(false)
 
+  // Phase 2: CRM Depth & Operations back-relations.
+  assignedTasks        Task[]        @relation("TaskAssignee")
+  createdTasks         Task[]        @relation("TaskCreator")
+  createdOperations    Operation[]
+  startedImportBatches ImportBatch[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -179,6 +185,12 @@ model Clinic {
   medicalQuestions MedicalQuestion[]
   apiKeys          ApiKey[]
 
+  // Phase 2: CRM Depth & Operations back-relations.
+  tasks         Task[]
+  tags          Tag[]
+  operations    Operation[]
+  importBatches ImportBatch[]
+
   @@map("clinics")
 }
 
@@ -226,6 +238,8 @@ model Patient {
   treatmentPlans TreatmentPlan[]
   // Phase 1: Leads Module (CRM extension) back-relation.
   leads          Lead[]
+  // Phase 2: CRM Depth & Operations back-relation.
+  operations     Operation[]
 
   @@index([clinicId])
   @@index([clinicId, phoneE164])
@@ -321,8 +335,10 @@ model TreatmentPlan {
   // "restore" feature yet, only retained-but-hidden data for compliance.
   deletedAt DateTime?
 
-  visits    TreatmentVisit[]
-  planTeeth PlanTooth[]
+  visits     TreatmentVisit[]
+  planTeeth  PlanTooth[]
+  // Phase 2: CRM Depth & Operations back-relation.
+  operations Operation[]
 
   @@index([clinicId])
   @@index([patientId])
@@ -654,6 +670,9 @@ model Lead {
   source     Source        @relation(fields: [sourceId], references: [id])
   services   LeadService[]
   activities Activity[]
+  // Phase 2: CRM Depth & Operations back-relations.
+  tasks      Task[]
+  tags       LeadTag[]
 
   @@unique([clinicId, phoneE164])
   @@index([clinicId, stageId, lastActivityAt])
@@ -676,6 +695,14 @@ enum ActivityType {
   OFFER_SENT
   CONVERTED
   LINKED_EXISTING_PATIENT
+  // Phase 2: CRM Depth & Operations.
+  TASK_CREATED
+  TASK_COMPLETED
+  TASK_REASSIGNED
+  TAG_ADDED
+  TAG_REMOVED
+  OPERATION_SCHEDULED
+  OPERATION_UPDATED
 }
 
 model Activity {
@@ -768,7 +795,9 @@ model Hotel {
   // reorder support in the generic DefinitionTable.
   sortOrder     Int     @default(0)
 
-  clinic Clinic @relation(fields: [clinicId], references: [id])
+  clinic     Clinic      @relation(fields: [clinicId], references: [id])
+  // Phase 2: CRM Depth & Operations back-relation.
+  operations Operation[]
 
   @@unique([clinicId, name])
   @@map("hotels")
@@ -840,4 +869,304 @@ model ApiKey {
 
   @@index([clinicId, revokedAt])
   @@map("api_keys")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 2: CRM Depth & Operations. Strictly additive on top of Phase 1 — no
+// existing model's columns change here, only new back-relation fields (see
+// Clinic/Lead/Patient/TreatmentPlan/User/Hotel above) and the new
+// ActivityType values. See plan-phase2.md for the full architecture writeup
+// this section implements.
+//
+// Four independent feature areas:
+//   - Task: freestanding follow-ups with a real due date, replacing
+//     MedicalCRM's rigid per-stage cadence. Deliberately NOT wired to
+//     Stage/StageKind — completing a task never moves a Lead's stage
+//     automatically (Phase 2 decision #7).
+//   - Tag / LeadTag: a Definition (clinic-scoped, colored, sortable) plus a
+//     join table, the exact same shape as Service/LeadService above.
+//   - Operation / OperationFlight / OperationTransfer: one trip per
+//     confirmed patient visit, normalized into flight and transfer *legs*
+//     (a trip commonly has more than one of each) rather than flat columns.
+//     `OperationFlight.scheduledAt`/`airportTz` and
+//     `OperationTransfer.scheduledAt`/`timezone` are timezone-critical —
+//     see plan-phase2.md §6.1 before touching either model's write path.
+//   - ImportBatch / ImportRecord: the resumable, idempotent bookkeeping for
+//     the one-time MedicalCRM data migration (~1,096 leads, ~10,000
+//     patients) — cron-chunked (app/api/cron/process-import/route.ts,
+//     mirroring the existing expire-offers cron), never a single
+//     long-running request. `ImportRecord`'s unique constraint on
+//     (externalId, entityType) is the actual idempotency guarantee: a
+//     re-run or resume always upserts by MedicalCRM's own id, never
+//     re-creates. MedicalCRM's API credentials themselves are NOT a column
+//     here (Phase 2 decision #5) — MEDICALCRM_API_KEY/MEDICALCRM_API_URL
+//     are environment variables, single-clinic, never persisted to Postgres.
+// ---------------------------------------------------------------------------
+
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum TaskType {
+  CALL
+  WHATSAPP
+  EMAIL
+  MEETING
+  GENERIC
+}
+
+model Task {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+
+  // Nullable: a task can exist without a Lead (e.g. "chase up MedicalCRM
+  // import errors") — but most will have one, and every Phase 2 UI surface
+  // (Lead detail tab, Needs Attention bucket) reads through this relation.
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  title       String
+  description String?
+  type        TaskType   @default(GENERIC)
+  status      TaskStatus @default(OPEN)
+  dueAt       DateTime
+
+  assignedToId String?
+  assignedTo   User?   @relation("TaskAssignee", fields: [assignedToId], references: [id])
+  createdById  String
+  createdBy    User    @relation("TaskCreator", fields: [createdById], references: [id])
+
+  completedAt DateTime?
+  // Soft delete, not hard — a cancelled/deleted task is still part of the
+  // Lead's history (matches TreatmentPlan.deletedAt's own reasoning).
+  deletedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicId, assignedToId, status, dueAt])
+  @@index([clinicId, status, dueAt])
+  @@index([leadId])
+  @@map("tasks")
+}
+
+model Tag {
+  id        String  @id @default(cuid())
+  clinicId  String
+  label     String
+  color     String
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  clinic Clinic    @relation(fields: [clinicId], references: [id])
+  leads  LeadTag[]
+
+  @@unique([clinicId, label])
+  @@index([clinicId, isActive])
+  @@map("tags")
+}
+
+model LeadTag {
+  leadId String
+  tagId  String
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id])
+
+  @@id([leadId, tagId])
+  @@map("lead_tags")
+}
+
+enum OperationStatus {
+  SCHEDULED
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Operation {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id])
+
+  // Nullable: an operation can be scheduled before a treatment plan is
+  // finalized/saved — matches TreatmentPlan.doctorId's own "optional link
+  // to context that may not exist yet" precedent from Phase 1.
+  treatmentPlanId String?
+  treatmentPlan   TreatmentPlan? @relation(fields: [treatmentPlanId], references: [id])
+
+  status OperationStatus @default(SCHEDULED)
+
+  hotelId  String?
+  hotel    Hotel?  @relation(fields: [hotelId], references: [id])
+  roomType String?
+
+  notes String?
+
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id])
+
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  flights   OperationFlight[]
+  transfers OperationTransfer[]
+
+  @@index([clinicId, status])
+  @@index([patientId])
+  @@map("operations")
+}
+
+enum FlightDirection {
+  ARRIVAL
+  DEPARTURE
+  CONNECTION
+}
+
+model OperationFlight {
+  id          String          @id @default(cuid())
+  operationId String
+  operation   Operation       @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  direction   FlightDirection
+
+  flightNumber String
+  airline      String?
+
+  // *** Timezone-critical — see plan-phase2.md §6.1. Always a real UTC
+  // instant (Prisma DateTime, no @db.Date); converted from the airport-
+  // local wall-clock time using `airportTz` below at write time, never the
+  // clinic's own timezone (Clinic.timezone is irrelevant to this column). ***
+  scheduledAt DateTime
+  actualAt    DateTime?
+  // IANA zone of the *airport*, not the clinic — e.g. "Europe/Istanbul" for
+  // an IST arrival even when the clinic itself is elsewhere.
+  airportTz   String
+  airportCode String // IATA, e.g. "IST"
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([operationId])
+  @@map("operation_flights")
+}
+
+enum TransferType {
+  AIRPORT_PICKUP
+  AIRPORT_DROPOFF
+  HOTEL_TO_CLINIC
+  CLINIC_TO_HOTEL
+  OTHER
+}
+
+model OperationTransfer {
+  id          String       @id @default(cuid())
+  operationId String
+  operation   Operation    @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  type        TransferType
+
+  // Same real-instant + explicit-IANA-zone discipline as
+  // OperationFlight.scheduledAt/airportTz above.
+  scheduledAt DateTime
+  timezone    String
+
+  driverName    String?
+  driverPhone   String?
+  vehicleDetail String?
+  notes         String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([operationId])
+  @@map("operation_transfers")
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  PAUSED
+  COMPLETED
+  FAILED
+}
+
+model ImportBatch {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+
+  source String       @default("MEDICALCRM")
+  status ImportStatus @default(PENDING)
+
+  // Opaque resume token for the next page to fetch from MedicalCRM's own
+  // pagination API — what makes this job safely re-invokable by cron
+  // instead of needing to run start-to-finish inside one request.
+  cursor String?
+
+  totalFetched Int @default(0)
+  totalCreated Int @default(0)
+  totalUpdated Int @default(0)
+  totalSkipped Int @default(0)
+  totalErrored Int @default(0)
+
+  startedById String
+  startedBy   User   @relation(fields: [startedById], references: [id])
+
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  records ImportRecord[]
+
+  @@index([clinicId, status])
+  @@map("import_batches")
+}
+
+enum ImportEntityType {
+  LEAD
+  PATIENT
+}
+
+enum ImportRecordStatus {
+  CREATED
+  UPDATED
+  SKIPPED_DUPLICATE
+  ERRORED
+}
+
+model ImportRecord {
+  id            String      @id @default(cuid())
+  importBatchId String
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+
+  entityType ImportEntityType
+  // MedicalCRM's own record id — re-running/resuming an import upserts on
+  // `externalId` rather than re-creating a Lead/Patient MedicalCRM has
+  // already handed over once.
+  externalId String
+
+  status       ImportRecordStatus
+  // The internal id it became, once resolved — null for
+  // SKIPPED_DUPLICATE/ERRORED.
+  internalId   String?
+  errorMessage String?
+
+  createdAt DateTime @default(now())
+
+  // Deliberately clinicId-agnostic, not batchId-scoped — a second
+  // ImportBatch for the *same* clinic (a retry, or a deliberate re-sync)
+  // must still see this row to know externalId "12345" already became
+  // Lead "abc", or the idempotency guarantee only holds within a single
+  // run, not across the retries that are the entire reason this table
+  // exists. See plan-phase2.md §2.5/§6.3 for why cross-clinic ambiguity
+  // here is treated as "shouldn't happen" rather than defended against.
+  @@unique([externalId, entityType])
+  @@index([importBatchId])
+  @@map("import_records")
 }
