@@ -1,7 +1,7 @@
 import type { Lead, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
-import type { CreateLeadInput } from "@/lib/validation/crm";
+import type { CreateLeadInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
 
 /**
  * Validates every clinic-scoped reference in a `createLead` input actually
@@ -164,86 +164,189 @@ const AWAITING_DECISION_STAGE_NAME_HINT = "awaiting decision";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+const PREVIEW_TAKE = 5;
+
+const ATTENTION_PREVIEW_SELECT = {
+  id: true,
+  fullName: true,
+  phoneRaw: true,
+  lastActivityAt: true,
+  createdAt: true,
+  operationDate: true,
+  stage: { select: { name: true } },
+} as const;
+
+export type LeadAttentionPreviewRow = Prisma.LeadGetPayload<{ select: typeof ATTENTION_PREVIEW_SELECT }>;
+
+export interface NeedsAttentionBucket {
+  /** The full matching total — not `preview.length`, which is capped at
+   * `PREVIEW_TAKE`. The dashboard's "View All" link is how a caller sees
+   * the rest. */
+  count: number;
+  preview: LeadAttentionPreviewRow[];
+}
+
 export interface NeedsAttentionQueues {
-  neverContacted: Lead[];
-  goingCold: Lead[];
-  awaitingDecision: Lead[];
-  upcomingOperations: Lead[];
-  needsCleanup: Lead[];
+  neverContacted: NeedsAttentionBucket;
+  goingCold: NeedsAttentionBucket;
+  awaitingDecision: NeedsAttentionBucket;
+  upcomingOperations: NeedsAttentionBucket;
+  needsCleanup: NeedsAttentionBucket;
+}
+
+interface GoingColdCandidate {
+  stage: { staleAfterDays: number | null };
+  lastActivityAt: Date | null;
+  createdAt: Date;
+}
+
+/**
+ * Shared between `needsAttention`'s own `goingCold` bucket and
+ * `listLeads`'s `goingCold` filter (see that function's own note) —
+ * `Stage.staleAfterDays` is per-row via a *joined* Stage, so this can't be
+ * expressed as a single static Prisma `where`; both call sites fetch the
+ * same ACTIVE-stage-with-a-threshold candidates and post-filter/sort here
+ * instead of duplicating the logic.
+ *
+ * Sorted by how far *past* each lead's own threshold it is (not raw
+ * days-since): a lead 5 days over a 2-day threshold is more overdue than
+ * one 10 days into a 30-day one, even though its raw days-since is smaller.
+ */
+function filterGoingCold<T extends GoingColdCandidate>(candidates: T[], now: Date): T[] {
+  return candidates
+    .map((lead) => {
+      const reference = lead.lastActivityAt ?? lead.createdAt;
+      const daysSince = (now.getTime() - reference.getTime()) / DAY_MS;
+      const excessDays = lead.stage.staleAfterDays == null ? null : daysSince - lead.stage.staleAfterDays;
+      return { lead, excessDays };
+    })
+    .filter((entry): entry is { lead: T; excessDays: number } => entry.excessDays != null && entry.excessDays >= 0)
+    .sort((a, b) => b.excessDays - a.excessDays)
+    .map((entry) => entry.lead);
+}
+
+/** Narrows any row shaped like the `goingCold` candidate query (which
+ * needs an extra `stage.staleAfterDays` beyond the standard preview
+ * select) back down to the plain `LeadAttentionPreviewRow` shape. */
+function toAttentionPreviewRow(row: {
+  id: string;
+  fullName: string | null;
+  phoneRaw: string;
+  lastActivityAt: Date | null;
+  createdAt: Date;
+  operationDate: Date | null;
+  stage: { name: string };
+}): LeadAttentionPreviewRow {
+  return {
+    id: row.id,
+    fullName: row.fullName,
+    phoneRaw: row.phoneRaw,
+    lastActivityAt: row.lastActivityAt,
+    createdAt: row.createdAt,
+    operationDate: row.operationDate,
+    stage: { name: row.stage.name },
+  };
 }
 
 /**
  * Five independent follow-up queues for a clinic's CRM dashboard. Each
- * query is scoped as narrowly as the plan's own 5-line spec describes —
- * see each section below for the reasoning behind constants/exclusions
- * that spec didn't spell out.
+ * returns a `count` (the full matching total) and a `preview` (the top-5
+ * most urgent rows) — the full row set for any bucket is what `listLeads`'s
+ * own matching filter (`neverContacted`/`goingCold`/`awaitingDecision`/
+ * `opDateRange`/`needsCleanup`) is for, via the dashboard's "View All"
+ * link. `scope` is applied the same way `listLeads` already applies it:
+ * when `viewAll` is false, every bucket is restricted to the caller's own
+ * assigned leads.
  */
-export async function needsAttention(clinicId: string): Promise<NeedsAttentionQueues> {
+export async function needsAttention(clinicId: string, scope: ListLeadsScope): Promise<NeedsAttentionQueues> {
   const now = new Date();
   const awaitingDecisionCutoff = new Date(now.getTime() - AWAITING_DECISION_STALE_DAYS * DAY_MS);
   const upcomingWindowEnd = new Date(now.getTime() + UPCOMING_OPERATION_WINDOW_DAYS * DAY_MS);
+  const scopeWhere: Prisma.LeadWhereInput = scope.viewAll ? {} : { assignedToId: scope.userId };
 
-  const [neverContacted, activeCandidates, awaitingDecision, upcomingOperations, needsCleanup] = await Promise.all([
-    // 1. Never contacted: fresh leads nobody has followed up on yet.
-    prisma.lead.findMany({
-      where: { clinicId, lastActivityAt: null, stage: { kind: "NEW" } },
-      orderBy: { createdAt: "asc" },
-    }),
+  const neverContactedWhere: Prisma.LeadWhereInput = {
+    clinicId,
+    ...scopeWhere,
+    lastActivityAt: null,
+    stage: { kind: "NEW" },
+  };
+  const awaitingDecisionWhere: Prisma.LeadWhereInput = {
+    clinicId,
+    ...scopeWhere,
+    stage: { kind: "ACTIVE", name: { contains: AWAITING_DECISION_STAGE_NAME_HINT, mode: "insensitive" } },
+    OR: [
+      { lastActivityAt: { lte: awaitingDecisionCutoff } },
+      { lastActivityAt: null, createdAt: { lte: awaitingDecisionCutoff } },
+    ],
+  };
+  const upcomingOperationsWhere: Prisma.LeadWhereInput = {
+    clinicId,
+    ...scopeWhere,
+    operationDate: { gte: now, lte: upcomingWindowEnd },
+    stage: { kind: { notIn: ["LOST", "DISCARDED"] } },
+  };
+  const needsCleanupWhere: Prisma.LeadWhereInput = { clinicId, ...scopeWhere, phoneInvalid: true };
+  const goingColdWhere: Prisma.LeadWhereInput = {
+    clinicId,
+    ...scopeWhere,
+    stage: { kind: "ACTIVE", staleAfterDays: { not: null } },
+  };
 
-    // 2. Going cold: `staleAfterDays` is per-stage, so this can't be a
-    // single static `where` cutoff — Prisma can't compare a row's own
-    // timestamp against a threshold read from a *joined* row's column
-    // without raw SQL, so the candidates are fetched with their stage's
-    // threshold and filtered below instead, to keep this service
-    // Prisma-only.
+  const [
+    neverContactedCount,
+    neverContactedPreview,
+    awaitingDecisionCount,
+    awaitingDecisionPreview,
+    upcomingOperationsCount,
+    upcomingOperationsPreview,
+    needsCleanupCount,
+    needsCleanupPreview,
+    goingColdCandidates,
+  ] = await Promise.all([
+    prisma.lead.count({ where: neverContactedWhere }),
+    prisma.lead.findMany({ where: neverContactedWhere, orderBy: { createdAt: "asc" }, take: PREVIEW_TAKE, select: ATTENTION_PREVIEW_SELECT }),
+    prisma.lead.count({ where: awaitingDecisionWhere }),
     prisma.lead.findMany({
-      where: { clinicId, stage: { kind: "ACTIVE", staleAfterDays: { not: null } } },
-      include: { stage: { select: { staleAfterDays: true } } },
-    }),
-
-    // 3. Awaiting decision: sitting in the offer-sent checkpoint past the
-    // fixed threshold above (falls back to `createdAt` for a lead that
-    // landed straight in this stage with no activity yet).
-    prisma.lead.findMany({
-      where: {
-        clinicId,
-        stage: { kind: "ACTIVE", name: { contains: AWAITING_DECISION_STAGE_NAME_HINT, mode: "insensitive" } },
-        OR: [
-          { lastActivityAt: { lte: awaitingDecisionCutoff } },
-          { lastActivityAt: null, createdAt: { lte: awaitingDecisionCutoff } },
-        ],
-      },
+      where: awaitingDecisionWhere,
       orderBy: { lastActivityAt: "asc" },
+      take: PREVIEW_TAKE,
+      select: ATTENTION_PREVIEW_SELECT,
     }),
-
-    // 4. Upcoming operations: scheduled within the window, excluding leads
-    // whose pipeline is already dead (a lost/discarded lead's stale
-    // `operationDate` isn't something anyone needs to act on).
+    prisma.lead.count({ where: upcomingOperationsWhere }),
     prisma.lead.findMany({
-      where: {
-        clinicId,
-        operationDate: { gte: now, lte: upcomingWindowEnd },
-        stage: { kind: { notIn: ["LOST", "DISCARDED"] } },
-      },
+      where: upcomingOperationsWhere,
       orderBy: { operationDate: "asc" },
+      take: PREVIEW_TAKE,
+      select: ATTENTION_PREVIEW_SELECT,
     }),
-
-    // 5. Needs cleanup: phone data `parsePhone` couldn't normalize.
+    prisma.lead.count({ where: needsCleanupWhere }),
+    prisma.lead.findMany({ where: needsCleanupWhere, orderBy: { createdAt: "asc" }, take: PREVIEW_TAKE, select: ATTENTION_PREVIEW_SELECT }),
     prisma.lead.findMany({
-      where: { clinicId, phoneInvalid: true },
-      orderBy: { createdAt: "desc" },
+      where: goingColdWhere,
+      select: {
+        id: true,
+        fullName: true,
+        phoneRaw: true,
+        lastActivityAt: true,
+        createdAt: true,
+        operationDate: true,
+        stage: { select: { name: true, staleAfterDays: true } },
+      },
     }),
   ]);
 
-  const goingCold = activeCandidates.filter((lead) => {
-    const staleAfterDays = lead.stage.staleAfterDays;
-    if (staleAfterDays == null) return false;
-    const reference = lead.lastActivityAt ?? lead.createdAt;
-    const daysSince = (now.getTime() - reference.getTime()) / DAY_MS;
-    return daysSince >= staleAfterDays;
-  });
+  const goingColdFiltered = filterGoingCold(goingColdCandidates, now);
 
-  return { neverContacted, goingCold, awaitingDecision, upcomingOperations, needsCleanup };
+  return {
+    neverContacted: { count: neverContactedCount, preview: neverContactedPreview },
+    goingCold: {
+      count: goingColdFiltered.length,
+      preview: goingColdFiltered.slice(0, PREVIEW_TAKE).map(toAttentionPreviewRow),
+    },
+    awaitingDecision: { count: awaitingDecisionCount, preview: awaitingDecisionPreview },
+    upcomingOperations: { count: upcomingOperationsCount, preview: upcomingOperationsPreview },
+    needsCleanup: { count: needsCleanupCount, preview: needsCleanupPreview },
+  };
 }
 
 /* -------------------------------------------------------------------------
@@ -325,6 +428,12 @@ export interface LeadFilters {
   sourceId?: string;
   serviceId?: string;
   needsCleanup?: boolean;
+  /** Task 11 — mirrors `needsAttention`'s own bucket definitions exactly,
+   * so a dashboard "View All" link reproduces that bucket's *entire*
+   * matching set (not an approximation of it) in the paginated list. */
+  neverContacted?: boolean;
+  awaitingDecision?: boolean;
+  goingCold?: boolean;
 }
 
 export interface ListLeadsScope {
@@ -359,8 +468,15 @@ export interface ListLeadsResult {
 export async function listLeads(clinicId: string, params: ListLeadsParams): Promise<ListLeadsResult> {
   const { page, perPage, scope } = params;
   const filters = params.filters ?? {};
+  const now = new Date();
 
   const where: Prisma.LeadWhereInput = { clinicId };
+  // Independent `OR` groups (search, and below, `awaitingDecision`'s own
+  // fallback-to-createdAt clause) can't both be assigned to `where.OR` —
+  // the second would silently overwrite the first. Each gets its own
+  // entry in `where.AND` instead, so they combine correctly no matter how
+  // many of these filters are active together.
+  const andConditions: Prisma.LeadWhereInput[] = [];
 
   if (!scope.viewAll) {
     where.assignedToId = scope.userId;
@@ -370,12 +486,14 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
 
   if (filters.search) {
     const search = filters.search;
-    where.OR = [
-      { fullName: { contains: search, mode: "insensitive" } },
-      { phoneRaw: { contains: search, mode: "insensitive" } },
-      { phoneE164: { contains: search, mode: "insensitive" } },
-      { email: { contains: search, mode: "insensitive" } },
-    ];
+    andConditions.push({
+      OR: [
+        { fullName: { contains: search, mode: "insensitive" } },
+        { phoneRaw: { contains: search, mode: "insensitive" } },
+        { phoneE164: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+      ],
+    });
   }
 
   if (filters.dateRange?.from || filters.dateRange?.to) {
@@ -397,6 +515,46 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
   if (filters.sourceId) where.sourceId = filters.sourceId;
   if (filters.serviceId) where.services = { some: { serviceId: filters.serviceId } };
   if (filters.needsCleanup) where.phoneInvalid = true;
+
+  // Both static (a fixed cutoff Date, or a plain null/kind check) — safe
+  // to fold straight into `where`/`andConditions`, unlike `goingCold`
+  // below.
+  if (filters.neverContacted) {
+    where.lastActivityAt = null;
+    andConditions.push({ stage: { kind: "NEW" } });
+  }
+
+  if (filters.awaitingDecision) {
+    const cutoff = new Date(now.getTime() - AWAITING_DECISION_STALE_DAYS * DAY_MS);
+    andConditions.push({ stage: { kind: "ACTIVE", name: { contains: AWAITING_DECISION_STAGE_NAME_HINT, mode: "insensitive" } } });
+    andConditions.push({ OR: [{ lastActivityAt: { lte: cutoff } }, { lastActivityAt: null, createdAt: { lte: cutoff } }] });
+  }
+
+  if (andConditions.length > 0) {
+    where.AND = andConditions;
+  }
+
+  if (filters.goingCold) {
+    // `Stage.staleAfterDays` is per-row via a joined Stage — not
+    // expressible as a single static `where`, so this is the one filter
+    // that can't use Prisma's own `skip`/`take` for pagination (see
+    // `filterGoingCold`'s own note, shared with `needsAttention`'s
+    // identical bucket). Every other scope/filter above still applies —
+    // this fetches every ACTIVE-with-a-threshold candidate matching them,
+    // then filters/sorts/paginates in memory instead.
+    const candidates = await prisma.lead.findMany({
+      where: { ...where, stage: { kind: "ACTIVE", staleAfterDays: { not: null } } },
+      include: {
+        ...LEAD_LIST_INCLUDE,
+        stage: { select: { name: true, color: true, staleAfterDays: true } },
+      },
+    });
+
+    const filtered = filterGoingCold(candidates, now);
+    const total = filtered.length;
+    const rows = filtered.slice((page - 1) * perPage, (page - 1) * perPage + perPage);
+    return { rows, total };
+  }
 
   const [rows, total] = await Promise.all([
     prisma.lead.findMany({
@@ -421,8 +579,10 @@ export async function getLeadById(clinicId: string, id: string) {
       stage: true,
       source: true,
       team: true,
-      assignedTo: { select: { name: true, email: true } },
-      services: { include: { service: { select: { nameEn: true } } } },
+      assignedTo: { select: { id: true, name: true, email: true } },
+      services: { include: { service: { include: { catalogItem: true } } } },
+      activities: { orderBy: { createdAt: "desc" } },
+      patient: { include: { treatmentPlans: { orderBy: { createdAt: "desc" } } } },
     },
   });
   if (!lead || lead.clinicId !== clinicId) return null;
@@ -430,6 +590,182 @@ export async function getLeadById(clinicId: string, id: string) {
 }
 
 export type LeadDetail = NonNullable<Awaited<ReturnType<typeof getLeadById>>>;
+
+/* -------------------------------------------------------------------------
+ * Task 10 — Lead detail mutations. Every one of these follows
+ * `updateLeadStage`'s own shape: an explicit ownership check, the field
+ * update plus `lastActivityAt`/`touchCount` bump, and an `Activity` row
+ * logging what changed — all inside one transaction, for the same reason
+ * `updateLeadStage` already is (the lead row and its own history must
+ * never be able to disagree about whether a change happened).
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Adds a free-text note. Unlike `createLead`'s own opening `Activity` (see
+ * that function's note on why capturing a lead isn't "contact"), a note is
+ * unambiguously a real touch — an agent writing one is exactly the kind of
+ * follow-up the "never contacted"/"going cold" queues exist to prompt.
+ */
+export async function addLeadNote(clinicId: string, actorId: string, leadId: string, body: string): Promise<Lead> {
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true } });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+    const lead = await tx.lead.update({
+      where: { id: leadId },
+      data: { lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
+      data: { clinicId, leadId, userId: actorId, type: "NOTE", body },
+    });
+
+    return lead;
+  });
+}
+
+export async function assignLead(
+  clinicId: string,
+  actorId: string,
+  leadId: string,
+  assignedToId: string | undefined,
+): Promise<Lead> {
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({
+      where: { id: leadId },
+      select: { clinicId: true, assignedToId: true },
+    });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+    if (assignedToId) {
+      const user = await tx.user.findUnique({ where: { id: assignedToId }, select: { clinicId: true } });
+      if (!user || user.clinicId !== clinicId) throw new Error("Assigned user not found");
+    }
+
+    const lead = await tx.lead.update({
+      where: { id: leadId },
+      data: { assignedToId: assignedToId ?? null, lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
+      data: {
+        clinicId,
+        leadId,
+        userId: actorId,
+        type: "ASSIGNED",
+        meta: { fromAssignedToId: existingLead.assignedToId, toAssignedToId: assignedToId ?? null },
+      },
+    });
+
+    return lead;
+  });
+}
+
+export async function updateLeadTeam(
+  clinicId: string,
+  actorId: string,
+  leadId: string,
+  teamId: string | undefined,
+): Promise<Lead> {
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true, teamId: true } });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+    if (teamId) {
+      const team = await tx.team.findUnique({ where: { id: teamId }, select: { clinicId: true } });
+      if (!team || team.clinicId !== clinicId) throw new Error("Team not found");
+    }
+
+    const lead = await tx.lead.update({
+      where: { id: leadId },
+      data: { teamId: teamId ?? null, lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
+      data: {
+        clinicId,
+        leadId,
+        userId: actorId,
+        type: "TEAM_CHANGED",
+        meta: { fromTeamId: existingLead.teamId, toTeamId: teamId ?? null },
+      },
+    });
+
+    return lead;
+  });
+}
+
+/** Plain field edit — the Info tab's own save. Deliberately does *not*
+ * bump `lastActivityAt`/`touchCount` or log an `Activity`: fixing a typo
+ * in a name/email isn't the kind of "contact" those exist to track, and
+ * there's no `ActivityType` that honestly describes it either. */
+export async function updateLeadInfo(clinicId: string, leadId: string, input: UpdateLeadInfoInput): Promise<Lead> {
+  const existingLead = await prisma.lead.findUnique({ where: { id: leadId }, select: { clinicId: true } });
+  if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+  // Every field explicitly set to `null` (never left `undefined`): this is
+  // a full-form edit, submitted with every field every time, so a blank
+  // field means "clear this" — not "unchanged". `undefined` in a Prisma
+  // partial update means "skip this column entirely", which would make a
+  // cleared field silently keep its old value instead, the opposite of
+  // what the Info tab's save button visibly did.
+  return prisma.lead.update({
+    where: { id: leadId },
+    data: {
+      fullName: input.fullName ?? null,
+      email: input.email || null,
+      gender: input.gender ?? null,
+      contactLang: input.contactLang ?? null,
+      country: input.country ?? null,
+      operationDate: input.operationDate ?? null,
+    },
+  });
+}
+
+async function toggleLeadService(
+  clinicId: string,
+  actorId: string,
+  leadId: string,
+  serviceId: string,
+  action: "added" | "removed",
+): Promise<Lead> {
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true } });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+    const service = await tx.service.findUnique({ where: { id: serviceId }, select: { clinicId: true } });
+    if (!service || service.clinicId !== clinicId) throw new Error("Service not found");
+
+    if (action === "added") {
+      await tx.leadService.upsert({
+        where: { leadId_serviceId: { leadId, serviceId } },
+        update: {},
+        create: { leadId, serviceId },
+      });
+    } else {
+      await tx.leadService.deleteMany({ where: { leadId, serviceId } });
+    }
+
+    const lead = await tx.lead.update({
+      where: { id: leadId },
+      data: { lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
+      data: { clinicId, leadId, userId: actorId, type: "SERVICES_CHANGED", meta: { serviceId, action } },
+    });
+
+    return lead;
+  });
+}
+
+export function addLeadService(clinicId: string, actorId: string, leadId: string, serviceId: string): Promise<Lead> {
+  return toggleLeadService(clinicId, actorId, leadId, serviceId, "added");
+}
+
+export function removeLeadService(clinicId: string, actorId: string, leadId: string, serviceId: string): Promise<Lead> {
+  return toggleLeadService(clinicId, actorId, leadId, serviceId, "removed");
+}
 
 /** A single-field read, not routed through app/actions/settings.ts's
  * `getClinicSettings()` — that action's `ClinicSettings` type is a

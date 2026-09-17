@@ -3,15 +3,36 @@
 import { revalidatePath } from "next/cache";
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
-import { createLeadSchema, listLeadsSearchParamsSchema } from "@/lib/validation/crm";
+import type { Currency } from "@/lib/types";
 import {
+  addLeadNoteSchema,
+  assignLeadSchema,
+  createLeadSchema,
+  listLeadsSearchParamsSchema,
+  toggleLeadServiceSchema,
+  updateLeadInfoSchema,
+  updateLeadStageSchema,
+  updateLeadTeamSchema,
+} from "@/lib/validation/crm";
+import {
+  addLeadNote as addLeadNoteService,
+  addLeadService as addLeadServiceService,
+  assignLead as assignLeadService,
   checkPhoneDuplicate as checkPhoneDuplicateService,
   createLead as createLeadService,
   getAssignableAgents as getAssignableAgentsService,
   getClinicTimezone as getClinicTimezoneService,
   getLeadById as getLeadByIdService,
   listLeads as listLeadsService,
+  needsAttention as needsAttentionService,
+  removeLeadService as removeLeadServiceService,
+  updateLeadInfo as updateLeadInfoService,
+  updateLeadStage as updateLeadStageService,
+  updateLeadTeam as updateLeadTeamService,
+  type LeadAttentionPreviewRow,
+  type LeadDetail,
   type LeadListRow,
+  type NeedsAttentionBucket,
   type PhoneDuplicateSummary,
 } from "@/lib/services/leads";
 
@@ -108,6 +129,9 @@ export async function listLeads(rawSearchParams: Record<string, string | string[
       sourceId: parsed.sourceId,
       serviceId: parsed.serviceId,
       needsCleanup: parsed.needsCleanup,
+      neverContacted: parsed.neverContacted,
+      goingCold: parsed.goingCold,
+      awaitingDecision: parsed.awaitingDecision,
     },
     scope: { userId: sessionUser.id, viewAll },
   });
@@ -120,11 +144,231 @@ export async function getClinicTimezone(): Promise<string> {
   return getClinicTimezoneService(sessionUser.clinicId);
 }
 
+/** ISO-string DTO for the full lead detail view — same "never a raw Date
+ * across a Server Action" discipline as `LeadListRowDto` above, just
+ * deeper: activities and the patient's treatment plans each carry their
+ * own timestamps too. */
+export interface LeadDetailDto {
+  id: string;
+  fullName: string | null;
+  phoneRaw: string;
+  phoneE164: string | null;
+  phoneCountry: string | null;
+  phoneInvalid: boolean;
+  email: string | null;
+  country: string | null;
+  gender: string | null;
+  contactLang: string | null;
+  operationDate: string | null;
+  lastActivityAt: string | null;
+  touchCount: number;
+  createdAt: string;
+  stage: { id: string; name: string; color: string; kind: string };
+  source: { id: string; name: string };
+  team: { id: string; name: string } | null;
+  assignedTo: { id: string; name: string | null; email: string | null } | null;
+  services: Array<{
+    serviceId: string;
+    nameEn: string;
+    catalogItem: { name: string; priceMinor: number; currency: string } | null;
+  }>;
+  activities: Array<{
+    id: string;
+    type: string;
+    body: string | null;
+    meta: unknown;
+    userId: string;
+    createdAt: string;
+  }>;
+  patient: {
+    id: string;
+    fullName: string;
+    treatmentPlans: Array<{
+      id: string;
+      title: string;
+      status: string;
+      currency: Currency;
+      totalMinor: number;
+      createdAt: string;
+      validUntil: string | null;
+    }>;
+  } | null;
+}
+
+function toLeadDetailDto(lead: LeadDetail): LeadDetailDto {
+  return {
+    id: lead.id,
+    fullName: lead.fullName,
+    phoneRaw: lead.phoneRaw,
+    phoneE164: lead.phoneE164,
+    phoneCountry: lead.phoneCountry,
+    phoneInvalid: lead.phoneInvalid,
+    email: lead.email,
+    country: lead.country,
+    gender: lead.gender,
+    contactLang: lead.contactLang,
+    operationDate: lead.operationDate ? lead.operationDate.toISOString() : null,
+    lastActivityAt: lead.lastActivityAt ? lead.lastActivityAt.toISOString() : null,
+    touchCount: lead.touchCount,
+    createdAt: lead.createdAt.toISOString(),
+    stage: { id: lead.stage.id, name: lead.stage.name, color: lead.stage.color, kind: lead.stage.kind },
+    source: { id: lead.source.id, name: lead.source.name },
+    team: lead.team ? { id: lead.team.id, name: lead.team.name } : null,
+    assignedTo: lead.assignedTo ? { id: lead.assignedTo.id, name: lead.assignedTo.name, email: lead.assignedTo.email } : null,
+    services: lead.services.map((link) => ({
+      serviceId: link.serviceId,
+      nameEn: link.service.nameEn,
+      catalogItem: link.service.catalogItem
+        ? {
+            name: link.service.catalogItem.name,
+            priceMinor: link.service.catalogItem.priceMinor,
+            currency: link.service.catalogItem.currency,
+          }
+        : null,
+    })),
+    activities: lead.activities.map((activity) => ({
+      id: activity.id,
+      type: activity.type,
+      body: activity.body,
+      meta: activity.meta,
+      userId: activity.userId,
+      createdAt: activity.createdAt.toISOString(),
+    })),
+    patient: lead.patient
+      ? {
+          id: lead.patient.id,
+          fullName: `${lead.patient.firstName} ${lead.patient.lastName}`.trim(),
+          treatmentPlans: lead.patient.treatmentPlans.map((plan) => ({
+            id: plan.id,
+            title: plan.title,
+            status: plan.status,
+            currency: plan.currency,
+            totalMinor: plan.totalMinor,
+            createdAt: plan.createdAt.toISOString(),
+            validUntil: plan.validUntil ? plan.validUntil.toISOString() : null,
+          })),
+        }
+      : null,
+  };
+}
+
 /** Ownership-gated the same way app/actions/treatments.ts's
  * `getTreatmentPlanById` is: `null` for a lead outside the caller's
  * clinic, same shape a genuinely missing id produces, so an unauthorized
  * request reads as "doesn't exist" rather than confirming one does. */
-export async function getLeadById(id: string) {
+export async function getLeadById(id: string): Promise<LeadDetailDto | null> {
   const sessionUser = await requireSessionUser();
-  return getLeadByIdService(sessionUser.clinicId, id);
+  const lead = await getLeadByIdService(sessionUser.clinicId, id);
+  return lead ? toLeadDetailDto(lead) : null;
+}
+
+export const updateLeadStage = createSafeAction(updateLeadStageSchema, requireSessionUser, async ({ id, stageId }, user) => {
+  const lead = await updateLeadStageService(user.clinicId, user.id, id, stageId);
+  revalidatePath(`/leads/${id}`);
+  revalidatePath("/leads");
+  return { id: lead.id };
+});
+
+export const assignLead = createSafeAction(assignLeadSchema, requireSessionUser, async ({ id, assignedToId }, user) => {
+  const lead = await assignLeadService(user.clinicId, user.id, id, assignedToId);
+  revalidatePath(`/leads/${id}`);
+  revalidatePath("/leads");
+  return { id: lead.id };
+});
+
+export const updateLeadTeam = createSafeAction(updateLeadTeamSchema, requireSessionUser, async ({ id, teamId }, user) => {
+  const lead = await updateLeadTeamService(user.clinicId, user.id, id, teamId);
+  revalidatePath(`/leads/${id}`);
+  revalidatePath("/leads");
+  return { id: lead.id };
+});
+
+export const addLeadNote = createSafeAction(addLeadNoteSchema, requireSessionUser, async ({ id, body }, user) => {
+  const lead = await addLeadNoteService(user.clinicId, user.id, id, body);
+  revalidatePath(`/leads/${id}`);
+  return { id: lead.id };
+});
+
+export const updateLeadInfo = createSafeAction(updateLeadInfoSchema, requireSessionUser, async (input, user) => {
+  const lead = await updateLeadInfoService(user.clinicId, input.id, input);
+  revalidatePath(`/leads/${input.id}`);
+  revalidatePath("/leads");
+  return { id: lead.id };
+});
+
+export const addLeadServiceLink = createSafeAction(toggleLeadServiceSchema, requireSessionUser, async ({ id, serviceId }, user) => {
+  const lead = await addLeadServiceService(user.clinicId, user.id, id, serviceId);
+  revalidatePath(`/leads/${id}`);
+  return { id: lead.id };
+});
+
+export const removeLeadServiceLink = createSafeAction(
+  toggleLeadServiceSchema,
+  requireSessionUser,
+  async ({ id, serviceId }, user) => {
+    const lead = await removeLeadServiceService(user.clinicId, user.id, id, serviceId);
+    revalidatePath(`/leads/${id}`);
+    return { id: lead.id };
+  },
+);
+
+/** ISO-string DTO for one `needsAttention` bucket row — same discipline as
+ * `LeadListRowDto`/`LeadDetailDto` above. */
+export interface NeedsAttentionPreviewRowDto {
+  id: string;
+  fullName: string | null;
+  phoneRaw: string;
+  stageName: string;
+  lastActivityAt: string | null;
+  createdAt: string;
+  operationDate: string | null;
+}
+
+export interface NeedsAttentionBucketDto {
+  count: number;
+  preview: NeedsAttentionPreviewRowDto[];
+}
+
+export interface NeedsAttentionQueuesDto {
+  neverContacted: NeedsAttentionBucketDto;
+  goingCold: NeedsAttentionBucketDto;
+  awaitingDecision: NeedsAttentionBucketDto;
+  upcomingOperations: NeedsAttentionBucketDto;
+  needsCleanup: NeedsAttentionBucketDto;
+}
+
+function toAttentionPreviewDto(row: LeadAttentionPreviewRow): NeedsAttentionPreviewRowDto {
+  return {
+    id: row.id,
+    fullName: row.fullName,
+    phoneRaw: row.phoneRaw,
+    stageName: row.stage.name,
+    lastActivityAt: row.lastActivityAt ? row.lastActivityAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+    operationDate: row.operationDate ? row.operationDate.toISOString() : null,
+  };
+}
+
+function toAttentionBucketDto(bucket: NeedsAttentionBucket): NeedsAttentionBucketDto {
+  return { count: bucket.count, preview: bucket.preview.map(toAttentionPreviewDto) };
+}
+
+/**
+ * The 5 follow-up queues for the Needs Attention dashboard. `viewAll`
+ * computed the same way `listLeads` already computes it — an ADMIN, or
+ * anyone with `viewAllLeads` set, sees every clinic member's leads;
+ * everyone else sees only their own.
+ */
+export async function getNeedsAttention(): Promise<NeedsAttentionQueuesDto> {
+  const sessionUser = await requireSessionUser();
+  const viewAll = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
+  const queues = await needsAttentionService(sessionUser.clinicId, { userId: sessionUser.id, viewAll });
+
+  return {
+    neverContacted: toAttentionBucketDto(queues.neverContacted),
+    goingCold: toAttentionBucketDto(queues.goingCold),
+    awaitingDecision: toAttentionBucketDto(queues.awaitingDecision),
+    upcomingOperations: toAttentionBucketDto(queues.upcomingOperations),
+    needsCleanup: toAttentionBucketDto(queues.needsCleanup),
+  };
 }

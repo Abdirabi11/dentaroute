@@ -1,0 +1,139 @@
+"use client";
+
+import Link from "next/link";
+import { useLocale } from "next-intl";
+import { clinicFormatter } from "@/lib/datetime";
+import type { NeedsAttentionQueuesDto } from "@/app/actions/leads";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const UPCOMING_OPERATION_WINDOW_DAYS = 14;
+
+function isoDateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+interface BucketConfig {
+  key: keyof NeedsAttentionQueuesDto;
+  title: string;
+  description: string;
+  emptyMessage: string;
+  dateField: "lastActivityAt" | "createdAt" | "operationDate";
+  dateLabel: string;
+  /** Query string (no leading `?`/`&`) that reproduces this bucket's
+   * *entire* matching set in the "All Leads" tab — matches
+   * `lib/services/leads.ts`'s own `LeadFilters`/`listLeadsSearchParamsSchema`
+   * additions for exactly this purpose, not an approximation. Computed at
+   * render time (not a static string) since `upcomingOperations` needs
+   * "today"/"today + 14 days".
+   */
+  buildViewAllQuery: () => string;
+}
+
+const BUCKETS: BucketConfig[] = [
+  {
+    key: "neverContacted",
+    title: "Never Contacted",
+    description: "New leads nobody has followed up on yet.",
+    emptyMessage: "Every new lead has been touched.",
+    dateField: "createdAt",
+    dateLabel: "Captured",
+    buildViewAllQuery: () => "neverContacted=true",
+  },
+  {
+    key: "goingCold",
+    title: "Going Cold",
+    description: "Active leads past their own stage's follow-up window.",
+    emptyMessage: "Nothing going cold right now.",
+    dateField: "lastActivityAt",
+    dateLabel: "Last activity",
+    buildViewAllQuery: () => "goingCold=true",
+  },
+  {
+    key: "awaitingDecision",
+    title: "Awaiting Decision",
+    description: "Offer sent, no word back in over a week.",
+    emptyMessage: "No offers waiting on a decision.",
+    dateField: "lastActivityAt",
+    dateLabel: "Last activity",
+    buildViewAllQuery: () => "awaitingDecision=true",
+  },
+  {
+    key: "upcomingOperations",
+    title: "Upcoming Operations",
+    description: "Scheduled within the next 14 days.",
+    emptyMessage: "Nothing scheduled in the next 14 days.",
+    dateField: "operationDate",
+    dateLabel: "Operation date",
+    buildViewAllQuery: () => {
+      const now = new Date();
+      const end = new Date(now.getTime() + UPCOMING_OPERATION_WINDOW_DAYS * DAY_MS);
+      return `opDateFrom=${isoDateOnly(now)}&opDateTo=${isoDateOnly(end)}`;
+    },
+  },
+  {
+    key: "needsCleanup",
+    title: "Needs Cleanup",
+    description: "Phone numbers that couldn't be normalized.",
+    emptyMessage: "No phone data issues.",
+    dateField: "createdAt",
+    dateLabel: "Captured",
+    buildViewAllQuery: () => "needsCleanup=true",
+  },
+];
+
+export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsAttentionQueuesDto; clinicTimezone: string }) {
+  const locale = useLocale();
+  const formatter = clinicFormatter({ timezone: clinicTimezone }, locale);
+
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      {BUCKETS.map((bucket) => {
+        const data = queues[bucket.key];
+
+        return (
+          <div key={bucket.key} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-base font-extrabold text-navy-800">{bucket.title}</h2>
+                <p className="m-0 mt-0.5 text-xs text-slate-400">{bucket.description}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-navy-800 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{data.count}</span>
+            </div>
+
+            {data.preview.length === 0 ? (
+              <p className="text-sm text-slate-400">{bucket.emptyMessage}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {data.preview.map((row) => {
+                  const dateValue = row[bucket.dateField];
+                  return (
+                    <li key={row.id}>
+                      <Link
+                        href={`/leads/${row.id}`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 transition hover:border-navy-800/20 hover:bg-navy-50"
+                      >
+                        <span className="truncate text-sm font-semibold text-navy-800">{row.fullName || row.phoneRaw}</span>
+                        <span title={bucket.dateLabel} className="shrink-0 text-xs text-slate-400 tabular-nums">
+                          {dateValue ? formatter.format(new Date(dateValue)) : "—"}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {data.count > 0 ? (
+              <Link
+                href={`/leads?view=all&${bucket.buildViewAllQuery()}`}
+                className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
+              >
+                View all {data.count} &rarr;
+              </Link>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

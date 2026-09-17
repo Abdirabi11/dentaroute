@@ -37,8 +37,46 @@ const optionalSelectId = z
   .optional()
   .transform((value) => (value ? value : undefined));
 
+// Same empty-string problem as `optionalSelectId`, but for a plain
+// `<input>`/free-text field: a cleared text box submits "" too, and
+// `.trim().min(1).optional()` rejects that outright instead of treating it
+// as "not provided" — the exact bug that made `LeadCreateForm.tsx`'s Full
+// Name field (correctly left with no `required` attribute, since
+// `Lead.fullName` is nullable) fail validation the moment someone left it
+// blank. Also collapses whitespace-only input ("   ") to "not provided",
+// rather than saving it as a literal string of spaces.
+const optionalTrimmedText = () =>
+  z
+    .string()
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim();
+      return trimmed ? trimmed : undefined;
+    });
+
+const genderFormField = () =>
+  z
+    .string()
+    .optional()
+    .transform((value) => (value ? value : undefined))
+    .pipe(z.enum(GENDER_VALUES).optional());
+
+// For an `<input type="date">`-backed `@db.Date`/`DateTime?` field: same
+// empty-string-means-absent handling, then coerced to a real `Date`. The
+// coercion happens inside the same `.transform()` rather than a follow-up
+// `.pipe(z.coerce.date())` — piping into a coercing schema hits the same
+// concrete-input-type friction as `z.preprocess()` (its declared input is
+// `unknown`), so `.refine()` validates the already-transformed `Date`
+// instead.
+const optionalFormDate = () =>
+  z
+    .string()
+    .optional()
+    .transform((value) => (value ? new Date(value) : undefined))
+    .refine((date) => date === undefined || !Number.isNaN(date.getTime()), "Enter a valid date");
+
 export const createLeadSchema = z.object({
-  fullName: z.string().trim().min(1).optional(),
+  fullName: optionalTrimmedText(),
   // Raw, exactly as typed/pasted by staff. Normalized into `phoneE164`/
   // `phoneCountry`/`phoneInvalid` by `lib/phone.ts`'s `parsePhone`, inside
   // the Leads Service — not here: an unparsable number must still be
@@ -47,12 +85,8 @@ export const createLeadSchema = z.object({
   // never a malformed one.
   phone: z.string().trim().min(1, "Phone is required"),
   email: z.email("Enter a valid email").optional().or(z.literal("")),
-  country: z.string().trim().optional(),
-  gender: z
-    .string()
-    .optional()
-    .transform((value) => (value ? value : undefined))
-    .pipe(z.enum(GENDER_VALUES).optional()),
+  country: optionalTrimmedText(),
+  gender: genderFormField(),
   teamId: optionalSelectId,
   assignedToId: optionalSelectId,
   sourceId: z.string().min(1, "Source is required"),
@@ -80,6 +114,49 @@ export const updateLeadStageSchema = z.object({
 });
 
 export type UpdateLeadStageInput = z.infer<typeof updateLeadStageSchema>;
+
+/* -------------------------------------------------------------------------
+ * Task 10 — Lead detail: inline-edit-bar mutations, notes, info edits,
+ * and service toggles.
+ * ---------------------------------------------------------------------- */
+
+export const assignLeadSchema = z.object({
+  id: z.string().min(1),
+  // Absent/"" both mean "unassign" — same `optionalSelectId` treatment as
+  // `createLeadSchema`'s own `assignedToId`.
+  assignedToId: optionalSelectId,
+});
+
+export const updateLeadTeamSchema = z.object({
+  id: z.string().min(1),
+  teamId: optionalSelectId,
+});
+
+export const addLeadNoteSchema = z.object({
+  id: z.string().min(1),
+  body: z.string().trim().min(1, "Note cannot be empty"),
+});
+
+export const updateLeadInfoSchema = z.object({
+  id: z.string().min(1),
+  fullName: optionalTrimmedText(),
+  email: z.email("Enter a valid email").optional().or(z.literal("")),
+  gender: genderFormField(),
+  contactLang: optionalTrimmedText(),
+  country: optionalTrimmedText(),
+  operationDate: optionalFormDate(),
+});
+
+export type UpdateLeadInfoInput = z.infer<typeof updateLeadInfoSchema>;
+/** Raw form-input shape (see `CreateLeadFormInput`'s own note on why this
+ * split exists) — the Info tab's edit form is RHF-bound the same way
+ * LeadCreateForm.tsx is. */
+export type UpdateLeadInfoFormInput = z.input<typeof updateLeadInfoSchema>;
+
+export const toggleLeadServiceSchema = z.object({
+  id: z.string().min(1),
+  serviceId: z.string().min(1),
+});
 
 /* -------------------------------------------------------------------------
  * Definitions — Team / Stage / Source / Service. Every "create" schema
@@ -352,6 +429,11 @@ export const listLeadsSearchParamsSchema = z.object({
   // `false` here (rather than `undefined`) is fine since the service
   // treats them identically either way.
   needsCleanup: z.preprocess((value) => value === "true", z.boolean()),
+  // Task 11 — mirror the `needsAttention` buckets of the same name, for
+  // the Needs Attention dashboard's "View All" links.
+  neverContacted: z.preprocess((value) => value === "true", z.boolean()),
+  goingCold: z.preprocess((value) => value === "true", z.boolean()),
+  awaitingDecision: z.preprocess((value) => value === "true", z.boolean()),
 });
 
 export type ListLeadsSearchParams = z.infer<typeof listLeadsSearchParamsSchema>;
