@@ -77,6 +77,11 @@ function getStyles(locale: PdfLocale) {
       textAlign: isRtl ? "right" : "left",
     },
     coverDate: { fontSize: 11, color: "#C7D2DB", marginTop: 5, textAlign: isRtl ? "right" : "left" },
+    // The attending Doctor definition's `specialty` (when one was selected),
+    // shown as a small subtitle under their name/title — same muted
+    // treatment as `coverDate`, deliberately unlabeled since it's plain
+    // reference data, not a translated copy string.
+    coverDoctorSpecialty: { fontSize: 10, color: "#8A94A6", marginTop: 2, textAlign: isRtl ? "left" : "right" },
     // Patient info (primary, "start" of reading) and the coordinator/doctor
     // block (secondary, "end") swap which side of the page they sit on for
     // Arabic — each still hugs whichever edge is now its own "outer" margin,
@@ -303,6 +308,20 @@ interface OfferDocumentProps {
   clinicName: string;
   agentName: string;
   doctorName: string;
+  /** A selected Doctor definition (Phase 1 CRM), resolved server-side from
+   * `TreatmentAssignments.tsx`'s dropdown. When present, this — not the
+   * plain `doctorName` string above — is what the cover page renders;
+   * `doctorName` remains the fallback for a plan saved before this feature
+   * existed, or one where no Doctor was selected. */
+  doctor?: { fullName: string; title: string | null; specialty: string | null } | null;
+  /** A selected Hospital definition — surfaced as an extra card on the
+   * Patient Information page (below) when present; omitted entirely
+   * otherwise, same as every other optional block in this document. */
+  hospital?: { name: string; address: string | null } | null;
+  /** A selected Bank Account definition — surfaced as a new block on the
+   * Treatment Policy page (`TreatmentPolicyPage`, MarketingSections.tsx)
+   * when present. */
+  bankAccount?: { bankName: string; accountHolder: string; iban: string; swift: string | null; currency: string } | null;
   patient: PatientDetails;
   currency: Currency;
   headlineDiscountPercent: number;
@@ -367,6 +386,9 @@ export function OfferDocument({
   clinicName,
   agentName,
   doctorName,
+  doctor,
+  hospital,
+  bankAccount,
   patient,
   currency,
   headlineDiscountPercent,
@@ -384,9 +406,18 @@ export function OfferDocument({
   const sortedVisits = [...visits].sort((a, b) => a.visitNumber - b.visitNumber);
   const conditionRows = groupConditions(teeth, t);
   const patientName = `${patient.firstName} ${patient.lastName}`.trim();
-  // `doctorName` may already come prefixed with "Dr." from settings —
-  // avoid rendering "for Dr. Dr. Nilgun".
-  const docPrefix = doctorName.startsWith("Dr.") ? "" : t("cover.doctorPrefix");
+  // A selected Doctor definition takes priority over the plain `doctorName`
+  // string — its own `title` ("Dr.", "Prof. Dr.", ...) replaces the old
+  // "starts with Dr.?" heuristic entirely, since it's a real, clinic-chosen
+  // value rather than a guess against free text.
+  const resolvedDoctorName = doctor ? doctor.fullName : doctorName;
+  const resolvedDoctorPrefix = doctor
+    ? doctor.title
+      ? `${doctor.title} `
+      : ""
+    : doctorName.startsWith("Dr.")
+      ? ""
+      : t("cover.doctorPrefix");
 
   return (
     <Document title={t("documentTitle", { clinicName, patientName })}>
@@ -411,7 +442,7 @@ export function OfferDocument({
             <View style={styles.coverFooterRight}>
               <Text style={styles.coverFooterLabel}>{t("cover.treatmentCoordinator")}</Text>
               <Text style={styles.coverPreparedBy}>{agentName}</Text>
-              {doctorName ? (
+              {resolvedDoctorName ? (
                 <>
                   <Text style={[styles.coverFooterLabel, styles.coverFooterLabelSpaced]}>{t("cover.attendingDoctor")}</Text>
                   {/* "Dr. " (Arabic: "د. ") directly against a name is two
@@ -421,15 +452,16 @@ export function OfferDocument({
                       separate siblings for Arabic specifically. */}
                   {locale === "ar" ? (
                     <View style={{ flexDirection: "row-reverse", flexWrap: "wrap" }}>
-                      <Text style={styles.coverPreparedBy}>{docPrefix}</Text>
-                      <Text style={styles.coverPreparedBy}>{doctorName}</Text>
+                      <Text style={styles.coverPreparedBy}>{resolvedDoctorPrefix}</Text>
+                      <Text style={styles.coverPreparedBy}>{resolvedDoctorName}</Text>
                     </View>
                   ) : (
                     <Text style={styles.coverPreparedBy}>
-                      {docPrefix}
-                      {doctorName}
+                      {resolvedDoctorPrefix}
+                      {resolvedDoctorName}
                     </Text>
                   )}
+                  {doctor?.specialty ? <Text style={styles.coverDoctorSpecialty}>{doctor.specialty}</Text> : null}
                 </>
               ) : null}
             </View>
@@ -470,6 +502,12 @@ export function OfferDocument({
               [t("country"), patient.countryOfResidence || "—"],
               [t("patientInfo.email"), patient.email || "—"],
               [t("patientInfo.phone"), patient.phone || "—"],
+              // A selected Hospital definition adds an 8th card — omitted
+              // entirely (not a blank "—" card) when none was selected,
+              // same convention as every other optional block here.
+              ...(hospital
+                ? ([[t("patientInfo.hospital"), hospital.address ? `${hospital.name} — ${hospital.address}` : hospital.name]] as const)
+                : []),
             ] as const
           ).map(([label, value]) => (
             <View key={label} style={styles.infoCard}>
@@ -629,7 +667,7 @@ export function OfferDocument({
 
       {/* Page 9 — Treatment details & payment policy (unified — was
           previously two separate pages) */}
-      <TreatmentPolicyPage clinicName={clinicName} t={t} locale={locale} />
+      <TreatmentPolicyPage clinicName={clinicName} bankAccount={bankAccount} t={t} locale={locale} />
 
       {/* Page 10 — Our Dental Treatments catalog */}
       <TreatmentsCatalogPage clinicName={clinicName} t={t} locale={locale} />

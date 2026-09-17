@@ -91,7 +91,8 @@
       "caseId": "Case ID",
       "fullName": "Full Name",
       "email": "Email",
-      "phone": "Phone"
+      "phone": "Phone",
+      "hospital": "Hospital"
     },
 
     "genderLabels": {
@@ -226,6 +227,14 @@
       },
       "payment": {
         "terms": { "title": "PAYMENT TERMS", "body": "We accept all internationally recognized bank cards. However, please note that card payments are subject to a 15% local tax. To avoid these additional charges, we highly recommend cash payment at the start of your treatment." }
+      },
+      "bankTransfer": {
+        "title": "Bank Transfer Details",
+        "bankName": "Bank",
+        "accountHolder": "Account Holder",
+        "iban": "IBAN",
+        "swift": "SWIFT / BIC",
+        "currency": "Currency"
       }
     },
 

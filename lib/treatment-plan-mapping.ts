@@ -33,6 +33,14 @@ export interface OfferPlanData {
    * what an old one had, so there's nothing for the builder UI to resume
    * or edit here. */
   validUntil?: string;
+  /** Plain FK scalars, always present on `plan` regardless of whether
+   * `getTreatmentPlanById`'s `include` also pulled in the full `doctor`/
+   * `hospital`/`bankAccount` relation objects (Prisma always returns scalar
+   * columns; `include` only adds the relation on top). Feeds the Zustand
+   * store's own id-only fields directly — see `loadTreatmentPlan`. */
+  doctorId: string | null;
+  hospitalId: string | null;
+  bankAccountId: string | null;
 }
 
 /**
@@ -64,6 +72,9 @@ export function mapTreatmentPlanToOfferData(plan: NonNullable<TreatmentPlanDetai
     headlineDiscountPercent,
     pdfLocale: plan.pdfLocale.toLowerCase() as PdfLocale,
     validUntil: plan.validUntil ? plan.validUntil.toISOString() : undefined,
+    doctorId: plan.doctorId,
+    hospitalId: plan.hospitalId,
+    bankAccountId: plan.bankAccountId,
     visits: [...plan.visits]
       .sort((a, b) => a.visitNumber - b.visitNumber)
       .map((visit) => ({

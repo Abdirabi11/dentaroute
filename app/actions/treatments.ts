@@ -9,6 +9,8 @@ import { HISTORY_PAGE_SIZE } from "@/lib/pagination";
 import { requireSessionUser, type SessionUser } from "@/lib/session";
 import { logAuditEvent } from "@/lib/audit";
 import { createSafeAction } from "@/lib/safe-action";
+import { getActiveDoctors, getActiveHospitals } from "@/lib/services/definitions";
+import { getActiveBankAccounts } from "@/lib/services/bank-accounts";
 import {
   saveTreatmentPlanSchema,
   updateTreatmentStatusSchema,
@@ -89,6 +91,22 @@ export const saveTreatmentPlan = createSafeAction(
     const title = `${firstName} ${lastName} — Treatment Plan`;
 
     return prisma.$transaction(async (tx) => {
+      // Ownership-checked `connect`s for the 3 optional CRM definitions —
+      // combining the id lookup with `clinicId` in one `findFirst` means a
+      // spoofed or cross-tenant id simply doesn't resolve (thrown below),
+      // rather than silently attaching another clinic's doctor/hospital/
+      // bank account to this plan.
+      const [doctorRow, hospitalRow, bankAccountRow] = await Promise.all([
+        offer.doctorId ? tx.doctor.findFirst({ where: { id: offer.doctorId, clinicId }, select: { id: true } }) : null,
+        offer.hospitalId ? tx.hospital.findFirst({ where: { id: offer.hospitalId, clinicId }, select: { id: true } }) : null,
+        offer.bankAccountId
+          ? tx.bankAccount.findFirst({ where: { id: offer.bankAccountId, clinicId }, select: { id: true } })
+          : null,
+      ]);
+      if (offer.doctorId && !doctorRow) throw new Error("Doctor not found");
+      if (offer.hospitalId && !hospitalRow) throw new Error("Hospital not found");
+      if (offer.bankAccountId && !bankAccountRow) throw new Error("Bank account not found");
+
       // Nested creates return their generated rows (via `include`), giving
       // us the visit/tooth ids the second pass needs to attach procedures
       // — Prisma has no way to cross-reference sibling nested creates by a
@@ -102,6 +120,9 @@ export const saveTreatmentPlan = createSafeAction(
           // nested relation `create` (patient, below) doesn't type-check.
           clinic: { connect: { id: clinicId } },
           user: { connect: { id: userId } },
+          doctor: offer.doctorId ? { connect: { id: offer.doctorId } } : undefined,
+          hospital: offer.hospitalId ? { connect: { id: offer.hospitalId } } : undefined,
+          bankAccount: offer.bankAccountId ? { connect: { id: offer.bankAccountId } } : undefined,
           title,
           currency: offer.currency,
           // Prisma's `Locale` enum is uppercase (matching every other enum
@@ -337,6 +358,14 @@ export async function getTreatmentPlanById(id: string) {
           procedures: { include: { treatmentVisit: true } },
         },
       },
+      // Full records (not just the scalar *Id columns, always present
+      // regardless of `include`) — both consumers of this function need
+      // them: `app/api/offer/pdf/[id]/route.tsx` renders them straight onto
+      // the PDF, and the Zustand resume-editing path only needs the ids
+      // `mapTreatmentPlanToOfferData` already plucks off the scalars.
+      doctor: true,
+      hospital: true,
+      bankAccount: true,
     },
   });
 
@@ -387,3 +416,88 @@ export const deleteTreatmentPlan = createSafeAction(
     revalidatePath("/history");
   },
 );
+
+export interface OfferAssignmentOption {
+  id: string;
+  label: string;
+}
+
+/**
+ * Populates the 3 dropdowns in `components/offer/TreatmentAssignments.tsx`
+ * while an offer is being built. Deliberately a *separate*, lean,
+ * `requireSessionUser()`-gated read rather than reusing `getDoctors`/
+ * `getHospitals` (app/actions/definitions.ts) or `getBankAccounts`
+ * (app/actions/bank-accounts.ts) — those stay `requireAdminUser()`-gated
+ * for the definitions-management pages (including archived rows + usage
+ * counts), which is a different concern from "any clinic member picking an
+ * active one while building an offer." Only `{id, label}` is exposed —
+ * never a bank account's IBAN/SWIFT — since any signed-in agent can call
+ * this.
+ */
+export async function getOfferAssignmentOptions(): Promise<{
+  doctors: OfferAssignmentOption[];
+  hospitals: OfferAssignmentOption[];
+  bankAccounts: OfferAssignmentOption[];
+}> {
+  const sessionUser = await requireSessionUser();
+
+  const [doctors, hospitals, bankAccounts] = await Promise.all([
+    getActiveDoctors(sessionUser.clinicId),
+    getActiveHospitals(sessionUser.clinicId),
+    getActiveBankAccounts(sessionUser.clinicId),
+  ]);
+
+  return {
+    doctors: doctors.map((doctor) => ({
+      id: doctor.id,
+      label: doctor.title ? `${doctor.title} ${doctor.fullName}` : doctor.fullName,
+    })),
+    hospitals: hospitals.map((hospital) => ({ id: hospital.id, label: hospital.name })),
+    bankAccounts: bankAccounts.map((bankAccount) => ({
+      id: bankAccount.id,
+      label: `${bankAccount.label} (${bankAccount.currency})`,
+    })),
+  };
+}
+
+export interface ResolvedOfferAssignments {
+  doctor: { fullName: string; title: string | null; specialty: string | null } | null;
+  hospital: { name: string; address: string | null } | null;
+  bankAccount: { bankName: string; accountHolder: string; iban: string; swift: string | null; currency: string } | null;
+}
+
+/**
+ * Resolves the optional doctor/hospital/bankAccount ids the *ad-hoc* PDF
+ * export (`app/api/offer/pdf/route.tsx`, unsaved live Zustand state) sends
+ * into full records, scoped to `clinicId` — used instead of
+ * `getTreatmentPlanById`'s own `include` because that route has no saved
+ * plan row to include from. An id that doesn't resolve (missing, or
+ * belonging to another clinic) is silently treated as "not selected"
+ * rather than thrown: this route's whole posture is "never block a PDF
+ * export over this," and it must never leak another clinic's data for a
+ * spoofed id either.
+ */
+export async function resolveOfferAssignments(
+  clinicId: string,
+  ids: { doctorId?: string | null; hospitalId?: string | null; bankAccountId?: string | null },
+): Promise<ResolvedOfferAssignments> {
+  const [doctor, hospital, bankAccount] = await Promise.all([
+    ids.doctorId
+      ? prisma.doctor.findFirst({
+          where: { id: ids.doctorId, clinicId },
+          select: { fullName: true, title: true, specialty: true },
+        })
+      : null,
+    ids.hospitalId
+      ? prisma.hospital.findFirst({ where: { id: ids.hospitalId, clinicId }, select: { name: true, address: true } })
+      : null,
+    ids.bankAccountId
+      ? prisma.bankAccount.findFirst({
+          where: { id: ids.bankAccountId, clinicId },
+          select: { bankName: true, accountHolder: true, iban: true, swift: true, currency: true },
+        })
+      : null,
+  ]);
+
+  return { doctor: doctor ?? null, hospital: hospital ?? null, bankAccount: bankAccount ?? null };
+}

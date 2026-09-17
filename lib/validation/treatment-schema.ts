@@ -20,6 +20,12 @@ export const saveTreatmentPlanSchema = z.object({
   // the one boundary where this app's usual "enums are uppercase, locale
   // tags are lowercase" conventions meet.
   pdfLocale: z.enum(["en", "tr", "ar"]).default("en"),
+  // Selected Doctor/Hospital/BankAccount definitions — plain ids from the
+  // Zustand store, ownership-checked against the caller's clinic inside
+  // `saveTreatmentPlan`'s transaction before being `connect`ed.
+  doctorId: z.string().nullable().optional(),
+  hospitalId: z.string().nullable().optional(),
+  bankAccountId: z.string().nullable().optional(),
 });
 
 /** The same 4 values `EDITABLE_STATUSES` (app/actions/treatments.ts) always

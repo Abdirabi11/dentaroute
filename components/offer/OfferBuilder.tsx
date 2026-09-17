@@ -11,6 +11,7 @@ import { PatientRecords } from "@/components/offer/PatientRecords";
 import { ToothEditor } from "@/components/offer/ToothEditor";
 import { VisitPricingTable } from "@/components/offer/VisitPricingTable";
 import { PricingSummary } from "@/components/offer/PricingSummary";
+import { TreatmentAssignments } from "@/components/offer/TreatmentAssignments";
 import { BeforeAfterGallery, AccommodationGallery, VipInclusions, PaymentPolicy, AnimationCta } from "@/components/offer/MarketingBlocks";
 import { useOfferStore } from "@/lib/store/offer-store";
 import { exportOfferPdf } from "@/lib/pdf/export-client";
@@ -31,6 +32,9 @@ export function OfferBuilder() {
   const media = useOfferStore((s) => s.media);
   const agentName = useOfferStore((s) => s.agentName);
   const doctorName = useOfferStore((s) => s.doctorName);
+  const doctorId = useOfferStore((s) => s.doctorId);
+  const hospitalId = useOfferStore((s) => s.hospitalId);
+  const bankAccountId = useOfferStore((s) => s.bankAccountId);
   const setCatalogItems = useOfferStore((s) => s.setCatalogItems);
   const setAgentName = useOfferStore((s) => s.setAgentName);
   const setDoctorName = useOfferStore((s) => s.setDoctorName);
@@ -91,6 +95,9 @@ export function OfferBuilder() {
         teeth: Object.values(teeth),
         media,
         locale: pdfLocale,
+        doctorId,
+        hospitalId,
+        bankAccountId,
       });
     } catch (err) {
       setExportError(err instanceof Error ? err.message : "Something went wrong");
@@ -138,6 +145,7 @@ export function OfferBuilder() {
           {visits.map((visit) => (
             <VisitPricingTable key={visit.visitNumber} visit={visit} />
           ))}
+          <TreatmentAssignments />
           <PricingSummary />
         </div>
 

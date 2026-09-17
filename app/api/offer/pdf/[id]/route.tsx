@@ -72,6 +72,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       clinicName={clinicSettings.name}
       agentName={clinicSettings.agentName}
       doctorName={clinicSettings.doctorName ?? ""}
+      doctor={plan.doctor ? { fullName: plan.doctor.fullName, title: plan.doctor.title, specialty: plan.doctor.specialty } : null}
+      hospital={plan.hospital ? { name: plan.hospital.name, address: plan.hospital.address } : null}
+      bankAccount={
+        plan.bankAccount
+          ? {
+              bankName: plan.bankAccount.bankName,
+              accountHolder: plan.bankAccount.accountHolder,
+              iban: plan.bankAccount.iban,
+              swift: plan.bankAccount.swift,
+              currency: plan.bankAccount.currency,
+            }
+          : null
+      }
       patient={offerData.patient}
       currency={offerData.currency}
       headlineDiscountPercent={offerData.headlineDiscountPercent}

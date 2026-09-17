@@ -3,6 +3,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { OfferDocument } from "@/lib/pdf/OfferDocument";
 import { offerRequestSchema } from "@/lib/validation/offer-schema";
 import { requireSessionUser } from "@/lib/session";
+import { resolveOfferAssignments } from "@/app/actions/treatments";
 import { logAuditEvent } from "@/lib/audit";
 import { getClinicSettings } from "@/app/actions/settings";
 import { resolvePdfLocale } from "@/lib/pdf/resolve-locale";
@@ -51,8 +52,12 @@ export async function POST(request: NextRequest) {
   // They're overwritten with the clinic's real, admin-managed settings
   // below, so every export reflects one shared identity instead of
   // whatever this one browser's Zustand state happened to hold.
-  const { patient, currency, headlineDiscountPercent, visits, teeth, media, validUntil } = parsed.data;
-  const clinicSettings = await getClinicSettings();
+  const { patient, currency, headlineDiscountPercent, visits, teeth, media, validUntil, doctorId, hospitalId, bankAccountId } =
+    parsed.data;
+  const [clinicSettings, assignments] = await Promise.all([
+    getClinicSettings(),
+    resolveOfferAssignments(sessionUser.clinicId, { doctorId, hospitalId, bankAccountId }),
+  ]);
 
   // Locale for this export: `?locale=` (sent by the caller's own current
   // language, see lib/pdf/export-client.ts) takes priority; the `NEXT_LOCALE`
@@ -78,6 +83,9 @@ export async function POST(request: NextRequest) {
       clinicName={clinicSettings.name}
       agentName={clinicSettings.agentName}
       doctorName={clinicSettings.doctorName ?? ""}
+      doctor={assignments.doctor}
+      hospital={assignments.hospital}
+      bankAccount={assignments.bankAccount}
       patient={patient}
       currency={currency}
       headlineDiscountPercent={headlineDiscountPercent}

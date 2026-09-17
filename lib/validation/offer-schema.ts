@@ -107,6 +107,15 @@ export const offerRequestSchema = z.object({
   teeth: z.array(planToothSchema),
   media: z.array(mediaSchema).default([]),
   validUntil: z.string().optional(),
+  // Plain ids from the Zustand store's own `doctorId`/`hospitalId`/
+  // `bankAccountId` fields (never `undefined` from that source, only a
+  // string or `null`) — `resolveOfferAssignments` (app/actions/treatments.ts)
+  // looks each one up server-side, scoped to the caller's clinic, before
+  // this ad-hoc export ever touches the full Doctor/Hospital/BankAccount
+  // record.
+  doctorId: z.string().nullable().optional(),
+  hospitalId: z.string().nullable().optional(),
+  bankAccountId: z.string().nullable().optional(),
 });
 
 export type OfferRequest = z.infer<typeof offerRequestSchema>;

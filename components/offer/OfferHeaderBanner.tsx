@@ -54,6 +54,9 @@ export function OfferHeaderBanner() {
   const media = useOfferStore((s) => s.media);
   const agentName = useOfferStore((s) => s.agentName);
   const doctorName = useOfferStore((s) => s.doctorName);
+  const doctorId = useOfferStore((s) => s.doctorId);
+  const hospitalId = useOfferStore((s) => s.hospitalId);
+  const bankAccountId = useOfferStore((s) => s.bankAccountId);
 
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [exportState, setExportState] = useState<ExportState>("idle");
@@ -79,6 +82,9 @@ export function OfferHeaderBanner() {
       visits,
       teeth: Object.values(teeth),
       pdfLocale,
+      doctorId,
+      hospitalId,
+      bankAccountId,
     });
     if ("error" in result) {
       setSaveState("error");
@@ -103,6 +109,9 @@ export function OfferHeaderBanner() {
         teeth: Object.values(teeth),
         media,
         locale: pdfLocale,
+        doctorId,
+        hospitalId,
+        bankAccountId,
       });
       setExportState("idle");
     } catch {

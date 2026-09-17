@@ -91,7 +91,8 @@
       "caseId": "Vaka No",
       "fullName": "Ad Soyad",
       "email": "E-posta",
-      "phone": "Telefon"
+      "phone": "Telefon",
+      "hospital": "Hastane"
     },
 
     "genderLabels": {
@@ -226,6 +227,14 @@
       },
       "payment": {
         "terms": { "title": "Ödeme Koşulları", "body": "Uluslararası geçerliliği olan tüm banka kartlarını kabul ediyoruz. Kart ile ödemelerde %15 yerel vergi uygulandığını belirtmek isteriz. Bu ek maliyetten kaçınmak için tedavi başlangıcında nakit ödemeyi öneririz." }
+      },
+      "bankTransfer": {
+        "title": "Banka Havalesi Bilgileri",
+        "bankName": "Banka",
+        "accountHolder": "Hesap Sahibi",
+        "iban": "IBAN",
+        "swift": "SWIFT / BIC",
+        "currency": "Para Birimi"
       }
     },
 

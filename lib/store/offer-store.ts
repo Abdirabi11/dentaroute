@@ -53,6 +53,14 @@ interface OfferState {
    * agent's choice sticks even if their own interface language changes
    * mid-edit. */
   pdfLocale: PdfLocale;
+  /** Selected Doctor/Hospital/BankAccount definitions for this offer — plain
+   * ids, mirroring `stageId`/`teamId`'s convention elsewhere in the CRM.
+   * `null` means "none selected"; the PDF falls back to `doctorName`/no
+   * hospital block/no bank block when unset. Persisted like any other
+   * offer field (not excluded in `partialize` below). */
+  doctorId: string | null;
+  hospitalId: string | null;
+  bankAccountId: string | null;
 
   setPatient: (patient: Partial<PatientDetails>) => void;
   setCurrency: (currency: Currency) => void;
@@ -94,6 +102,9 @@ interface OfferState {
   setAgentName: (name: string) => void;
   setDoctorName: (name: string) => void;
   setPdfLocale: (locale: PdfLocale) => void;
+  setDoctorId: (id: string | null) => void;
+  setHospitalId: (id: string | null) => void;
+  setBankAccountId: (id: string | null) => void;
 
   /** Hydrates `patient`/`currency`/`headlineDiscountPercent`/`visits`/`teeth`
    * from a saved plan fetched via `getTreatmentPlanById` — resume-editing.
@@ -129,6 +140,9 @@ const initialState = {
   // an arbitrary hardcoded one) — this static "en" only matters for the
   // brief window before that first client-side effect runs, and for SSR.
   pdfLocale: DEFAULT_PDF_LOCALE,
+  doctorId: null as string | null,
+  hospitalId: null as string | null,
+  bankAccountId: null as string | null,
 };
 
 function generateProcedureId(): string {
@@ -333,6 +347,21 @@ export const useOfferStore = create<OfferState>()(
           state.pdfLocale = locale;
         }),
 
+      setDoctorId: (id) =>
+        set((state) => {
+          state.doctorId = id;
+        }),
+
+      setHospitalId: (id) =>
+        set((state) => {
+          state.hospitalId = id;
+        }),
+
+      setBankAccountId: (id) =>
+        set((state) => {
+          state.bankAccountId = id;
+        }),
+
       loadTreatmentPlan: (plan) =>
         set((state) => {
           const data = mapTreatmentPlanToOfferData(plan);
@@ -343,6 +372,9 @@ export const useOfferStore = create<OfferState>()(
           state.teeth = Object.fromEntries(data.teeth.map((tooth) => [tooth.fdiNumber, tooth]));
           state.media = [];
           state.pdfLocale = data.pdfLocale;
+          state.doctorId = data.doctorId;
+          state.hospitalId = data.hospitalId;
+          state.bankAccountId = data.bankAccountId;
         }),
 
       reset: () =>

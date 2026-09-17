@@ -109,6 +109,31 @@ function getStyles(locale: PdfLocale) {
   },
   policyItemBody: { fontSize: 10, color: COLOR.slate, lineHeight: 1.5, textAlign: isRtl ? "right" : "left" },
 
+  // Bank Transfer Details — a selected BankAccount definition's block,
+  // styled as a light "card" (this page has no dark background to match
+  // `aboutContactBlock`'s treatment against). `bankDetailKey`'s fixed width
+  // keeps every label column aligned, same role as `aboutContactKey`'s.
+  bankDetailsBlock: {
+    marginTop: 4,
+    backgroundColor: COLOR.enamel,
+    borderRadius: 8,
+    padding: 16,
+  },
+  bankDetailRow: { flexDirection: "row", gap: 6, marginBottom: 6 },
+  bankDetailKey: {
+    fontSize: 10,
+    fontFamily: pdfFontFamily(locale, true),
+    color: COLOR.gold,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    width: 90,
+    textAlign: isRtl ? "right" : "left",
+  },
+  // Deliberately left aligned unconditionally, same reasoning as
+  // `aboutContactValue` — bank names/IBAN/SWIFT are Latin/numeric data, not
+  // reading content.
+  bankDetailValue: { fontSize: 10.5, fontFamily: pdfFontFamily(locale, true), color: COLOR.luxuryNavy },
+
   /* ── Treatments Catalog page ───────────────────────────────────────────
    * A filled navy banner (not the thin `AccentSectionTitle` rule used
    * elsewhere) — the brief's "dark/navy header", styled to read as a
@@ -401,10 +426,16 @@ export function AccommodationPage({
  */
 export function TreatmentPolicyPage({
   clinicName,
+  bankAccount,
   t,
   locale,
 }: {
   clinicName: string;
+  /** A selected Bank Account definition (Phase 1 CRM) — renders a new
+   * "Bank Transfer Details" block below the payment policy text when
+   * present; omitted entirely otherwise, since there's no prior hardcoded
+   * bank data on this page to fall back to. */
+  bankAccount?: { bankName: string; accountHolder: string; iban: string; swift: string | null; currency: string } | null;
   t: PdfTranslator;
   locale: PdfLocale;
 }) {
@@ -439,6 +470,36 @@ export function TreatmentPolicyPage({
           <Text style={styles.policyItemBody}>{t(`policy.payment.${id}.body`)}</Text>
         </View>
       ))}
+
+      {bankAccount ? (
+        <View style={styles.policyItemBlock} wrap={false}>
+          <Text style={styles.policyItemTitle}>{t("policy.bankTransfer.title")}</Text>
+          <View style={styles.bankDetailsBlock}>
+            <View style={[styles.bankDetailRow, locale === "ar" ? { flexDirection: "row-reverse" } : undefined]}>
+              <Text style={styles.bankDetailKey}>{t("policy.bankTransfer.bankName")}</Text>
+              <Text style={styles.bankDetailValue}>{bankAccount.bankName}</Text>
+            </View>
+            <View style={[styles.bankDetailRow, locale === "ar" ? { flexDirection: "row-reverse" } : undefined]}>
+              <Text style={styles.bankDetailKey}>{t("policy.bankTransfer.accountHolder")}</Text>
+              <Text style={styles.bankDetailValue}>{bankAccount.accountHolder}</Text>
+            </View>
+            <View style={[styles.bankDetailRow, locale === "ar" ? { flexDirection: "row-reverse" } : undefined]}>
+              <Text style={styles.bankDetailKey}>{t("policy.bankTransfer.iban")}</Text>
+              <Text style={styles.bankDetailValue}>{bankAccount.iban}</Text>
+            </View>
+            {bankAccount.swift ? (
+              <View style={[styles.bankDetailRow, locale === "ar" ? { flexDirection: "row-reverse" } : undefined]}>
+                <Text style={styles.bankDetailKey}>{t("policy.bankTransfer.swift")}</Text>
+                <Text style={styles.bankDetailValue}>{bankAccount.swift}</Text>
+              </View>
+            ) : null}
+            <View style={[styles.bankDetailRow, { marginBottom: 0 }, locale === "ar" ? { flexDirection: "row-reverse" } : undefined]}>
+              <Text style={styles.bankDetailKey}>{t("policy.bankTransfer.currency")}</Text>
+              <Text style={styles.bankDetailValue}>{bankAccount.currency}</Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       <PageFooter clinicName={clinicName} page={t("policy.footer")} t={t} locale={locale} />
     </Page>

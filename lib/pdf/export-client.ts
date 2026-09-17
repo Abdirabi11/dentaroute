@@ -20,6 +20,13 @@ export interface ExportPdfRequest {
    * then the `NEXT_LOCALE` cookie, then "en"). Required, not optional: a
    * caller can't forget to say which language this export should render in. */
   locale: PdfLocale;
+  /** Selected Doctor/Hospital/BankAccount ids from the Zustand store —
+   * plain ids only, mirroring `saveTreatmentPlan`'s own shape. The route
+   * resolves each to its full record server-side (`resolveOfferAssignments`,
+   * app/actions/treatments.ts), scoped to the caller's clinic. */
+  doctorId?: string | null;
+  hospitalId?: string | null;
+  bankAccountId?: string | null;
 }
 
 /**
