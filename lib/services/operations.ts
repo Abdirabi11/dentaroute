@@ -1,6 +1,6 @@
 import type { Operation, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { zonedDateTimeToUtc } from "@/lib/datetime";
+import { getClinicTodayBoundaries, zonedDateTimeToUtc } from "@/lib/datetime";
 import type { CreateOperationInput, OperationFlightInput, OperationTransferInput, UpdateOperationInput } from "@/lib/validation/operations-schema";
 
 /* -------------------------------------------------------------------------
@@ -243,4 +243,121 @@ export async function saveOperation(
 
     return tx.operation.findUniqueOrThrow({ where: { id: operationId } });
   });
+}
+
+/* -------------------------------------------------------------------------
+ * Phase 2 Task 18 — the Operations "Today" board.
+ * ---------------------------------------------------------------------- */
+
+const LEG_OPERATION_SELECT = {
+  patient: { select: { id: true, firstName: true, lastName: true } },
+  hotel: { select: { name: true } },
+} as const;
+
+/** A flight and a transfer leg share nothing in Prisma's own generated
+ * types (different models entirely) — this is the unified shape
+ * `getTodaysLegs` maps both into, discriminated by `kind`, so the Today
+ * board can render one chronological list without a caller needing to
+ * know which underlying table a given entry came from. */
+export type TodayLeg =
+  | {
+      kind: "flight";
+      id: string;
+      operationId: string;
+      scheduledAt: Date;
+      /** Always the leg's *own* zone (`airportTz` for a flight, `timezone`
+       * for a transfer) — never the clinic's. Named uniformly `timezone`
+       * on this unified type so a caller can format either kind of leg
+       * the same way without a kind-specific field name to branch on. */
+      timezone: string;
+      patient: { id: string; fullName: string };
+      hotelName: string | null;
+      direction: string;
+      flightNumber: string;
+      airline: string | null;
+      airportCode: string;
+    }
+  | {
+      kind: "transfer";
+      id: string;
+      operationId: string;
+      scheduledAt: Date;
+      timezone: string;
+      patient: { id: string; fullName: string };
+      hotelName: string | null;
+      type: string;
+      driverName: string | null;
+      driverPhone: string | null;
+      vehicleDetail: string | null;
+    };
+
+/**
+ * Every flight/transfer leg scheduled *today, in the clinic's own
+ * timezone* — the day-to-day airport-coordination board, distinct from
+ * `/operations`'s own management list (Task 17's list is about managing
+ * every trip; this is about "what's happening today"). Day boundaries
+ * come from `getClinicTodayBoundaries` (lib/datetime.ts, built and
+ * verified in Task 16) — reused as-is, not re-derived, so this board and
+ * the Needs Attention dashboard's `tasksDueToday` bucket always agree on
+ * what "today" means for this clinic.
+ *
+ * `scheduledAt` itself is compared as a plain UTC instant (both boundaries
+ * and the stored column are real UTC `DateTime`s) — the leg's own
+ * `airportTz`/`timezone` only matters for *display*, never for deciding
+ * whether it falls in today's window. A flight at 23:30 Istanbul time and
+ * one at 01:00 the next Istanbul calendar day are already correctly UTC
+ * instants roughly 1.5 hours apart; comparing them against the *clinic's*
+ * today-boundary (which could be a completely different zone than
+ * Istanbul) is exactly the point — a flight landing late tonight in
+ * Istanbul is still "today" for an Istanbul-timezone clinic, and a flight
+ * an hour and a half later is correctly "tomorrow".
+ */
+export async function getTodaysLegs(clinicId: string, timezone: string): Promise<TodayLeg[]> {
+  const { start, end } = getClinicTodayBoundaries(timezone);
+
+  const operationFilter: Prisma.OperationWhereInput = { clinicId, deletedAt: null };
+
+  const [flights, transfers] = await Promise.all([
+    prisma.operationFlight.findMany({
+      where: { scheduledAt: { gte: start, lt: end }, operation: operationFilter },
+      include: { operation: { select: LEG_OPERATION_SELECT } },
+    }),
+    prisma.operationTransfer.findMany({
+      where: { scheduledAt: { gte: start, lt: end }, operation: operationFilter },
+      include: { operation: { select: LEG_OPERATION_SELECT } },
+    }),
+  ]);
+
+  const flightLegs: TodayLeg[] = flights.map((flight) => ({
+    kind: "flight",
+    id: flight.id,
+    operationId: flight.operationId,
+    scheduledAt: flight.scheduledAt,
+    timezone: flight.airportTz,
+    patient: { id: flight.operation.patient.id, fullName: `${flight.operation.patient.firstName} ${flight.operation.patient.lastName}`.trim() },
+    hotelName: flight.operation.hotel?.name ?? null,
+    direction: flight.direction,
+    flightNumber: flight.flightNumber,
+    airline: flight.airline,
+    airportCode: flight.airportCode,
+  }));
+
+  const transferLegs: TodayLeg[] = transfers.map((transfer) => ({
+    kind: "transfer",
+    id: transfer.id,
+    operationId: transfer.operationId,
+    scheduledAt: transfer.scheduledAt,
+    timezone: transfer.timezone,
+    patient: {
+      id: transfer.operation.patient.id,
+      fullName: `${transfer.operation.patient.firstName} ${transfer.operation.patient.lastName}`.trim(),
+    },
+    hotelName: transfer.operation.hotel?.name ?? null,
+    type: transfer.type,
+    driverName: transfer.driverName,
+    driverPhone: transfer.driverPhone,
+    vehicleDetail: transfer.vehicleDetail,
+  }));
+
+  return [...flightLegs, ...transferLegs].sort((a, b) => a.scheduledAt.getTime() - b.scheduledAt.getTime());
 }

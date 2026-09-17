@@ -3,14 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
+import { getClinicTimezone as getClinicTimezoneService } from "@/app/actions/leads";
 import { createOperationSchema, listOperationsSearchParamsSchema, updateOperationSchema } from "@/lib/validation/operations-schema";
 import {
   getOperationById as getOperationByIdService,
   getPatientSummaryForOperation as getPatientSummaryForOperationService,
+  getTodaysLegs as getTodaysLegsService,
   listOperations as listOperationsService,
   saveOperation as saveOperationService,
   type OperationDetail,
   type OperationListRow,
+  type TodayLeg,
 } from "@/lib/services/operations";
 
 /** ISO-string DTO for one flight/transfer leg — this codebase never
@@ -175,3 +178,79 @@ export const updateOperation = createSafeAction(updateOperationSchema, requireSe
   revalidatePath(`/operations/${operation.id}`);
   return { id: operation.id };
 });
+
+/* -------------------------------------------------------------------------
+ * Phase 2 Task 18 — the Operations "Today" board.
+ * ---------------------------------------------------------------------- */
+
+/** ISO-string DTO for one unified Today-board leg — same "never a raw
+ * Date across a Server Action" discipline as every DTO above, just on
+ * `TodayLeg`'s own discriminated-union shape. Deliberately not reusing
+ * `OperationFlightDto`/`OperationTransferDto` (each is scoped to its own
+ * kind and carries no `patient`/`hotelName`, which the board needs). */
+export type TodayLegDto =
+  | {
+      kind: "flight";
+      id: string;
+      operationId: string;
+      scheduledAt: string;
+      timezone: string;
+      patient: { id: string; fullName: string };
+      hotelName: string | null;
+      direction: string;
+      flightNumber: string;
+      airline: string | null;
+      airportCode: string;
+    }
+  | {
+      kind: "transfer";
+      id: string;
+      operationId: string;
+      scheduledAt: string;
+      timezone: string;
+      patient: { id: string; fullName: string };
+      hotelName: string | null;
+      type: string;
+      driverName: string | null;
+      driverPhone: string | null;
+      vehicleDetail: string | null;
+    };
+
+function toTodayLegDto(leg: TodayLeg): TodayLegDto {
+  const base = { id: leg.id, operationId: leg.operationId, scheduledAt: leg.scheduledAt.toISOString(), timezone: leg.timezone };
+  if (leg.kind === "flight") {
+    return {
+      ...base,
+      kind: "flight",
+      patient: leg.patient,
+      hotelName: leg.hotelName,
+      direction: leg.direction,
+      flightNumber: leg.flightNumber,
+      airline: leg.airline,
+      airportCode: leg.airportCode,
+    };
+  }
+  return {
+    ...base,
+    kind: "transfer",
+    patient: leg.patient,
+    hotelName: leg.hotelName,
+    type: leg.type,
+    driverName: leg.driverName,
+    driverPhone: leg.driverPhone,
+    vehicleDetail: leg.vehicleDetail,
+  };
+}
+
+/**
+ * Every flight/transfer leg scheduled today, in the clinic's own
+ * timezone — see `getTodaysLegs` (lib/services/operations.ts) for the
+ * boundary-math details. No scope/ownership filter, matching every other
+ * Operations read: visible to any signed-in clinic member.
+ */
+export async function getTodaysLegs(): Promise<TodayLegDto[]> {
+  const sessionUser = await requireSessionUser();
+  const clinicTimezone = await getClinicTimezoneService();
+  const legs = await getTodaysLegsService(sessionUser.clinicId, clinicTimezone);
+  return legs.map(toTodayLegDto);
+}

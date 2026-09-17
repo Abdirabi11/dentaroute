@@ -1,6 +1,7 @@
 import { requireSessionUser } from "@/lib/session";
 import { listOperations } from "@/app/actions/operations";
 import { OperationsListTable } from "@/components/operations/OperationsListTable";
+import { OperationsTabs } from "@/components/operations/OperationsTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,9 @@ export default async function OperationsPage({ searchParams }: OperationsPagePro
           it&apos;s won.
         </p>
       </div>
+
+      <OperationsTabs active="manage" />
+
       <OperationsListTable rows={rows} total={total} page={page} perPage={perPage} />
     </main>
   );
