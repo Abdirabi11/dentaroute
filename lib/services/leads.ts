@@ -1,7 +1,7 @@
-import type { Lead, Prisma } from "@prisma/client";
+import type { Gender, Lead, Patient, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
-import type { CreateLeadInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
+import type { CreateLeadInput, PatientConversionInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
 
 /**
  * Validates every clinic-scoped reference in a `createLead` input actually
@@ -776,4 +776,227 @@ export function removeLeadService(clinicId: string, actorId: string, leadId: str
 export async function getClinicTimezone(clinicId: string): Promise<string> {
   const clinic = await prisma.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { timezone: true } });
   return clinic.timezone;
+}
+
+/* -------------------------------------------------------------------------
+ * The Conversion Flow — Match, Link vs Create. A Lead converts into a
+ * Patient exactly once (`Lead.patientId`, set here and nowhere else): either
+ * a brand-new `Patient` row, or an existing one this Lead turns out to
+ * already be the same person as. `findPatientMatches` surfaces candidates
+ * for the second case; `convertLead` commits whichever path the agent
+ * chooses.
+ * ---------------------------------------------------------------------- */
+
+const PATIENT_MATCH_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phone: true,
+  phoneE164: true,
+  caseId: true,
+  age: true,
+  gender: true,
+  countryOfResidence: true,
+  createdAt: true,
+} as const;
+
+export type PatientMatchCandidate = Prisma.PatientGetPayload<{ select: typeof PATIENT_MATCH_SELECT }>;
+
+export interface PatientMatches {
+  exact: PatientMatchCandidate[];
+  fuzzy: PatientMatchCandidate[];
+}
+
+/** Case-insensitive, whitespace-normalized Levenshtein distance — a small,
+ * dependency-free copy of the same near-duplicate heuristic
+ * `components/definitions/text-similarity.ts` already uses for definition
+ * labels. Not imported from there: that file is a client-side leaf
+ * component's helper, and this service layer shouldn't take a dependency on
+ * `components/` for a ~15-line function neither side needs to share. */
+function levenshteinDistance(a: string, b: string): number {
+  if (a.length === 0) return b.length;
+  if (b.length === 0) return a.length;
+
+  let previousRow = Array.from({ length: b.length + 1 }, (_, j) => j);
+  const currentRow = new Array<number>(b.length + 1);
+
+  for (let i = 1; i <= a.length; i++) {
+    currentRow[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const substitutionCost = a[i - 1] === b[j - 1] ? 0 : 1;
+      currentRow[j] = Math.min(currentRow[j - 1] + 1, previousRow[j] + 1, previousRow[j - 1] + substitutionCost);
+    }
+    previousRow = [...currentRow];
+  }
+
+  return previousRow[b.length];
+}
+
+function normalizeName(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Same 20%-of-the-longer-string threshold as `findSimilarLabel` — close
+ * enough to catch a typo'd or reordered name without flagging genuinely
+ * different short names against each other. */
+const FUZZY_NAME_MATCH_RATIO = 0.2;
+const MAX_FUZZY_MATCHES = 5;
+
+/**
+ * Finds candidate `Patient` rows this Lead might already be — the first
+ * step of conversion, before an agent chooses CREATE or LINK. `exact` is an
+ * OR of phone (E.164) and email (case-insensitive) equality, either of
+ * which alone is a strong enough signal to surface as a near-certain match.
+ * `fuzzy` is a name-only fallback (Levenshtein distance, in-memory —
+ * `Patient.fullName` doesn't exist as a single indexable column, and
+ * per-clinic patient counts are small enough that fetching every non-exact
+ * row and scoring it here is the same "in-memory fetch + filter" precedent
+ * `filterGoingCold` already established), scoped to whatever didn't already
+ * match exactly so the same patient never appears in both lists.
+ */
+export async function findPatientMatches(clinicId: string, leadId: string): Promise<PatientMatches> {
+  const lead = await prisma.lead.findUnique({
+    where: { id: leadId },
+    select: { clinicId: true, fullName: true, email: true, phoneE164: true },
+  });
+  if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+
+  const exactConditions: Prisma.PatientWhereInput[] = [];
+  if (lead.phoneE164) exactConditions.push({ phoneE164: lead.phoneE164 });
+  if (lead.email) exactConditions.push({ email: { equals: lead.email, mode: "insensitive" } });
+
+  const exact =
+    exactConditions.length > 0
+      ? await prisma.patient.findMany({
+          where: { clinicId, deletedAt: null, OR: exactConditions },
+          select: PATIENT_MATCH_SELECT,
+        })
+      : [];
+  const exactIds = new Set(exact.map((patient) => patient.id));
+
+  let fuzzy: PatientMatchCandidate[] = [];
+  const needle = lead.fullName ? normalizeName(lead.fullName) : "";
+  if (needle) {
+    const candidates = await prisma.patient.findMany({
+      where: { clinicId, deletedAt: null, id: { notIn: [...exactIds] } },
+      select: PATIENT_MATCH_SELECT,
+    });
+
+    fuzzy = candidates
+      .map((patient) => {
+        const haystack = normalizeName(`${patient.firstName} ${patient.lastName}`);
+        const distance = levenshteinDistance(needle, haystack);
+        const threshold = Math.max(1, Math.floor(Math.max(needle.length, haystack.length) * FUZZY_NAME_MATCH_RATIO));
+        return { patient, distance, isMatch: distance <= threshold };
+      })
+      .filter((entry) => entry.isMatch)
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, MAX_FUZZY_MATCHES)
+      .map((entry) => entry.patient);
+  }
+
+  return { exact, fuzzy };
+}
+
+/** Discriminated by `mode`, mirroring `lib/validation/crm.ts`'s
+ * `convertLeadSchema` exactly — CREATE makes a brand-new `Patient`; LINK
+ * attaches an existing one, optionally applying a subset of the Lead's
+ * fields onto it first (`applyUpdates` is a genuine partial: an omitted key
+ * means "leave this column alone", not "clear it" — unlike
+ * `updateLeadInfo`'s full-form-resubmission semantics above). */
+export type ConvertLeadTarget =
+  | { mode: "CREATE"; patientInput: PatientConversionInput }
+  | { mode: "LINK"; patientId: string; applyUpdates?: Partial<PatientConversionInput> };
+
+function patientUpdateData(input: Partial<PatientConversionInput>): Prisma.PatientUpdateInput {
+  return {
+    firstName: input.firstName,
+    lastName: input.lastName,
+    email: input.email || undefined,
+    phone: input.phone || undefined,
+    caseId: input.caseId || undefined,
+    age: input.age,
+    gender: input.gender as Gender | undefined,
+    countryOfResidence: input.countryOfResidence || undefined,
+  };
+}
+
+/**
+ * Commits the conversion an agent chose after reviewing `findPatientMatches`
+ * — CREATE and LINK both, in the same transaction, end with: the Lead's
+ * `patientId` set, its stage moved to the clinic's WON-kind stage, and a
+ * `CONVERTED`/`LINKED_EXISTING_PATIENT` Activity logged. A Lead can only be
+ * converted once — `lead.patientId` already being set fails the whole
+ * transaction rather than silently re-linking or re-creating.
+ */
+export async function convertLead(
+  clinicId: string,
+  actorId: string,
+  leadId: string,
+  target: ConvertLeadTarget,
+): Promise<{ patientId: string }> {
+  return prisma.$transaction(async (tx) => {
+    const lead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true, patientId: true } });
+    if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+    if (lead.patientId) throw new Error("This lead has already been converted");
+
+    // The clinic's "primary" WON-kind stage — a clinic can define more than
+    // one (e.g. "Won – Implant", "Won – Ortho"), and nothing in this task's
+    // spec asks the agent to choose between them, so the lowest `sortOrder`
+    // one is used deterministically.
+    const wonStage = await tx.stage.findFirst({
+      where: { clinicId, kind: "WON", isActive: true },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true },
+    });
+    if (!wonStage) throw new Error("No active WON-kind stage is configured for this clinic");
+
+    let patient: Patient;
+    if (target.mode === "CREATE") {
+      const parsedPhone = target.patientInput.phone ? parsePhone(target.patientInput.phone) : null;
+      patient = await tx.patient.create({
+        data: {
+          clinicId,
+          firstName: target.patientInput.firstName,
+          lastName: target.patientInput.lastName,
+          email: target.patientInput.email || undefined,
+          phone: target.patientInput.phone || undefined,
+          phoneRaw: target.patientInput.phone || "",
+          phoneE164: parsedPhone?.e164 ?? undefined,
+          phoneInvalid: parsedPhone ? !parsedPhone.valid : false,
+          caseId: target.patientInput.caseId || undefined,
+          age: target.patientInput.age,
+          gender: target.patientInput.gender as Gender | undefined,
+          countryOfResidence: target.patientInput.countryOfResidence || undefined,
+        },
+      });
+    } else {
+      const existingPatient = await tx.patient.findUnique({ where: { id: target.patientId } });
+      if (!existingPatient || existingPatient.clinicId !== clinicId || existingPatient.deletedAt) {
+        throw new Error("Patient not found");
+      }
+      patient = target.applyUpdates
+        ? await tx.patient.update({ where: { id: target.patientId }, data: patientUpdateData(target.applyUpdates) })
+        : existingPatient;
+    }
+
+    await tx.lead.update({
+      where: { id: leadId },
+      data: { patientId: patient.id, stageId: wonStage.id, lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
+      data: {
+        clinicId,
+        leadId,
+        userId: actorId,
+        type: target.mode === "CREATE" ? "CONVERTED" : "LINKED_EXISTING_PATIENT",
+        body: target.mode === "CREATE" ? "Converted to a new patient record" : "Linked to an existing patient record",
+        meta: { patientId: patient.id },
+      },
+    });
+
+    return { patientId: patient.id };
+  });
 }

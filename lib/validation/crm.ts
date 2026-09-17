@@ -158,6 +158,66 @@ export const toggleLeadServiceSchema = z.object({
   serviceId: z.string().min(1),
 });
 
+// Same empty-string-means-absent shape as `optionalFormDate` above, for a
+// plain `<input type="number">` — deliberately not `z.coerce.number()`
+// (used successfully elsewhere in this file, e.g. `createHotelSchema`, but
+// only under `DefinitionTable.tsx`'s single-generic `useForm<TCreate>`
+// binding). `ConvertManager.tsx`'s form follows `LeadCreateForm.tsx`'s
+// triple-generic `useForm<Input, Context, Output>` split instead, which
+// needs a concrete input type the same way `optionalSelectId` does — a
+// coercing schema's input type is `unknown`, same inference break as
+// `z.preprocess()`.
+const optionalFormNumber = (min: number, max: number, message: string) =>
+  z
+    .string()
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim();
+      return trimmed ? Number(trimmed) : undefined;
+    })
+    .refine((value) => value === undefined || (Number.isInteger(value) && value >= min && value <= max), message);
+
+/* -------------------------------------------------------------------------
+ * The Conversion Flow — Match, Link vs Create. `patientConversionInputSchema`
+ * covers the fields a Lead can realistically supply toward a `Patient`
+ * (Patient's own `dateOfBirth`/`phoneInvalid`/etc. are either not collected
+ * on a Lead at all or computed server-side, same as `createLead`'s own
+ * `phone` -> `phoneE164`/`phoneInvalid` split in lib/services/leads.ts).
+ * ---------------------------------------------------------------------- */
+
+export const patientConversionInputSchema = z.object({
+  firstName: z.string().trim().min(1, "First name is required"),
+  lastName: z.string().trim().min(1, "Last name is required"),
+  email: z.email("Enter a valid email").optional().or(z.literal("")),
+  phone: optionalTrimmedText(),
+  caseId: optionalTrimmedText(),
+  age: optionalFormNumber(0, 120, "Enter a valid age (0-120)"),
+  gender: genderFormField(),
+  countryOfResidence: optionalTrimmedText(),
+});
+
+export type PatientConversionInput = z.infer<typeof patientConversionInputSchema>;
+/** Raw form-input shape (see `CreateLeadFormInput`'s own note on why this
+ * split exists) — `ConvertManager.tsx`'s "Create New Patient" form is
+ * RHF-bound the same way `LeadCreateForm.tsx` is. */
+export type PatientConversionFormInput = z.input<typeof patientConversionInputSchema>;
+
+export const convertLeadSchema = z.discriminatedUnion("mode", [
+  z.object({
+    id: z.string().min(1),
+    mode: z.literal("CREATE"),
+    patientInput: patientConversionInputSchema,
+  }),
+  z.object({
+    id: z.string().min(1),
+    mode: z.literal("LINK"),
+    patientId: z.string().min(1),
+    applyUpdates: patientConversionInputSchema.partial().optional(),
+  }),
+]);
+
+export type ConvertLeadInput = z.infer<typeof convertLeadSchema>;
+
 /* -------------------------------------------------------------------------
  * Definitions — Team / Stage / Source / Service. Every "create" schema
  * requires exactly what the model itself requires; every "update" schema
