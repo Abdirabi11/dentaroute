@@ -1,6 +1,7 @@
 import type { Gender, Lead, Patient, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
+import { getClinicTodayBoundaries } from "@/lib/datetime";
 import type { CreateLeadInput, PatientConversionInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
 
 /**
@@ -186,12 +187,38 @@ export interface NeedsAttentionBucket {
   preview: LeadAttentionPreviewRow[];
 }
 
+/** Phase 2 Task 16 — the two new Task-based buckets preview *tasks*, not
+ * leads, so they need their own row shape (title/type/dueAt instead of a
+ * lead's own fullName/phoneRaw/stage) — kept as a distinct type rather than
+ * shoehorned into `LeadAttentionPreviewRow`, same "don't force an
+ * unrelated shape through one generic" reasoning as everywhere else in
+ * this file. `leadId`/`leadFullName`/`leadPhoneRaw` are guaranteed present
+ * at runtime (both queries below filter `leadId: { not: null }` — this
+ * dashboard has nowhere to link a leadless task to), even though Prisma's
+ * own generated type for a nullable relation can't express that. */
+export interface TaskAttentionPreviewRow {
+  id: string;
+  title: string;
+  type: string;
+  dueAt: Date;
+  leadId: string;
+  leadFullName: string | null;
+  leadPhoneRaw: string;
+}
+
+export interface TaskAttentionBucket {
+  count: number;
+  preview: TaskAttentionPreviewRow[];
+}
+
 export interface NeedsAttentionQueues {
   neverContacted: NeedsAttentionBucket;
   goingCold: NeedsAttentionBucket;
   awaitingDecision: NeedsAttentionBucket;
   upcomingOperations: NeedsAttentionBucket;
   needsCleanup: NeedsAttentionBucket;
+  tasksDueToday: TaskAttentionBucket;
+  tasksOverdue: TaskAttentionBucket;
 }
 
 interface GoingColdCandidate {
@@ -249,20 +276,51 @@ function toAttentionPreviewRow(row: {
 }
 
 /**
- * Five independent follow-up queues for a clinic's CRM dashboard. Each
- * returns a `count` (the full matching total) and a `preview` (the top-5
- * most urgent rows) — the full row set for any bucket is what `listLeads`'s
- * own matching filter (`neverContacted`/`goingCold`/`awaitingDecision`/
- * `opDateRange`/`needsCleanup`) is for, via the dashboard's "View All"
- * link. `scope` is applied the same way `listLeads` already applies it:
- * when `viewAll` is false, every bucket is restricted to the caller's own
- * assigned leads.
+ * Seven independent follow-up queues for a clinic's CRM dashboard (five
+ * Lead-based, plus Phase 2 Task 16's two Task-based ones). Each returns a
+ * `count` (the full matching total) and a `preview` (the top-5 most urgent
+ * rows) — the full row set for any bucket is what `listLeads`'s own
+ * matching filter (`neverContacted`/`goingCold`/`awaitingDecision`/
+ * `opDateRange`/`needsCleanup`) or `listTasks`'s (`dueToday`/`overdue`) is
+ * for, via the dashboard's "View All" link. `scope` is applied the same
+ * way `listLeads`/`listTasks` already apply it: when `viewAll` is false,
+ * every bucket is restricted to the caller's own assigned leads/tasks.
+ * `clinicTimezone` is only needed for `tasksDueToday`'s day-boundary math
+ * (`getClinicTodayBoundaries`) — every other bucket's timing is either a
+ * plain `now` comparison or a fixed multi-day cutoff, neither of which
+ * cares which calendar day it currently is anywhere.
  */
-export async function needsAttention(clinicId: string, scope: ListLeadsScope): Promise<NeedsAttentionQueues> {
+export async function needsAttention(clinicId: string, scope: ListLeadsScope, clinicTimezone: string): Promise<NeedsAttentionQueues> {
   const now = new Date();
   const awaitingDecisionCutoff = new Date(now.getTime() - AWAITING_DECISION_STALE_DAYS * DAY_MS);
   const upcomingWindowEnd = new Date(now.getTime() + UPCOMING_OPERATION_WINDOW_DAYS * DAY_MS);
   const scopeWhere: Prisma.LeadWhereInput = scope.viewAll ? {} : { assignedToId: scope.userId };
+  const taskScopeWhere: Prisma.TaskWhereInput = scope.viewAll ? {} : { assignedToId: scope.userId };
+  const { start: todayStart, end: todayEnd } = getClinicTodayBoundaries(clinicTimezone, now);
+
+  const TASK_ATTENTION_PREVIEW_SELECT = {
+    id: true,
+    title: true,
+    type: true,
+    dueAt: true,
+    leadId: true,
+    lead: { select: { fullName: true, phoneRaw: true } },
+  } as const;
+
+  const tasksDueTodayWhere: Prisma.TaskWhereInput = {
+    clinicId,
+    ...taskScopeWhere,
+    status: "OPEN",
+    leadId: { not: null },
+    dueAt: { gte: todayStart, lt: todayEnd },
+  };
+  const tasksOverdueWhere: Prisma.TaskWhereInput = {
+    clinicId,
+    ...taskScopeWhere,
+    status: "OPEN",
+    leadId: { not: null },
+    dueAt: { lt: now },
+  };
 
   const neverContactedWhere: Prisma.LeadWhereInput = {
     clinicId,
@@ -302,6 +360,10 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope): P
     needsCleanupCount,
     needsCleanupPreview,
     goingColdCandidates,
+    tasksDueTodayCount,
+    tasksDueTodayPreview,
+    tasksOverdueCount,
+    tasksOverduePreview,
   ] = await Promise.all([
     prisma.lead.count({ where: neverContactedWhere }),
     prisma.lead.findMany({ where: neverContactedWhere, orderBy: { createdAt: "asc" }, take: PREVIEW_TAKE, select: ATTENTION_PREVIEW_SELECT }),
@@ -333,9 +395,43 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope): P
         stage: { select: { name: true, staleAfterDays: true } },
       },
     }),
+    prisma.task.count({ where: tasksDueTodayWhere }),
+    prisma.task.findMany({
+      where: tasksDueTodayWhere,
+      orderBy: { dueAt: "asc" },
+      take: PREVIEW_TAKE,
+      select: TASK_ATTENTION_PREVIEW_SELECT,
+    }),
+    prisma.task.count({ where: tasksOverdueWhere }),
+    prisma.task.findMany({
+      where: tasksOverdueWhere,
+      orderBy: { dueAt: "asc" },
+      take: PREVIEW_TAKE,
+      select: TASK_ATTENTION_PREVIEW_SELECT,
+    }),
   ]);
 
   const goingColdFiltered = filterGoingCold(goingColdCandidates, now);
+
+  const toTaskAttentionPreviewRow = (row: {
+    id: string;
+    title: string;
+    type: string;
+    dueAt: Date;
+    leadId: string | null;
+    lead: { fullName: string | null; phoneRaw: string } | null;
+  }): TaskAttentionPreviewRow => ({
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    dueAt: row.dueAt,
+    // Non-null per `tasksDueTodayWhere`/`tasksOverdueWhere`'s own
+    // `leadId: { not: null }` filter — see `TaskAttentionPreviewRow`'s own
+    // doc comment for why Prisma's generated type can't reflect that.
+    leadId: row.leadId as string,
+    leadFullName: row.lead?.fullName ?? null,
+    leadPhoneRaw: row.lead?.phoneRaw ?? "",
+  });
 
   return {
     neverContacted: { count: neverContactedCount, preview: neverContactedPreview },
@@ -346,6 +442,8 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope): P
     awaitingDecision: { count: awaitingDecisionCount, preview: awaitingDecisionPreview },
     upcomingOperations: { count: upcomingOperationsCount, preview: upcomingOperationsPreview },
     needsCleanup: { count: needsCleanupCount, preview: needsCleanupPreview },
+    tasksDueToday: { count: tasksDueTodayCount, preview: tasksDueTodayPreview.map(toTaskAttentionPreviewRow) },
+    tasksOverdue: { count: tasksOverdueCount, preview: tasksOverduePreview.map(toTaskAttentionPreviewRow) },
   };
 }
 

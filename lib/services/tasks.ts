@@ -1,5 +1,6 @@
 import type { Prisma, Task, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { getClinicTodayBoundaries } from "@/lib/datetime";
 import type { CreateTaskInput } from "@/lib/validation/crm";
 
 const TASK_WITH_ASSIGNEE_INCLUDE = {
@@ -7,6 +8,18 @@ const TASK_WITH_ASSIGNEE_INCLUDE = {
 } as const;
 
 export type TaskWithAssignee = Prisma.TaskGetPayload<{ include: typeof TASK_WITH_ASSIGNEE_INCLUDE }>;
+
+/** Phase 2 Task 16 — the Global Tasks page's own list row: same
+ * `assignedTo` as `TaskWithAssignee` above, plus the originating Lead (so
+ * `TasksListTable.tsx` can link to it) — `null` for a leadless task, which
+ * the global list (unlike the Needs Attention dashboard's two task
+ * buckets) does include. */
+const TASK_LIST_INCLUDE = {
+  ...TASK_WITH_ASSIGNEE_INCLUDE,
+  lead: { select: { id: true, fullName: true, phoneRaw: true } },
+} as const;
+
+export type TaskListRow = Prisma.TaskGetPayload<{ include: typeof TASK_LIST_INCLUDE }>;
 
 /**
  * Creates a follow-up Task. Ownership-checked the same way every other
@@ -133,4 +146,104 @@ export function getLeadTasks(clinicId: string, leadId: string): Promise<TaskWith
     include: TASK_WITH_ASSIGNEE_INCLUDE,
     orderBy: { dueAt: "asc" },
   });
+}
+
+/* -------------------------------------------------------------------------
+ * Phase 2 Task 16 — the Global Tasks page.
+ * ---------------------------------------------------------------------- */
+
+export interface TaskFilters {
+  status?: TaskStatus;
+  /** Filters by `dueAt`. */
+  dateRange?: { from?: Date; to?: Date };
+  agentId?: string;
+  /** Mirrors `needsAttention`'s own `tasksDueToday`/`tasksOverdue`
+   * buckets exactly — both force `status: "OPEN"`, same as those buckets'
+   * own `where` clauses, so a dashboard "View All" link reproduces the
+   * *entire* matching set rather than an approximation, matching
+   * `LeadFilters`'s own `neverContacted`/`goingCold`/`awaitingDecision`
+   * precedent. */
+  dueToday?: boolean;
+  overdue?: boolean;
+}
+
+export interface ListTasksScope {
+  userId: string;
+  /** Whether this caller can see every clinic member's tasks, not just
+   * their own — computed by the caller (app/actions/tasks.ts) from the
+   * same `viewAllLeads`/ADMIN flag `listLeads`'s own scope already uses
+   * (plan-phase2.md §6.5: "reuses the existing flag rather than
+   * inventing `viewAllTasks`"), never taken on faith from a client value. */
+  viewAll: boolean;
+}
+
+export interface ListTasksParams {
+  page: number;
+  perPage: number;
+  filters?: TaskFilters;
+  scope: ListTasksScope;
+}
+
+export interface ListTasksResult {
+  rows: TaskListRow[];
+  total: number;
+}
+
+/**
+ * Server-side filtered, paginated task list — the Global Tasks page's own
+ * `/tasks?view=all` (or `mine`) tab. `scope` is authoritative the same way
+ * `listLeads`'s is: when `viewAll` is false, `assignedToId` is forced to
+ * `scope.userId` and `filters.agentId` is ignored outright, never the
+ * reverse. `clinicTimezone` is only consulted for `filters.dueToday`'s day
+ * boundary — see `getClinicTodayBoundaries`.
+ */
+export async function listTasks(clinicId: string, params: ListTasksParams, clinicTimezone: string): Promise<ListTasksResult> {
+  const { page, perPage, scope } = params;
+  const filters = params.filters ?? {};
+  const now = new Date();
+
+  const where: Prisma.TaskWhereInput = { clinicId, deletedAt: null };
+
+  if (!scope.viewAll) {
+    where.assignedToId = scope.userId;
+  } else if (filters.agentId) {
+    where.assignedToId = filters.agentId;
+  }
+
+  if (filters.status) where.status = filters.status;
+
+  if (filters.dateRange?.from || filters.dateRange?.to) {
+    where.dueAt = {
+      ...(filters.dateRange.from ? { gte: filters.dateRange.from } : {}),
+      ...(filters.dateRange.to ? { lte: filters.dateRange.to } : {}),
+    };
+  }
+
+  // Both override any `status`/`dateRange` filter set above — matches the
+  // dashboard buckets they reproduce exactly (both are hardcoded to
+  // `status: "OPEN"` with their own specific `dueAt` window), same "last
+  // filter wins, callers don't combine conflicting ones" convention
+  // `listLeads` already relies on for its own dashboard-linked booleans.
+  if (filters.dueToday) {
+    const { start, end } = getClinicTodayBoundaries(clinicTimezone, now);
+    where.status = "OPEN";
+    where.dueAt = { gte: start, lt: end };
+  }
+  if (filters.overdue) {
+    where.status = "OPEN";
+    where.dueAt = { lt: now };
+  }
+
+  const [rows, total] = await Promise.all([
+    prisma.task.findMany({
+      where,
+      include: TASK_LIST_INCLUDE,
+      orderBy: { dueAt: "asc" },
+      skip: (page - 1) * perPage,
+      take: perPage,
+    }),
+    prisma.task.count({ where }),
+  ]);
+
+  return { rows, total };
 }

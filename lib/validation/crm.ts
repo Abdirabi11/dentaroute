@@ -559,3 +559,32 @@ export const listLeadsSearchParamsSchema = z.object({
 });
 
 export type ListLeadsSearchParams = z.infer<typeof listLeadsSearchParamsSchema>;
+
+/* -------------------------------------------------------------------------
+ * Phase 2 Task 16 — Global Tasks list search params. Same
+ * not-RHF-bound/`z.preprocess`-is-fine reasoning as `listLeadsSearchParamsSchema`
+ * above.
+ * ---------------------------------------------------------------------- */
+
+export const listTasksSearchParamsSchema = z.object({
+  page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().optional()).default(1),
+  perPage: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().max(100).optional()).default(20),
+  // "mine" (default) vs "all" — a scope *toggle*, not a filter: the action
+  // still independently verifies the caller is actually allowed to see
+  // "all" (ADMIN or `viewAllLeads`) before honoring it, the same
+  // "never trust a client-sent scope" discipline `listLeads` already
+  // applies to its own `viewAll` computation.
+  view: optionalSearchParam(),
+  status: z.enum(TASK_STATUS_VALUES).optional(),
+  dateFrom: optionalSearchDate(),
+  dateTo: optionalSearchDate(),
+  agentId: optionalSearchParam(),
+  // Mirrors `needsAttention`'s own `tasksDueToday`/`tasksOverdue` buckets
+  // exactly, for their dashboard "View All" links — same reasoning as
+  // `listLeadsSearchParamsSchema`'s `neverContacted`/`goingCold`/
+  // `awaitingDecision` booleans.
+  dueToday: z.preprocess((value) => value === "true", z.boolean()),
+  overdue: z.preprocess((value) => value === "true", z.boolean()),
+});
+
+export type ListTasksSearchParams = z.infer<typeof listTasksSearchParamsSchema>;

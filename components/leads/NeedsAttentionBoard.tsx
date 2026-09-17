@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useLocale } from "next-intl";
 import { clinicFormatter } from "@/lib/datetime";
-import type { NeedsAttentionQueuesDto } from "@/app/actions/leads";
+import type { NeedsAttentionQueuesDto, TaskAttentionBucketDto } from "@/app/actions/leads";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UPCOMING_OPERATION_WINDOW_DAYS = 14;
@@ -12,8 +12,10 @@ function isoDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+type LeadBucketKey = "neverContacted" | "goingCold" | "awaitingDecision" | "upcomingOperations" | "needsCleanup";
+
 interface BucketConfig {
-  key: keyof NeedsAttentionQueuesDto;
+  key: LeadBucketKey;
   title: string;
   description: string;
   emptyMessage: string;
@@ -81,6 +83,41 @@ const BUCKETS: BucketConfig[] = [
   },
 ];
 
+/** Phase 2 Task 16 — the two Task-based buckets, kept as their own small
+ * config list (not folded into `BUCKETS` above) since they preview a
+ * *task* (title + due date + which lead it belongs to), not a lead
+ * directly — same reasoning `TaskAttentionPreviewRowDto`'s own doc comment
+ * gives for not reusing `NeedsAttentionPreviewRowDto`. */
+interface TaskBucketConfig {
+  key: "tasksDueToday" | "tasksOverdue";
+  title: string;
+  description: string;
+  emptyMessage: string;
+  dateLabel: string;
+  /** Reproduces this bucket's entire matching set on `/tasks`, same
+   * "View All" contract as `BucketConfig.buildViewAllQuery` above. */
+  viewAllQuery: string;
+}
+
+const TASK_BUCKETS: TaskBucketConfig[] = [
+  {
+    key: "tasksDueToday",
+    title: "Tasks Due Today",
+    description: "Open follow-ups due before the clinic's day is over.",
+    emptyMessage: "Nothing due today.",
+    dateLabel: "Due",
+    viewAllQuery: "dueToday=true",
+  },
+  {
+    key: "tasksOverdue",
+    title: "Tasks Overdue",
+    description: "Open follow-ups already past their due date.",
+    emptyMessage: "Nothing overdue.",
+    dateLabel: "Was due",
+    viewAllQuery: "overdue=true",
+  },
+];
+
 export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsAttentionQueuesDto; clinicTimezone: string }) {
   const locale = useLocale();
   const formatter = clinicFormatter({ timezone: clinicTimezone }, locale);
@@ -126,6 +163,54 @@ export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsA
             {data.count > 0 ? (
               <Link
                 href={`/leads?view=all&${bucket.buildViewAllQuery()}`}
+                className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
+              >
+                View all {data.count} &rarr;
+              </Link>
+            ) : null}
+          </div>
+        );
+      })}
+
+      {TASK_BUCKETS.map((bucket) => {
+        const data: TaskAttentionBucketDto = queues[bucket.key];
+
+        return (
+          <div key={bucket.key} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-base font-extrabold text-navy-800">{bucket.title}</h2>
+                <p className="m-0 mt-0.5 text-xs text-slate-400">{bucket.description}</p>
+              </div>
+              <span className="shrink-0 rounded-full bg-navy-800 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{data.count}</span>
+            </div>
+
+            {data.preview.length === 0 ? (
+              <p className="text-sm text-slate-400">{bucket.emptyMessage}</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {data.preview.map((task) => (
+                  <li key={task.id}>
+                    <Link
+                      href={`/leads/${task.leadId}?tab=tasks`}
+                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 transition hover:border-navy-800/20 hover:bg-navy-50"
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-semibold text-navy-800">{task.title}</span>
+                        <span className="truncate text-xs text-slate-400">{task.leadFullName || task.leadPhoneRaw}</span>
+                      </span>
+                      <span title={bucket.dateLabel} className="shrink-0 text-xs text-slate-400 tabular-nums">
+                        {formatter.format(new Date(task.dueAt))}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {data.count > 0 ? (
+              <Link
+                href={`/tasks?view=all&${bucket.viewAllQuery}`}
                 className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
               >
                 View all {data.count} &rarr;

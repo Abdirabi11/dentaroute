@@ -1,0 +1,168 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useLocale } from "next-intl";
+import { clinicFormatter } from "@/lib/datetime";
+import { updateTaskStatus, type TaskListRowDto } from "@/app/actions/tasks";
+
+const ROW_COLS = "grid-cols-[100px_1.4fr_1.1fr_1fr_130px_120px]";
+
+const TASK_TYPE_LABEL: Record<string, string> = {
+  GENERIC: "General",
+  CALL: "Call",
+  WHATSAPP: "WhatsApp",
+  EMAIL: "Email",
+  MEETING: "Meeting",
+};
+
+export interface TasksListTableProps {
+  rows: TaskListRowDto[];
+  total: number;
+  page: number;
+  perPage: number;
+  clinicTimezone: string;
+}
+
+export function TasksListTable({ rows, total, page, perPage, clinicTimezone }: TasksListTableProps) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const locale = useLocale();
+  const formatter = clinicFormatter({ timezone: clinicTimezone }, locale);
+
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const hasPrev = page > 1;
+  const hasNext = page < totalPages;
+
+  const pageHref = (targetPage: number) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", String(targetPage));
+    return `${pathname}?${params.toString()}`;
+  };
+
+  if (rows.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
+        <span className="text-sm font-semibold text-slate-500">No tasks match these filters</span>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+        <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Type</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Title</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Lead</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Assignee</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Due</span>
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Status</span>
+        </div>
+        <ul>
+          {rows.map((task, i) => (
+            <TaskRow key={task.id} task={task} formatter={formatter} isAlt={i % 2 === 1} isLast={i === rows.length - 1} />
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
+        <span className="text-xs font-semibold text-slate-400">
+          Page {page} of {totalPages} · {total} task{total === 1 ? "" : "s"}
+        </span>
+        <div className="flex items-center gap-2">
+          <Link
+            href={pageHref(page - 1)}
+            aria-disabled={!hasPrev}
+            tabIndex={hasPrev ? undefined : -1}
+            className={`rounded-full border px-4 py-2 text-[11px] font-bold uppercase tracking-[.1em] transition ${
+              hasPrev ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
+            }`}
+          >
+            ← Previous
+          </Link>
+          <Link
+            href={pageHref(page + 1)}
+            aria-disabled={!hasNext}
+            tabIndex={hasNext ? undefined : -1}
+            className={`rounded-full border px-4 py-2 text-[11px] font-bold uppercase tracking-[.1em] transition ${
+              hasNext ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
+            }`}
+          >
+            Next →
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TaskRow({
+  task,
+  formatter,
+  isAlt,
+  isLast,
+}: {
+  task: TaskListRowDto;
+  formatter: Intl.DateTimeFormat;
+  isAlt: boolean;
+  isLast: boolean;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const handleComplete = () => {
+    setError(null);
+    startTransition(async () => {
+      const result = await updateTaskStatus({ id: task.id, status: "DONE" });
+      if ("error" in result) setError(result.error);
+    });
+  };
+
+  const isResolved = task.status !== "OPEN";
+
+  return (
+    <li
+      className={`grid ${ROW_COLS} items-center gap-4 px-6 py-4 sm:px-8 ${isAlt ? "bg-[#FAFCFE]" : ""} ${
+        !isLast ? "border-b border-slate-100" : ""
+      }`}
+    >
+      <span className="w-fit rounded-full bg-navy-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-navy-800">
+        {TASK_TYPE_LABEL[task.type] ?? task.type}
+      </span>
+
+      <span className={`truncate text-sm font-semibold ${isResolved ? "text-slate-400 line-through" : "text-navy-800"}`}>{task.title}</span>
+
+      {task.lead ? (
+        <Link href={`/leads/${task.lead.id}`} className="truncate text-sm font-semibold text-navy-800 transition hover:text-[#1B4A93] hover:underline">
+          {task.lead.fullName || task.lead.phoneRaw}
+        </Link>
+      ) : (
+        <span className="text-sm text-slate-400">—</span>
+      )}
+
+      <span className="truncate text-sm text-slate-600">{task.assignedTo?.name || task.assignedTo?.email || "Unassigned"}</span>
+
+      <span className="text-xs font-semibold text-slate-500 tabular-nums">{formatter.format(new Date(task.dueAt))}</span>
+
+      <span className="flex flex-col items-end gap-1">
+        {task.status === "OPEN" ? (
+          <button
+            type="button"
+            onClick={handleComplete}
+            disabled={isPending}
+            className="rounded-full border border-navy-800/20 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-[.08em] text-navy-800 shadow-sm transition hover:bg-navy-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isPending ? "Saving…" : "Mark Done"}
+          </button>
+        ) : (
+          <span className={`text-[11px] font-bold uppercase ${task.status === "DONE" ? "text-emerald-600" : "text-slate-400"}`}>
+            {task.status === "DONE" ? "Done" : "Cancelled"}
+          </span>
+        )}
+        {error ? <span className="text-[10px] font-medium text-red-600">{error}</span> : null}
+      </span>
+    </li>
+  );
+}

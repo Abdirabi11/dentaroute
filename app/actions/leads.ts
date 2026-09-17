@@ -41,6 +41,8 @@ import {
   type NeedsAttentionBucket,
   type PatientMatchCandidate,
   type PhoneDuplicateSummary,
+  type TaskAttentionBucket,
+  type TaskAttentionPreviewRow,
 } from "@/lib/services/leads";
 
 /** ISO-string, plain-object row shape for the client — this codebase never
@@ -352,12 +354,33 @@ export interface NeedsAttentionBucketDto {
   preview: NeedsAttentionPreviewRowDto[];
 }
 
+/** Phase 2 Task 16 — ISO-string DTO for one `tasksDueToday`/`tasksOverdue`
+ * preview row. Distinct from `NeedsAttentionPreviewRowDto` since it
+ * previews a Task, not a Lead — see `TaskAttentionPreviewRow`'s own note
+ * in lib/services/leads.ts. */
+export interface TaskAttentionPreviewRowDto {
+  id: string;
+  title: string;
+  type: string;
+  dueAt: string;
+  leadId: string;
+  leadFullName: string | null;
+  leadPhoneRaw: string;
+}
+
+export interface TaskAttentionBucketDto {
+  count: number;
+  preview: TaskAttentionPreviewRowDto[];
+}
+
 export interface NeedsAttentionQueuesDto {
   neverContacted: NeedsAttentionBucketDto;
   goingCold: NeedsAttentionBucketDto;
   awaitingDecision: NeedsAttentionBucketDto;
   upcomingOperations: NeedsAttentionBucketDto;
   needsCleanup: NeedsAttentionBucketDto;
+  tasksDueToday: TaskAttentionBucketDto;
+  tasksOverdue: TaskAttentionBucketDto;
 }
 
 function toAttentionPreviewDto(row: LeadAttentionPreviewRow): NeedsAttentionPreviewRowDto {
@@ -376,16 +399,34 @@ function toAttentionBucketDto(bucket: NeedsAttentionBucket): NeedsAttentionBucke
   return { count: bucket.count, preview: bucket.preview.map(toAttentionPreviewDto) };
 }
 
+function toTaskAttentionPreviewDto(row: TaskAttentionPreviewRow): TaskAttentionPreviewRowDto {
+  return {
+    id: row.id,
+    title: row.title,
+    type: row.type,
+    dueAt: row.dueAt.toISOString(),
+    leadId: row.leadId,
+    leadFullName: row.leadFullName,
+    leadPhoneRaw: row.leadPhoneRaw,
+  };
+}
+
+function toTaskAttentionBucketDto(bucket: TaskAttentionBucket): TaskAttentionBucketDto {
+  return { count: bucket.count, preview: bucket.preview.map(toTaskAttentionPreviewDto) };
+}
+
 /**
- * The 5 follow-up queues for the Needs Attention dashboard. `viewAll`
- * computed the same way `listLeads` already computes it — an ADMIN, or
- * anyone with `viewAllLeads` set, sees every clinic member's leads;
+ * The 7 follow-up queues for the Needs Attention dashboard (5 Lead-based,
+ * plus Phase 2 Task 16's 2 Task-based ones). `viewAll` computed the same
+ * way `listLeads`/`listTasks` already compute it — an ADMIN, or anyone
+ * with `viewAllLeads` set, sees every clinic member's leads/tasks;
  * everyone else sees only their own.
  */
 export async function getNeedsAttention(): Promise<NeedsAttentionQueuesDto> {
   const sessionUser = await requireSessionUser();
   const viewAll = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
-  const queues = await needsAttentionService(sessionUser.clinicId, { userId: sessionUser.id, viewAll });
+  const clinicTimezone = await getClinicTimezoneService(sessionUser.clinicId);
+  const queues = await needsAttentionService(sessionUser.clinicId, { userId: sessionUser.id, viewAll }, clinicTimezone);
 
   return {
     neverContacted: toAttentionBucketDto(queues.neverContacted),
@@ -393,6 +434,8 @@ export async function getNeedsAttention(): Promise<NeedsAttentionQueuesDto> {
     awaitingDecision: toAttentionBucketDto(queues.awaitingDecision),
     upcomingOperations: toAttentionBucketDto(queues.upcomingOperations),
     needsCleanup: toAttentionBucketDto(queues.needsCleanup),
+    tasksDueToday: toTaskAttentionBucketDto(queues.tasksDueToday),
+    tasksOverdue: toTaskAttentionBucketDto(queues.tasksOverdue),
   };
 }
 
