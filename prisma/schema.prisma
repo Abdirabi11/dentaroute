@@ -195,6 +195,10 @@ model Clinic {
   patientMedias    PatientMedia[]
   patientDocuments PatientDocument[]
 
+  // Phase 3: Patient merge (Task 3.2a).
+  patientMerges       PatientMerge[]
+  duplicateCandidates DuplicateCandidate[]
+
   @@map("clinics")
 }
 
@@ -285,18 +289,22 @@ model Patient {
   // built, has somewhere to record it without another migration.
   deletedAt DateTime?
 
-  treatmentPlans TreatmentPlan[]
+  treatmentPlans         TreatmentPlan[]
   // Phase 1: Leads Module (CRM extension) back-relation.
-  leads          Lead[]
+  leads                  Lead[]
   // Phase 2: CRM Depth & Operations back-relation.
-  operations     Operation[]
+  operations             Operation[]
   // Phase 3: Patient module back-relations. `answers` completes the
   // relation `MedicalAnswer.patientId` (Phase 1) never had a Prisma side
   // for — nothing wrote that column yet, so adding the other half here is
   // purely additive, not a change to any existing query.
-  answers        MedicalAnswer[]
-  media          PatientMedia[]
-  documents      PatientDocument[]
+  answers                MedicalAnswer[]
+  media                  PatientMedia[]
+  documents              PatientDocument[]
+  // Phase 3: Patient merge (Task 3.2a) — two distinct named relations since
+  // `DuplicateCandidate` has two foreign keys onto this same model.
+  duplicateCandidatesAsA DuplicateCandidate[] @relation("DuplicateCandidateA")
+  duplicateCandidatesAsB DuplicateCandidate[] @relation("DuplicateCandidateB")
 
   @@index([clinicId])
   @@index([clinicId, phoneE164])
@@ -1328,4 +1336,87 @@ model PatientDocument {
 
   @@index([patientId, createdAt])
   @@map("patient_documents")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Task 3.2a — Patient merge: schema only. The merge transaction itself
+ * (repointing every FK, revert support) is Task 3.2c; this task adds the
+ * two models it and the duplicate sweep (Task 3.2b) write to.
+ * ----------------------------------------------------------------------
+ */
+
+enum DupStatus {
+  PENDING
+  MERGED
+  DISMISSED
+}
+
+/// Full audit + rollback record, written before any FK is repointed
+/// (Task 3.2c). `survivorId`/`mergedId`/`performedById`/`revertedById` are
+/// deliberately plain `String` columns with no formal `@relation` — same
+/// convention `Patient.mergedIntoId` above already established for a
+/// same-model pointer that exists purely for lookup/audit, not a Prisma
+/// relation nothing in this app actually traverses. `mergedId` is *not*
+/// unique: a patient can only lose one merge in its lifetime in practice,
+/// but nothing here needs to enforce that at the schema level — revert
+/// support (Task 3.2c) is what actually guards against it.
+model PatientMerge {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  survivorId    String
+  mergedId      String
+  performedById String
+
+  /// Complete pre-merge snapshot of BOTH rows, plus every FK repointed —
+  /// see plan-phase3.md §3.2 for the exact shape Task 3.2c writes here.
+  snapshot Json
+  reason   String?
+
+  revertedAt   DateTime?
+  revertedById String?
+
+  createdAt DateTime @default(now())
+
+  @@index([clinicId, createdAt])
+  @@index([survivorId])
+  @@map("patient_merges")
+}
+
+/// Review queue produced by the duplicate sweep (Task 3.2b). Nothing
+/// auto-merges — plan-phase3.md §3.2's own rule — an ADMIN reviews this
+/// queue and the actual merge (Task 3.2c) is a separate, explicit action.
+model DuplicateCandidate {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  // Two distinct relations onto `Patient` (not one nullable pair) since a
+  // candidate row always names exactly two specific patients — never one
+  // patient compared against itself, enforced by canonicalizing
+  // `patientAId < patientBId` at write time (lib/services/duplicates.ts),
+  // not by the schema itself.
+  patientAId String
+  patientA   Patient @relation("DuplicateCandidateA", fields: [patientAId], references: [id], onDelete: Cascade)
+  patientBId String
+  patientB   Patient @relation("DuplicateCandidateB", fields: [patientBId], references: [id], onDelete: Cascade)
+
+  score   Int
+  /// The exact signals that produced `score` — e.g. { exactPhone: true,
+  /// passportMatch: false, exactEmail: false, birthDateNameMatch: false,
+  /// countryNameMatch: true }. Kept alongside the score (not recomputed on
+  /// read) so the review UI can show *why* a pair was flagged even after
+  /// the underlying patient data changes.
+  signals Json
+
+  status DupStatus @default(PENDING)
+
+  reviewedById String?
+  reviewedAt   DateTime?
+
+  @@unique([clinicId, patientAId, patientBId])
+  @@index([clinicId, status, score])
+  @@map("duplicate_candidates")
 }
