@@ -247,6 +247,20 @@ export async function runDuplicateSweep(clinicId: string): Promise<DuplicateSwee
  * Task 3.2b (Step 3's own list requirement) — the review queue read.
  * ---------------------------------------------------------------------- */
 
+// Task 3.2d's own compare panel needs `birthDate`/`passportNo` too, beyond
+// what the list row (Task 3.2b) originally selected.
+const DUPLICATE_CANDIDATE_PATIENT_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  phoneE164: true,
+  email: true,
+  countryCode: true,
+  completeness: true,
+  birthDate: true,
+  passportNo: true,
+} as const;
+
 const DUPLICATE_CANDIDATE_SELECT = {
   id: true,
   score: true,
@@ -254,8 +268,8 @@ const DUPLICATE_CANDIDATE_SELECT = {
   status: true,
   reviewedById: true,
   reviewedAt: true,
-  patientA: { select: { id: true, firstName: true, lastName: true, phoneE164: true, email: true, countryCode: true, completeness: true } },
-  patientB: { select: { id: true, firstName: true, lastName: true, phoneE164: true, email: true, countryCode: true, completeness: true } },
+  patientA: { select: DUPLICATE_CANDIDATE_PATIENT_SELECT },
+  patientB: { select: DUPLICATE_CANDIDATE_PATIENT_SELECT },
 } as const;
 
 export type DuplicateCandidateRow = Prisma.DuplicateCandidateGetPayload<{ select: typeof DUPLICATE_CANDIDATE_SELECT }>;
@@ -688,5 +702,97 @@ export async function revertMerge(clinicId: string, adminId: string, mergeId: st
         details: { mergeId, mergedId: merge.mergedId },
       },
     });
+  });
+}
+
+/* -------------------------------------------------------------------------
+ * Task 3.2d — Review Queue + Merge History UI reads.
+ * ---------------------------------------------------------------------- */
+
+/** Not a `PENDING`-vs-not toggle — Task 3.2b's own decision to leave a
+ * `DISMISSED`/`MERGED` row's `status` untouched on re-sweep only works if
+ * something can still show a dismissed pair was reviewed, not silently
+ * dropped. `reviewedAt`/`reviewedById` weren't written anywhere yet
+ * (Task 3.2a's schema added the columns; nothing used them) — this is
+ * that first write. */
+export async function dismissDuplicateCandidate(clinicId: string, adminId: string, candidateId: string): Promise<void> {
+  const candidate = await prisma.duplicateCandidate.findUnique({ where: { id: candidateId }, select: { clinicId: true } });
+  if (!candidate || candidate.clinicId !== clinicId) throw new Error("Duplicate candidate not found");
+
+  await prisma.duplicateCandidate.update({
+    where: { id: candidateId },
+    data: { status: "DISMISSED", reviewedById: adminId, reviewedAt: new Date() },
+  });
+}
+
+export interface PatientMergeListRow {
+  id: string;
+  survivorId: string;
+  survivorName: string;
+  mergedId: string;
+  mergedName: string;
+  performedByName: string;
+  reason: string | null;
+  createdAt: Date;
+  revertedAt: Date | null;
+  revertedByName: string | null;
+  /** True once `revertMerge`'s own diff check would refuse this merge —
+   * computed here so the UI can disable/warn on the Revert button *before*
+   * an admin clicks it and gets a thrown error back, not as a substitute
+   * for that check (`revertMerge` re-verifies this itself, authoritatively,
+   * inside its own transaction). Also true for an already-reverted merge
+   * or a patient that's gone missing entirely — neither case has anything
+   * left to revert. */
+  revertBlocked: boolean;
+}
+
+/**
+ * `PatientMerge` deliberately has no formal `@relation` to `Patient`/`User`
+ * for `survivorId`/`mergedId`/`performedById`/`revertedById` (Task 3.2a's
+ * own note on why — same convention as `Patient.mergedIntoId`), so their
+ * display names are joined here in application code: one batched
+ * `findMany` per side (never N+1 per merge row), keyed by id.
+ */
+export async function listPatientMerges(clinicId: string): Promise<PatientMergeListRow[]> {
+  const merges = await prisma.patientMerge.findMany({ where: { clinicId }, orderBy: { createdAt: "desc" } });
+  if (merges.length === 0) return [];
+
+  const patientIds = Array.from(new Set(merges.flatMap((m) => [m.survivorId, m.mergedId])));
+  const userIds = Array.from(new Set(merges.flatMap((m) => [m.performedById, m.revertedById]).filter((id): id is string => Boolean(id))));
+
+  const [patients, users] = await Promise.all([
+    prisma.patient.findMany({ where: { id: { in: patientIds } }, select: { id: true, firstName: true, lastName: true, updatedAt: true } }),
+    prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true, email: true } }),
+  ]);
+
+  const patientById = new Map(patients.map((p) => [p.id, p]));
+  const userById = new Map(users.map((u) => [u.id, u]));
+
+  return merges.map((merge) => {
+    const survivor = patientById.get(merge.survivorId);
+    const loser = patientById.get(merge.mergedId);
+    const performedBy = userById.get(merge.performedById);
+    const revertedBy = merge.revertedById ? userById.get(merge.revertedById) : undefined;
+
+    const revertBlocked =
+      Boolean(merge.revertedAt) ||
+      !survivor ||
+      !loser ||
+      survivor.updatedAt.getTime() !== merge.createdAt.getTime() ||
+      loser.updatedAt.getTime() !== merge.createdAt.getTime();
+
+    return {
+      id: merge.id,
+      survivorId: merge.survivorId,
+      survivorName: survivor ? `${survivor.firstName} ${survivor.lastName}`.trim() : "Unknown patient",
+      mergedId: merge.mergedId,
+      mergedName: loser ? `${loser.firstName} ${loser.lastName}`.trim() : "Unknown patient",
+      performedByName: performedBy?.name || performedBy?.email || "Unknown user",
+      reason: merge.reason,
+      createdAt: merge.createdAt,
+      revertedAt: merge.revertedAt,
+      revertedByName: revertedBy ? revertedBy.name || revertedBy.email || null : null,
+      revertBlocked,
+    };
   });
 }

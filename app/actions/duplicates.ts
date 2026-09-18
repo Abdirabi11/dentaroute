@@ -5,11 +5,14 @@ import { requireAdminUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
 import { mergePatientsSchema, revertMergeSchema } from "@/lib/validation/merge-schema";
 import {
+  dismissDuplicateCandidate as dismissDuplicateCandidateService,
   listDuplicateCandidates as listDuplicateCandidatesService,
+  listPatientMerges as listPatientMergesService,
   mergePatients as mergePatientsService,
   revertMerge as revertMergeService,
   runDuplicateSweep as runDuplicateSweepService,
   type DuplicateCandidateRow,
+  type PatientMergeListRow,
 } from "@/lib/services/duplicates";
 
 /* -------------------------------------------------------------------------
@@ -33,6 +36,8 @@ export interface DuplicateCandidatePatientDto {
   email: string | null;
   countryCode: string | null;
   completeness: number;
+  birthDate: string | null;
+  passportNo: string | null;
 }
 
 export interface DuplicateCandidateDto {
@@ -46,6 +51,20 @@ export interface DuplicateCandidateDto {
   patientB: DuplicateCandidatePatientDto;
 }
 
+function toDuplicateCandidatePatientDto(patient: DuplicateCandidateRow["patientA"]): DuplicateCandidatePatientDto {
+  return {
+    id: patient.id,
+    firstName: patient.firstName,
+    lastName: patient.lastName,
+    phoneE164: patient.phoneE164,
+    email: patient.email,
+    countryCode: patient.countryCode,
+    completeness: patient.completeness,
+    birthDate: patient.birthDate ? patient.birthDate.toISOString() : null,
+    passportNo: patient.passportNo,
+  };
+}
+
 function toDuplicateCandidateDto(row: DuplicateCandidateRow): DuplicateCandidateDto {
   return {
     id: row.id,
@@ -54,8 +73,8 @@ function toDuplicateCandidateDto(row: DuplicateCandidateRow): DuplicateCandidate
     status: row.status,
     reviewedById: row.reviewedById,
     reviewedAt: row.reviewedAt ? row.reviewedAt.toISOString() : null,
-    patientA: row.patientA,
-    patientB: row.patientB,
+    patientA: toDuplicateCandidatePatientDto(row.patientA),
+    patientB: toDuplicateCandidatePatientDto(row.patientB),
   };
 }
 
@@ -84,3 +103,51 @@ export const revertMerge = createSafeAction(revertMergeSchema, requireAdminUser,
   await revertMergeService(user.clinicId, user.id, mergeId);
   return { mergeId };
 });
+
+/* -------------------------------------------------------------------------
+ * Task 3.2d — dismiss + merge history, for the review queue and history UI.
+ * ---------------------------------------------------------------------- */
+
+const dismissDuplicateCandidateSchema = z.object({ candidateId: z.string().min(1) });
+
+export const dismissDuplicateCandidate = createSafeAction(dismissDuplicateCandidateSchema, requireAdminUser, async ({ candidateId }, user) => {
+  await dismissDuplicateCandidateService(user.clinicId, user.id, candidateId);
+  return { candidateId };
+});
+
+export interface PatientMergeListRowDto {
+  id: string;
+  survivorId: string;
+  survivorName: string;
+  mergedId: string;
+  mergedName: string;
+  performedByName: string;
+  reason: string | null;
+  createdAt: string;
+  revertedAt: string | null;
+  revertedByName: string | null;
+  revertBlocked: boolean;
+}
+
+function toPatientMergeListRowDto(row: PatientMergeListRow): PatientMergeListRowDto {
+  return {
+    id: row.id,
+    survivorId: row.survivorId,
+    survivorName: row.survivorName,
+    mergedId: row.mergedId,
+    mergedName: row.mergedName,
+    performedByName: row.performedByName,
+    reason: row.reason,
+    createdAt: row.createdAt.toISOString(),
+    revertedAt: row.revertedAt ? row.revertedAt.toISOString() : null,
+    revertedByName: row.revertedByName,
+    revertBlocked: row.revertBlocked,
+  };
+}
+
+/** Plain read, same reasoning as `listDuplicateCandidates` above. */
+export async function listPatientMerges(): Promise<PatientMergeListRowDto[]> {
+  const sessionUser = await requireAdminUser();
+  const rows = await listPatientMergesService(sessionUser.clinicId);
+  return rows.map(toPatientMergeListRowDto);
+}

@@ -639,6 +639,18 @@ export const updatePatientSchema = z.object({
 
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
 
+/** The action-level schema `app/actions/patients.ts`'s `updatePatient`
+ * actually validates against (`updatePatientSchema` + `patientId`) — lives
+ * here, not there, because a `"use server"` file may only export async
+ * functions in a production build (`next build` enforces this; `next dev`/
+ * `tsc` don't, which is how this schema ended up misplaced there in the
+ * first place). `PatientRecordTab.tsx`'s form binds `zodResolver` directly
+ * against this same instance, same triple-generic split every other
+ * schema in this file with a `FormInput`/`Input` pair already uses. */
+export const updatePatientActionSchema = updatePatientSchema.extend({ patientId: z.string().min(1) });
+export type UpdatePatientActionInput = z.infer<typeof updatePatientActionSchema>;
+export type UpdatePatientActionFormInput = z.input<typeof updatePatientActionSchema>;
+
 /* -------------------------------------------------------------------------
  * Task 3.1c — Patient list search params. Not RHF-bound, same
  * not-RHF-bound/`z.preprocess`-is-fine reasoning as `listLeadsSearchParamsSchema`

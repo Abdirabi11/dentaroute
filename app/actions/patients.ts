@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Patient } from "@prisma/client";
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
-import { listPatientsSearchParamsSchema, updatePatientSchema } from "@/lib/validation/crm";
+import { listPatientsSearchParamsSchema, updatePatientActionSchema } from "@/lib/validation/crm";
 import {
   getPatientById as getPatientByIdService,
   listPatientEnquiries as listPatientEnquiriesService,
@@ -108,15 +108,6 @@ export const getPatientById = createSafeAction(getPatientByIdSchema, requireSess
   if (!patient) throw new Error("Patient not found");
   return toPatientDto(patient);
 });
-
-/** Exported (type + schema) so `PatientRecordTab.tsx`'s form can bind
- * `zodResolver` directly against the exact shape `updatePatient` validates
- * — same triple-generic `useForm<Input, Context, Output>` split
- * `LeadInfoTab.tsx` already established, just against this action-level
- * schema (patientId + fields) rather than one purely from lib/validation. */
-export const updatePatientActionSchema = updatePatientSchema.extend({ patientId: z.string().min(1) });
-export type UpdatePatientActionInput = z.infer<typeof updatePatientActionSchema>;
-export type UpdatePatientActionFormInput = z.input<typeof updatePatientActionSchema>;
 
 export const updatePatient = createSafeAction(updatePatientActionSchema, requireSessionUser, async (parsed, user) => {
   const { patientId, ...input } = parsed;

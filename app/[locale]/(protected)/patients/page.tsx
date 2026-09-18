@@ -1,7 +1,9 @@
+import { requireSessionUser } from "@/lib/session";
 import { getCountrySettings } from "@/app/actions/definitions";
 import { listPatients } from "@/app/actions/patients";
 import { PatientFiltersBar } from "@/components/patients/PatientFiltersBar";
 import { PatientListTable } from "@/components/patients/PatientListTable";
+import { PatientsSectionTabs } from "@/components/patients/PatientsSectionTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +23,7 @@ interface PatientsPageProps {
  */
 export default async function PatientsPage({ searchParams }: PatientsPageProps) {
   const resolvedSearchParams = await searchParams;
+  const sessionUser = await requireSessionUser();
 
   const [{ rows, total }, countrySettings] = await Promise.all([listPatients(resolvedSearchParams), getCountrySettings()]);
 
@@ -34,6 +37,8 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
         <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
         <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Patients</h1>
       </div>
+
+      <PatientsSectionTabs active="list" showAdminTabs={sessionUser.role === "ADMIN"} />
 
       <PatientFiltersBar countries={countryOptions} />
       <PatientListTable rows={rows} total={total} page={page} perPage={perPage} />

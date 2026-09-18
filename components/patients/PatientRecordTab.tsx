@@ -4,13 +4,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { getData as getCountryData } from "country-list";
-import {
-  updatePatient,
-  updatePatientActionSchema,
-  type PatientDto,
-  type UpdatePatientActionFormInput,
-  type UpdatePatientActionInput,
-} from "@/app/actions/patients";
+import { updatePatient, type PatientDto } from "@/app/actions/patients";
+import { updatePatientActionSchema, type UpdatePatientActionFormInput, type UpdatePatientActionInput } from "@/lib/validation/crm";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.18em] text-slate-400";
 const FIELD_INPUT =
@@ -28,7 +23,7 @@ const COUNTRY_CODE_OPTIONS = getCountryData()
 
 /**
  * Task 3.1d, Tab 1 — the inline-edit Record form. Every field maps 1:1 to
- * `updatePatientActionSchema` (app/actions/patients.ts); submitting always
+ * `updatePatientActionSchema` (lib/validation/crm.ts); submitting always
  * recomputes `completeness` server-side (lib/services/patients.ts's
  * `updatePatient`), so this form never has to reason about that score
  * itself.
