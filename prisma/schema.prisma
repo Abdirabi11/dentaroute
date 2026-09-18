@@ -1153,8 +1153,11 @@ model ImportRecord {
   externalId String
 
   status       ImportRecordStatus
-  // The internal id it became, once resolved — null for
-  // SKIPPED_DUPLICATE/ERRORED.
+  // The internal id this record resolved to. For CREATED/UPDATED, the new
+  // Lead/Patient it became; for SKIPPED_DUPLICATE, the *existing* Patient it
+  // matched (so an Admin has something to open and review — see the
+  // importer's own "do not blindly overwrite" note); null only for ERRORED,
+  // which never resolves to any internal row.
   internalId   String?
   errorMessage String?
 

@@ -24,12 +24,13 @@ const NAV_LINK_KEYS = [
 
 // Labels come from `t(key)` (Navigation namespace) inside the component —
 // only the hrefs are stable module-level constants. Phase 2 Task 19 adds
-// "Reports" here alongside the existing admin-only "Team" link — same
-// UI-only convenience, not the real boundary (see this file's own note
-// below).
+// "Reports", Task 21 adds "Import", alongside the existing admin-only
+// "Team" link — same UI-only convenience, not the real boundary (see this
+// file's own note below).
 const ADMIN_NAV_LINKS = [
   { href: "/admin/users", key: "team" },
   { href: "/reports", key: "reports" },
+  { href: "/admin/import", key: "dataImport" },
 ] as const;
 
 /**

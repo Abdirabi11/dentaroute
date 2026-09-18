@@ -1001,28 +1001,35 @@ function normalizeName(value: string): string {
 const FUZZY_NAME_MATCH_RATIO = 0.2;
 const MAX_FUZZY_MATCHES = 5;
 
-/**
- * Finds candidate `Patient` rows this Lead might already be — the first
- * step of conversion, before an agent chooses CREATE or LINK. `exact` is an
- * OR of phone (E.164) and email (case-insensitive) equality, either of
- * which alone is a strong enough signal to surface as a near-certain match.
- * `fuzzy` is a name-only fallback (Levenshtein distance, in-memory —
- * `Patient.fullName` doesn't exist as a single indexable column, and
- * per-clinic patient counts are small enough that fetching every non-exact
- * row and scoring it here is the same "in-memory fetch + filter" precedent
- * `filterGoingCold` already established), scoped to whatever didn't already
- * match exactly so the same patient never appears in both lists.
- */
-export async function findPatientMatches(clinicId: string, leadId: string): Promise<PatientMatches> {
-  const lead = await prisma.lead.findUnique({
-    where: { id: leadId },
-    select: { clinicId: true, fullName: true, email: true, phoneE164: true },
-  });
-  if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+/** The subset of a Lead's identity `findPatientMatches`'s matching logic
+ * actually needs — factored out so Phase 2's importer (Task 20) can run the
+ * same matching engine against a raw external payload, which has no
+ * internal Lead row to look up yet. */
+export interface PatientMatchAttributes {
+  fullName: string | null;
+  email: string | null;
+  phoneE164: string | null;
+}
 
+/**
+ * Finds candidate `Patient` rows the given attributes might already be.
+ * `exact` is an OR of phone (E.164) and email (case-insensitive) equality,
+ * either of which alone is a strong enough signal to surface as a
+ * near-certain match. `fuzzy` is a name-only fallback (Levenshtein distance,
+ * in-memory — `Patient.fullName` doesn't exist as a single indexable
+ * column, and per-clinic patient counts are small enough that fetching
+ * every non-exact row and scoring it here is the same "in-memory fetch +
+ * filter" precedent `filterGoingCold` already established), scoped to
+ * whatever didn't already match exactly so the same patient never appears
+ * in both lists.
+ */
+export async function findPatientMatchesForAttributes(
+  clinicId: string,
+  attributes: PatientMatchAttributes,
+): Promise<PatientMatches> {
   const exactConditions: Prisma.PatientWhereInput[] = [];
-  if (lead.phoneE164) exactConditions.push({ phoneE164: lead.phoneE164 });
-  if (lead.email) exactConditions.push({ email: { equals: lead.email, mode: "insensitive" } });
+  if (attributes.phoneE164) exactConditions.push({ phoneE164: attributes.phoneE164 });
+  if (attributes.email) exactConditions.push({ email: { equals: attributes.email, mode: "insensitive" } });
 
   const exact =
     exactConditions.length > 0
@@ -1034,7 +1041,7 @@ export async function findPatientMatches(clinicId: string, leadId: string): Prom
   const exactIds = new Set(exact.map((patient) => patient.id));
 
   let fuzzy: PatientMatchCandidate[] = [];
-  const needle = lead.fullName ? normalizeName(lead.fullName) : "";
+  const needle = attributes.fullName ? normalizeName(attributes.fullName) : "";
   if (needle) {
     const candidates = await prisma.patient.findMany({
       where: { clinicId, deletedAt: null, id: { notIn: [...exactIds] } },
@@ -1055,6 +1062,26 @@ export async function findPatientMatches(clinicId: string, leadId: string): Prom
   }
 
   return { exact, fuzzy };
+}
+
+/**
+ * Finds candidate `Patient` rows this Lead might already be — the first
+ * step of conversion, before an agent chooses CREATE or LINK. Thin wrapper
+ * over `findPatientMatchesForAttributes`; see that function for the actual
+ * matching rules.
+ */
+export async function findPatientMatches(clinicId: string, leadId: string): Promise<PatientMatches> {
+  const lead = await prisma.lead.findUnique({
+    where: { id: leadId },
+    select: { clinicId: true, fullName: true, email: true, phoneE164: true },
+  });
+  if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+
+  return findPatientMatchesForAttributes(clinicId, {
+    fullName: lead.fullName,
+    email: lead.email,
+    phoneE164: lead.phoneE164,
+  });
 }
 
 /** Discriminated by `mode`, mirroring `lib/validation/crm.ts`'s
