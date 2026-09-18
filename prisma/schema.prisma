@@ -199,6 +199,10 @@ model Clinic {
   patientMerges       PatientMerge[]
   duplicateCandidates DuplicateCandidate[]
 
+  // Phase 3: Ad lead ingestion (Task 3.3a).
+  ingestedLeads IngestedLead[]
+  adAccounts    AdAccount[]
+
   @@map("clinics")
 }
 
@@ -731,17 +735,21 @@ model Lead {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  clinic     Clinic        @relation(fields: [clinicId], references: [id])
-  patient    Patient?      @relation(fields: [patientId], references: [id])
-  team       Team?         @relation(fields: [teamId], references: [id])
-  assignedTo User?         @relation(fields: [assignedToId], references: [id])
-  stage      Stage         @relation(fields: [stageId], references: [id])
-  source     Source        @relation(fields: [sourceId], references: [id])
-  services   LeadService[]
-  activities Activity[]
+  clinic      Clinic           @relation(fields: [clinicId], references: [id])
+  patient     Patient?         @relation(fields: [patientId], references: [id])
+  team        Team?            @relation(fields: [teamId], references: [id])
+  assignedTo  User?            @relation(fields: [assignedToId], references: [id])
+  stage       Stage            @relation(fields: [stageId], references: [id])
+  source      Source           @relation(fields: [sourceId], references: [id])
+  services    LeadService[]
+  activities  Activity[]
   // Phase 2: CRM Depth & Operations back-relations.
-  tasks      Task[]
-  tags       LeadTag[]
+  tasks       Task[]
+  tags        LeadTag[]
+  // Phase 3: Ad lead ingestion (Task 3.3a) — 1:1, `LeadAttribution.leadId`
+  // is itself that model's own `@id` (a shared-primary-key relation), not
+  // a separate foreign key column.
+  attribution LeadAttribution?
 
   @@unique([clinicId, phoneE164])
   @@index([clinicId, stageId, lastActivityAt])
@@ -1430,4 +1438,118 @@ model DuplicateCandidate {
   @@unique([clinicId, patientAId, patientBId])
   @@index([clinicId, status, score])
   @@map("duplicate_candidates")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Task 3.3a — Ad lead ingestion: schema only. Built as a generic pipeline
+ * with Meta as the first adapter (lib/ingestion/), so Google Ads, TikTok
+ * and the clinic's own web forms can reuse the same three models later.
+ * ----------------------------------------------------------------------
+ */
+
+enum IngestStatus {
+  RECEIVED
+  HYDRATING
+  CONVERTED
+  FAILED
+  DUPLICATE
+}
+
+/// Raw webhook payload, persisted before any parsing — plan-phase3.md
+/// §3.3's own rule: "marketers edit forms; field names change. You will
+/// want to re-parse history." `@@unique([channel, externalId])` (not
+/// `[clinicId, channel, externalId]`) makes a redelivered webhook harmless
+/// on its own: a provider's own lead id (`leadgen_id` for Meta) is already
+/// globally unique on its side, so retries dedupe correctly without a
+/// clinic in the key at all.
+model IngestedLead {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  channel    String
+  externalId String // leadgen_id — idempotency key
+
+  // Set once converted into a Lead (a later task — see lib/ingestion/
+  // meta-adapter.ts's own note on why hydration alone doesn't reach
+  // CONVERTED yet). Plain String, no `@relation`: same "audit pointer,
+  // not a traversed relation" convention `Patient.mergedIntoId` and
+  // `PatientMerge.survivorId` already established.
+  leadId String?
+
+  status    IngestStatus @default(RECEIVED)
+  attempts  Int          @default(0)
+  lastError String?
+
+  raw Json // persisted before parsing, always
+
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+
+  @@unique([channel, externalId])
+  @@index([clinicId, status, receivedAt])
+  @@map("ingested_leads")
+}
+
+/// Attribution, kept separate so `Lead` itself stays readable — plan-
+/// phase3.md §3.3's own reasoning. Shared-primary-key 1:1 with `Lead`
+/// (`leadId` is this model's own `@id`, not a separate foreign key column
+/// alongside its own generated id).
+model LeadAttribution {
+  leadId String @id
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  channel  String
+  platform String? // "fb" | "ig"
+
+  campaignId   String?
+  campaignName String?
+  adsetId      String?
+  adsetName    String?
+  adId         String?
+  adName       String?
+  formId       String?
+  formName     String?
+  isOrganic    Boolean @default(false)
+
+  /// Parsed segments from pipe-delimited campaign/ad names, e.g.
+  /// "PM | AVRUPADIS | LF | EN-EUROPE | ABDI | ABO | V1" (Task 3.3c —
+  /// nothing writes this yet).
+  parsed Json?
+
+  @@index([campaignId])
+  @@index([adId])
+  @@map("lead_attributions")
+}
+
+/// One row per connected ad account/page. `accessToken` is a long-lived
+/// page access token — plan-phase3.md §3.3's own note that it must be
+/// "encrypted at rest" is not yet implemented: nothing in Task 3.3a/3.3b
+/// writes a real row here (there's no "connect a Meta account" UI/action
+/// yet, only this schema and a read path in lib/ingestion/meta-adapter.ts),
+/// so there's no plaintext token in the database today to be at risk —
+/// but whichever task builds that write path MUST encrypt this column
+/// before it does, not treat this comment as already having done so.
+model AdAccount {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  channel    String
+  externalId String // page id / ad account id
+  name       String
+
+  accessToken    String
+  tokenExpiresAt DateTime?
+
+  defaultTeamId   String?
+  defaultAgentId  String?
+  defaultSourceId String?
+
+  lastLeadAt DateTime? // drives the heartbeat alarm (Task 3.3e)
+  isActive   Boolean   @default(true)
+
+  @@unique([clinicId, channel, externalId])
+  @@map("ad_accounts")
 }
