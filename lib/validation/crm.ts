@@ -638,3 +638,26 @@ export const updatePatientSchema = z.object({
 });
 
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;
+
+/* -------------------------------------------------------------------------
+ * Task 3.1c — Patient list search params. Not RHF-bound, same
+ * not-RHF-bound/`z.preprocess`-is-fine reasoning as `listLeadsSearchParamsSchema`
+ * above. `imported` is the one tri-state param here (unset/"true"/"false"
+ * all mean something different — see `PatientFilters.imported`'s own note
+ * in lib/services/patients.ts), so unlike the plain booleans below it can't
+ * just collapse "anything other than true" to `false`.
+ * ---------------------------------------------------------------------- */
+
+export const listPatientsSearchParamsSchema = z.object({
+  page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().optional()).default(1),
+  // 25/page, per plan-phase3.md §3.1's list spec — distinct from Leads'
+  // own 20/page default.
+  perPage: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().max(100).optional()).default(25),
+  search: optionalSearchParam(),
+  countryCode: optionalSearchParam(),
+  needsCompletion: z.preprocess((value) => value === "true", z.boolean()),
+  imported: z.preprocess(emptyStringToUndefined, z.enum(["true", "false"]).optional()).transform((value) => (value === undefined ? undefined : value === "true")),
+  hasUpcomingOperation: z.preprocess((value) => value === "true", z.boolean()),
+});
+
+export type ListPatientsSearchParams = z.infer<typeof listPatientsSearchParamsSchema>;

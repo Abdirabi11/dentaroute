@@ -4,8 +4,13 @@ import { z } from "zod";
 import type { Patient } from "@prisma/client";
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
-import { updatePatientSchema } from "@/lib/validation/crm";
-import { getPatientById as getPatientByIdService, updatePatient as updatePatientService } from "@/lib/services/patients";
+import { listPatientsSearchParamsSchema, updatePatientSchema } from "@/lib/validation/crm";
+import {
+  getPatientById as getPatientByIdService,
+  listPatients as listPatientsService,
+  updatePatient as updatePatientService,
+  type PatientListRow,
+} from "@/lib/services/patients";
 
 /* -------------------------------------------------------------------------
  * Phase 3 Task 3.1b — Patient Server Actions. `requireSessionUser`, not
@@ -105,3 +110,72 @@ export const updatePatient = createSafeAction(updatePatientActionSchema, require
   const patient = await updatePatientService(user.clinicId, user.id, patientId, input);
   return toPatientDto(patient);
 });
+
+/* -------------------------------------------------------------------------
+ * Task 3.1c — Patient list. Same shape as app/actions/leads.ts's own
+ * `listLeads`: a plain async function (not `createSafeAction`-wrapped —
+ * this reads the page's own `searchParams`, not a form submission with
+ * field-level errors to report), narrow row DTO, `viewAll` computed from
+ * the session and never trusted from the client.
+ * ---------------------------------------------------------------------- */
+
+export interface PatientListRowDto {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+  phoneE164: string | null;
+  phoneInvalid: boolean;
+  countryCode: string | null;
+  completeness: number;
+  importedFrom: string | null;
+  createdAt: string;
+}
+
+export interface ListPatientsResultDto {
+  rows: PatientListRowDto[];
+  total: number;
+}
+
+function toPatientListRowDto(patient: PatientListRow): PatientListRowDto {
+  return {
+    id: patient.id,
+    firstName: patient.firstName,
+    lastName: patient.lastName,
+    email: patient.email,
+    phone: patient.phone,
+    phoneE164: patient.phoneE164,
+    phoneInvalid: patient.phoneInvalid,
+    countryCode: patient.countryCode,
+    completeness: patient.completeness,
+    importedFrom: patient.importedFrom,
+    createdAt: patient.createdAt.toISOString(),
+  };
+}
+
+export async function listPatients(rawSearchParams: Record<string, string | string[] | undefined>): Promise<ListPatientsResultDto> {
+  const sessionUser = await requireSessionUser();
+
+  const flatParams = Object.fromEntries(
+    Object.entries(rawSearchParams).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]),
+  );
+  const parsed = listPatientsSearchParamsSchema.parse(flatParams);
+  const viewAll = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
+
+  const result = await listPatientsService({
+    clinicId: sessionUser.clinicId,
+    scope: { userId: sessionUser.id, viewAll },
+    filters: {
+      search: parsed.search,
+      countryCode: parsed.countryCode,
+      needsCompletion: parsed.needsCompletion,
+      imported: parsed.imported,
+      hasUpcomingOperation: parsed.hasUpcomingOperation,
+    },
+    page: parsed.page,
+    perPage: parsed.perPage,
+  });
+
+  return { rows: result.rows.map(toPatientListRowDto), total: result.total };
+}

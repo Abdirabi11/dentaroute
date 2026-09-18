@@ -1,14 +1,14 @@
-import type { Patient } from "@prisma/client";
+import type { Patient, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
 import type { UpdatePatientInput } from "@/lib/validation/crm";
 
 /* -------------------------------------------------------------------------
- * Phase 3 Task 3.1b — Patient module base service. `listPatients`,
- * `listPatientEnquiries`, and the media presign functions plan-phase3.md
- * §3.1 also lists are out of scope here — this task is schema + the
- * completeness score + the two reads/writes every later Patient task
- * builds on (`getPatientById`, `updatePatient`).
+ * Phase 3 Task 3.1b — Patient module base service. `listPatientEnquiries`
+ * and the media presign functions plan-phase3.md §3.1 also lists are out
+ * of scope here — this task is schema + the completeness score + the two
+ * reads/writes every later Patient task builds on (`getPatientById`,
+ * `updatePatient`). Task 3.1c adds `listPatients` itself, below.
  * ---------------------------------------------------------------------- */
 
 /** Just the fields the score actually reads — callers pass either a full
@@ -162,4 +162,148 @@ export async function updatePatient(
 
     return updated;
   });
+}
+
+/* -------------------------------------------------------------------------
+ * Task 3.1c — the patient list: search, filters, pagination.
+ * ---------------------------------------------------------------------- */
+
+export interface PatientFilters {
+  /** Matched against `firstName`/`lastName` (insensitive — there's no
+   * single `fullName` column on `Patient`, unlike `Lead`), `email`
+   * (insensitive), and `phoneE164`/`passportNo`/`externalId` (exact) — the
+   * plan's own "Global OR" search fields. */
+  search?: string;
+  countryCode?: string;
+  /** `completeness < 60` — mirrors plan-phase3.md §3.1's "needs completion"
+   * threshold exactly. */
+  needsCompletion?: boolean;
+  /** `true` -> `importedFrom` is set (a Phase 2 MedicalCRM row); `false` ->
+   * it's null (created natively). Omitted entirely means "don't filter". */
+  imported?: boolean;
+  hasUpcomingOperation?: boolean;
+}
+
+export interface ListPatientsScope {
+  userId: string;
+  /** Same `viewAllLeads`-or-ADMIN computation `listLeads`/`needsAttention`
+   * already use (lib/services/leads.ts) — Patients has no scope flag of its
+   * own, since patient visibility here is defined entirely in terms of
+   * Lead assignment (see the `leads.some` clause below), not a separate
+   * permission. */
+  viewAll: boolean;
+}
+
+export interface ListPatientsParams {
+  clinicId: string;
+  scope: ListPatientsScope;
+  filters: PatientFilters;
+  page: number;
+  perPage: number;
+}
+
+const PATIENT_LIST_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  phone: true,
+  phoneE164: true,
+  phoneInvalid: true,
+  countryCode: true,
+  completeness: true,
+  importedFrom: true,
+  createdAt: true,
+} as const;
+
+export type PatientListRow = Prisma.PatientGetPayload<{ select: typeof PATIENT_LIST_SELECT }>;
+
+export interface ListPatientsResult {
+  rows: PatientListRow[];
+  total: number;
+}
+
+/**
+ * Server-side filtered, paginated patient list — the same `findMany` +
+ * `count` shape as `lib/services/leads.ts`'s `listLeads`, so a 10k-row
+ * clinic never has more than one page (`perPage`, typically 25) of full
+ * rows in memory: every filter below, including `search`, folds into the
+ * Prisma `where` and is evaluated by Postgres, not fetched-then-filtered
+ * in Node the way `findPatientMatchesForAttributes`'s fuzzy pass is.
+ *
+ * `scope` is authoritative, exactly like `listLeads`'s own: when `viewAll`
+ * is false this doesn't take an `agentId`-style filter to narrow by (the
+ * plan gives Patients no such filter), it simply restricts to patients
+ * with at least one `Lead` assigned to the caller — a patient with zero
+ * leads (e.g. created directly, never through conversion) is invisible to
+ * a non-`viewAll` caller under this rule, matching "this userId is the
+ * assigned agent on at least one associated Lead" literally.
+ */
+export async function listPatients(params: ListPatientsParams): Promise<ListPatientsResult> {
+  const { clinicId, scope, filters, page, perPage } = params;
+  const now = new Date();
+
+  const where: Prisma.PatientWhereInput = { clinicId, deletedAt: null };
+  // Independent `OR` groups (search, and the upcoming-operation check below)
+  // can't both be assigned to `where.OR` — the second would silently
+  // overwrite the first — so each gets its own `where.AND` entry instead,
+  // same reasoning `listLeads` already documents for its own `andConditions`.
+  const andConditions: Prisma.PatientWhereInput[] = [];
+
+  if (!scope.viewAll) {
+    where.leads = { some: { assignedToId: scope.userId } };
+  }
+
+  if (filters.search) {
+    const search = filters.search;
+    andConditions.push({
+      OR: [
+        { firstName: { contains: search, mode: "insensitive" } },
+        { lastName: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phoneE164: search },
+        { passportNo: search },
+        { externalId: search },
+      ],
+    });
+  }
+
+  if (filters.countryCode) where.countryCode = filters.countryCode;
+  if (filters.needsCompletion) where.completeness = { lt: 60 };
+  if (filters.imported === true) where.importedFrom = { not: null };
+  if (filters.imported === false) where.importedFrom = null;
+
+  if (filters.hasUpcomingOperation) {
+    // `Operation` itself has no `scheduledAt` column — the plan's own
+    // wording assumes one, but the actual schedule lives on its
+    // `OperationFlight`/`OperationTransfer` children (each with their own
+    // `scheduledAt`). Mirrors `lib/services/operations.ts`'s own `listOperations`
+    // date-window filter (`where.OR = [{ flights: { some: { scheduledAt: window } } },
+    // { transfers: { some: { scheduledAt: window } } }]`) rather than
+    // inventing a different rule here.
+    andConditions.push({
+      operations: {
+        some: {
+          status: { in: ["SCHEDULED", "CONFIRMED"] },
+          deletedAt: null,
+          OR: [{ flights: { some: { scheduledAt: { gte: now } } } }, { transfers: { some: { scheduledAt: { gte: now } } } }],
+        },
+      },
+    });
+  }
+
+  if (andConditions.length > 0) where.AND = andConditions;
+
+  const [rows, total] = await Promise.all([
+    prisma.patient.findMany({
+      where,
+      select: PATIENT_LIST_SELECT,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * perPage,
+      take: perPage,
+    }),
+    prisma.patient.count({ where }),
+  ]);
+
+  return { rows, total };
 }

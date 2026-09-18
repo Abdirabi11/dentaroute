@@ -36,6 +36,7 @@ const intlMiddleware = createIntlMiddleware(routing);
 const PROTECTED_PATH_PREFIXES = [
   "/dashboard",
   "/leads",
+  "/patients",
   "/tasks",
   "/operations",
   "/create",
