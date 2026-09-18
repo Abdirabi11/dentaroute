@@ -588,3 +588,53 @@ export const listTasksSearchParamsSchema = z.object({
 });
 
 export type ListTasksSearchParams = z.infer<typeof listTasksSearchParamsSchema>;
+
+/* -------------------------------------------------------------------------
+ * Phase 3 Task 3.1b — Patient module: record edits. Deliberately not in
+ * lib/validation/patient-schema.ts — that file already exists and is the
+ * Offer Builder's own `patientFormSchema`/`procedureFormSchema` (its
+ * `PatientForm.tsx`/treatment-plan flow); reusing that name for this
+ * CRM-side schema would either collide or, worse, quietly entangle two
+ * schemas that need to stay independent. This lives in crm.ts instead,
+ * the task's other offered location.
+ *
+ * Every field is independently optional and every key Prisma's own
+ * `update()` sees with value `undefined` is left untouched, not cleared —
+ * `updatePatient` (lib/services/patients.ts) passes this schema's parsed
+ * output straight into `prisma.patient.update({ data })` with no extra
+ * "which keys were actually provided" bookkeeping, relying on that native
+ * behavior. There's deliberately no way to *clear* an already-set field
+ * back to null through this schema yet (`optionalTrimmedText()` et al.
+ * never produce `null`) — this task is the base service only; a real edit
+ * form (Task 3.1d) can decide that UX once it exists, rather than this
+ * foundational schema guessing at it now.
+ * ---------------------------------------------------------------------- */
+
+const optionalCountryCode = () =>
+  z
+    .string()
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim().toUpperCase();
+      return trimmed ? trimmed : undefined;
+    })
+    .refine((value) => value === undefined || /^[A-Z]{2}$/.test(value), "Enter a 2-letter country code");
+
+export const updatePatientSchema = z.object({
+  firstName: z.string().trim().min(1, "First name is required").optional(),
+  lastName: z.string().trim().min(1, "Last name is required").optional(),
+  email: z.email("Enter a valid email").optional().or(z.literal("")),
+  phone: optionalTrimmedText(),
+  passportNo: optionalTrimmedText(),
+  birthDate: optionalFormDate(),
+  nativeLang: optionalTrimmedText(),
+  contactLang: optionalTrimmedText(),
+  addressLine: optionalTrimmedText(),
+  zipCode: optionalTrimmedText(),
+  city: optionalTrimmedText(),
+  countryCode: optionalCountryCode(),
+  weightKg: optionalFormNumber(0, 500, "Enter a valid weight (0-500 kg)"),
+  heightCm: optionalFormNumber(0, 300, "Enter a valid height (0-300 cm)"),
+});
+
+export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;

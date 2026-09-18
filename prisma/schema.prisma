@@ -89,8 +89,10 @@ model User {
   createdOperations    Operation[]
   startedImportBatches ImportBatch[]
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  patientMedias    PatientMedia[]
+  patientDocuments PatientDocument[]
 
   @@index([clinicId])
   @@map("users")
@@ -186,10 +188,12 @@ model Clinic {
   apiKeys          ApiKey[]
 
   // Phase 2: CRM Depth & Operations back-relations.
-  tasks         Task[]
-  tags          Tag[]
-  operations    Operation[]
-  importBatches ImportBatch[]
+  tasks            Task[]
+  tags             Tag[]
+  operations       Operation[]
+  importBatches    ImportBatch[]
+  patientMedias    PatientMedia[]
+  patientDocuments PatientDocument[]
 
   @@map("clinics")
 }
@@ -224,6 +228,52 @@ model Patient {
   phoneE164    String?
   phoneInvalid Boolean @default(false)
 
+  // Phase 3: Patient module — identity/contact fields the Phase 2 import
+  // never had a home for. Deliberately separate from the pre-existing
+  // `dateOfBirth`/`countryOfResidence` above (the Offer Builder/PDF
+  // pipeline's own `PatientDetails` fields, lib/types.ts) rather than
+  // reusing or renaming them — those stay exactly as the PDF pipeline
+  // already relies on them; `birthDate`/`countryCode` are this module's
+  // own, more precisely typed columns (a real calendar date with no time
+  // component, an ISO-3166 alpha-2 code) for search/filtering/matching,
+  // not for the proposal document.
+  passportNo  String?
+  birthDate   DateTime? @db.Date
+  nativeLang  String? // BCP-47
+  contactLang String?
+  addressLine String?
+  zipCode     String?
+  city        String?
+  countryCode String?   @db.Char(2)
+
+  // Clinical intake — surgical relevance only (fitness for anesthesia,
+  // implant sizing), not the cosmetic/patient-reported `age` above.
+  weightKg Int?
+  heightCm Int?
+
+  /// 0-100, recomputed on every write by `lib/services/patients.ts`'s
+  /// `calculateCompleteness`. Drives the "needs completion" filter — most
+  /// imported rows start low, and nobody runs a one-time cleanup project.
+  completeness Int @default(0)
+
+  // Set by the Phase 2 importer (lib/services/import/importer.ts) — never
+  // by native, in-app patient creation. Distinguishes migrated rows from
+  // ones this CRM created itself, and `externalId` is what re-sync
+  // idempotency keys off (mirrors `ImportRecord.externalId`, though this
+  // is deliberately its own column, not a foreign key into that table —
+  // an import batch can be pruned long after the Patient row it created
+  // needs to stay resolvable).
+  importedFrom String? // "medicalcrm"
+  importedAt   DateTime?
+  externalId   String?
+
+  // Phase 3: Patient merge (Task 3.2). Set only on the *loser* row when a
+  // merge picks a different survivor — never deleted, so every historical
+  // reference (an old note, a stale bookmark) still resolves to something
+  // real instead of a dangling id.
+  mergedIntoId String?
+  mergedAt     DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -240,9 +290,19 @@ model Patient {
   leads          Lead[]
   // Phase 2: CRM Depth & Operations back-relation.
   operations     Operation[]
+  // Phase 3: Patient module back-relations. `answers` completes the
+  // relation `MedicalAnswer.patientId` (Phase 1) never had a Prisma side
+  // for — nothing wrote that column yet, so adding the other half here is
+  // purely additive, not a change to any existing query.
+  answers        MedicalAnswer[]
+  media          PatientMedia[]
+  documents      PatientDocument[]
 
   @@index([clinicId])
   @@index([clinicId, phoneE164])
+  @@index([clinicId, completeness])
+  @@index([clinicId, mergedIntoId])
+  @@index([clinicId, externalId])
   @@map("patients")
 }
 
@@ -335,10 +395,11 @@ model TreatmentPlan {
   // "restore" feature yet, only retained-but-hidden data for compliance.
   deletedAt DateTime?
 
-  visits     TreatmentVisit[]
-  planTeeth  PlanTooth[]
+  visits        TreatmentVisit[]
+  planTeeth     PlanTooth[]
   // Phase 2: CRM Depth & Operations back-relation.
-  operations Operation[]
+  operations    Operation[]
+  patientMedias PatientMedia[]
 
   @@index([clinicId])
   @@index([patientId])
@@ -773,9 +834,14 @@ model MedicalAnswer {
   value      String?
   detail     String?
 
+  // Phase 3: the other half of `Patient.answers` — `patientId` itself is
+  // unchanged (Phase 1), only the Prisma relation side was missing until
+  // now, since nothing had written this column yet.
+  patient  Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
   question MedicalQuestion @relation(fields: [questionId], references: [id])
 
   @@unique([patientId, questionId])
+  @@index([patientId])
   @@map("medical_answers")
 }
 
@@ -1173,4 +1239,93 @@ model ImportRecord {
   @@unique([externalId, entityType])
   @@index([importBatchId])
   @@map("import_records")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Phase 3 Task 3.1a — Patient module: clinical media and documents.
+ * `npx prisma format` auto-completed the back-relation arrays every new
+ * relation below needed on `User`/`Clinic`/`TreatmentPlan` (`patientMedias`,
+ * `patientDocuments`) — every relation in this schema needs both sides
+ * declared, same as `Operation.treatmentPlanId`'s own `TreatmentPlan.
+ * operations` back-array.
+ * ----------------------------------------------------------------------
+ */
+
+/// X-rays, intraoral photos, portraits, videos. Private bucket only —
+/// `storageKey` is an R2 object key, never a public URL (see plan-phase3.md
+/// §3.1's media delivery rules: every read is a presigned link, minted per
+/// request, with a short TTL).
+model PatientMedia {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  // Optional link to the treatment plan this was captured for — a media
+  // file can predate any plan (an intake X-ray taken before a coordinator
+  // has built one yet).
+  planId String?
+  plan   TreatmentPlan? @relation(fields: [planId], references: [id])
+
+  kind         MediaKind
+  view         String? // UPPER_ARCH, FRONT_BITE, ...
+  storageKey   String
+  thumbnailKey String?
+  mimeType     String
+  bytes        Int
+  width        Int?
+  height       Int?
+  capturedAt   DateTime?
+  caption      String?
+  includeInPdf Boolean   @default(false)
+  sortOrder    Int       @default(0)
+
+  uploadedById String
+  uploadedBy   User   @relation(fields: [uploadedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, kind, sortOrder])
+  @@index([clinicId, createdAt])
+  @@map("patient_media")
+}
+
+enum MediaKind {
+  PANORAMIC
+  CBCT
+  PERIAPICAL
+  INTRAORAL
+  PORTRAIT
+  BEFORE_AFTER
+  VIDEO
+  OTHER
+}
+
+/// Passports, consent forms, invoices. Separate from clinical media —
+/// `kind` stays a plain String (not an enum) rather than force a
+/// PASSPORT | CONSENT | INVOICE | OTHER vocabulary into a migration before
+/// this module even has an upload UI to populate it (Task 3.1e).
+model PatientDocument {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  kind       String // PASSPORT | CONSENT | INVOICE | OTHER
+  storageKey String
+  fileName   String
+  bytes      Int
+
+  uploadedById String
+  uploadedBy   User   @relation(fields: [uploadedById], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId, createdAt])
+  @@map("patient_documents")
 }
