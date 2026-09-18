@@ -848,6 +848,17 @@ model MedicalAnswer {
   patient  Patient         @relation(fields: [patientId], references: [id], onDelete: Cascade)
   question MedicalQuestion @relation(fields: [questionId], references: [id])
 
+  // Task 3.2c: this model had no timestamps at all before this migration —
+  // a real blocker for the merge transaction's own "if both patients
+  // answered the same question, keep the newest one" rule, which has
+  // nothing to compare without one. Both default (`now()`/`@updatedAt`),
+  // so this is purely additive: every pre-existing row backfills to the
+  // migration's own run time, which only matters if two *pre-existing*
+  // rows ever conflict in a merge — an edge case no worse than treating
+  // them as simultaneous.
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@unique([patientId, questionId])
   @@index([patientId])
   @@map("medical_answers")

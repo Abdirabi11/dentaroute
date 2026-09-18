@@ -1,5 +1,7 @@
-import type { DupStatus, Prisma } from "@prisma/client";
+import type { DupStatus, Patient, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { calculateCompleteness, type CompletenessInput } from "@/lib/services/patients";
+import type { PatientFieldChoices } from "@/lib/validation/merge-schema";
 
 /* -------------------------------------------------------------------------
  * Task 3.2b — the duplicate sweep. Scores every pair of active patients
@@ -267,5 +269,424 @@ export function listDuplicateCandidates(clinicId: string, status?: DupStatus): P
     where: { clinicId, ...(status ? { status } : {}) },
     select: DUPLICATE_CANDIDATE_SELECT,
     orderBy: { score: "desc" },
+  });
+}
+
+/* -------------------------------------------------------------------------
+ * Task 3.2c — the merge transaction, and its revert. "The most dangerous
+ * transaction in the CRM": a wrong merge joins two people's clinical
+ * records, so every step here favors an explicit, auditable, reversible
+ * write over a clever one.
+ * ---------------------------------------------------------------------- */
+
+// Exactly `lib/validation/merge-schema.ts`'s own field list — `phone`
+// stands in for `phone`/`phoneRaw`/`phoneE164`/`phoneInvalid` together,
+// moved as one atomic unit (never just the raw string alone, which would
+// leave `phoneE164` mismatched against it).
+interface MergeableScalarValues {
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  phone: string | null;
+  phoneRaw: string;
+  phoneE164: string | null;
+  phoneInvalid: boolean;
+  passportNo: string | null;
+  birthDate: Date | null;
+  nativeLang: string | null;
+  contactLang: string | null;
+  addressLine: string | null;
+  zipCode: string | null;
+  city: string | null;
+  countryCode: string | null;
+  weightKg: number | null;
+  heightCm: number | null;
+}
+
+type MergeableScalarUpdates = Partial<MergeableScalarValues>;
+
+/** Only ever reads from `loser` — the default for every field not named in
+ * `fieldChoices` is "keep the survivor's own value", which for a Prisma
+ * partial update just means "don't include this key at all", not "set it
+ * to the survivor's current value" (redundant, and racier under
+ * concurrent writes than simply not touching the column). */
+function buildScalarUpdates(fieldChoices: PatientFieldChoices, loser: Patient): MergeableScalarUpdates {
+  const updates: MergeableScalarUpdates = {};
+
+  if (fieldChoices.firstName === "merged") updates.firstName = loser.firstName;
+  if (fieldChoices.lastName === "merged") updates.lastName = loser.lastName;
+  if (fieldChoices.email === "merged") updates.email = loser.email;
+  if (fieldChoices.phone === "merged") {
+    updates.phone = loser.phone;
+    updates.phoneRaw = loser.phoneRaw;
+    updates.phoneE164 = loser.phoneE164;
+    updates.phoneInvalid = loser.phoneInvalid;
+  }
+  if (fieldChoices.passportNo === "merged") updates.passportNo = loser.passportNo;
+  if (fieldChoices.birthDate === "merged") updates.birthDate = loser.birthDate;
+  if (fieldChoices.nativeLang === "merged") updates.nativeLang = loser.nativeLang;
+  if (fieldChoices.contactLang === "merged") updates.contactLang = loser.contactLang;
+  if (fieldChoices.addressLine === "merged") updates.addressLine = loser.addressLine;
+  if (fieldChoices.zipCode === "merged") updates.zipCode = loser.zipCode;
+  if (fieldChoices.city === "merged") updates.city = loser.city;
+  if (fieldChoices.countryCode === "merged") updates.countryCode = loser.countryCode;
+  if (fieldChoices.weightKg === "merged") updates.weightKg = loser.weightKg;
+  if (fieldChoices.heightCm === "merged") updates.heightCm = loser.heightCm;
+
+  return updates;
+}
+
+/** `undefined` (key omitted from `updates`) means "unchanged from the
+ * survivor's current value"; `null` is a real, deliberately-chosen value
+ * (e.g. "the merged patient's email, which is empty") and must NOT fall
+ * back to the survivor's own value the way `??` would treat it — hence the
+ * explicit `!== undefined` checks instead of `??` throughout. */
+function mergedCompletenessInput(survivor: Patient, updates: MergeableScalarUpdates): CompletenessInput {
+  return {
+    firstName: updates.firstName !== undefined ? updates.firstName : survivor.firstName,
+    lastName: updates.lastName !== undefined ? updates.lastName : survivor.lastName,
+    phoneE164: updates.phoneE164 !== undefined ? updates.phoneE164 : survivor.phoneE164,
+    phoneInvalid: updates.phoneInvalid !== undefined ? updates.phoneInvalid : survivor.phoneInvalid,
+    birthDate: updates.birthDate !== undefined ? updates.birthDate : survivor.birthDate,
+    countryCode: updates.countryCode !== undefined ? updates.countryCode : survivor.countryCode,
+    email: updates.email !== undefined ? updates.email : survivor.email,
+    passportNo: updates.passportNo !== undefined ? updates.passportNo : survivor.passportNo,
+  };
+}
+
+const PATIENT_MERGE_INCLUDE = {
+  // Only ids: the merge never reads or changes anything about these rows
+  // beyond their `patientId` pointer, so nothing else needs fetching —
+  // each row's own full data stays exactly where it already lives, in its
+  // own table, completely untouched by this transaction.
+  leads: { select: { id: true } },
+  treatmentPlans: { select: { id: true } },
+  media: { select: { id: true } },
+  documents: { select: { id: true } },
+  operations: { select: { id: true } },
+  // Answers need more than an id: conflict resolution (below) compares
+  // `value`/`detail`/`updatedAt` directly.
+  answers: { select: { id: true, questionId: true, value: true, detail: true, updatedAt: true } },
+} as const;
+
+type PatientForMerge = Prisma.PatientGetPayload<{ include: typeof PATIENT_MERGE_INCLUDE }>;
+
+/** Captures this patient's full scalar row plus every related row's id
+ * (never the related rows' own fields — see `PATIENT_MERGE_INCLUDE`'s own
+ * note) into a JSON-safe plain object. Written for both sides into
+ * `PatientMerge.snapshot` — "store the exact state of both patients and
+ * their relations" — and read back by `revertMerge` for the survivor side
+ * specifically (the merged/loser side is stored for audit completeness;
+ * revert never needs to reconstruct the loser's own scalar fields, since
+ * the loser's row is never rewritten by the merge beyond `mergedIntoId`/
+ * `mergedAt`, which `revertMerge` clears directly rather than round-
+ * tripping through the snapshot). */
+function toSnapshotPatientState(patient: PatientForMerge) {
+  const { leads, treatmentPlans, media, documents, operations, answers, ...scalars } = patient;
+  return {
+    ...scalars,
+    relationIds: {
+      leads: leads.map((l) => l.id),
+      treatmentPlans: treatmentPlans.map((p) => p.id),
+      media: media.map((m) => m.id),
+      documents: documents.map((d) => d.id),
+      operations: operations.map((o) => o.id),
+      medicalAnswers: answers.map((a) => a.id),
+    },
+  };
+}
+
+/** The inverse of `toSnapshotPatientState`'s scalar half — reconstructs
+ * exactly the columns `buildScalarUpdates` can ever touch, for
+ * `revertMerge` to restore verbatim. `birthDate` is read back as an ISO
+ * string (Postgres's `Json` column has no Date type — `mergePatients`
+ * itself runs the object through `JSON.parse(JSON.stringify(...))` before
+ * writing it, which is exactly where a real `Date` became this string in
+ * the first place) and converted back to a real `Date` here; every other
+ * field round-trips through JSON unchanged. */
+function restoredScalarsFromSnapshot(survivorSnapshot: Record<string, unknown>): MergeableScalarValues {
+  return {
+    firstName: survivorSnapshot.firstName as string,
+    lastName: survivorSnapshot.lastName as string,
+    email: survivorSnapshot.email as string | null,
+    phone: survivorSnapshot.phone as string | null,
+    phoneRaw: survivorSnapshot.phoneRaw as string,
+    phoneE164: survivorSnapshot.phoneE164 as string | null,
+    phoneInvalid: survivorSnapshot.phoneInvalid as boolean,
+    passportNo: survivorSnapshot.passportNo as string | null,
+    birthDate: survivorSnapshot.birthDate ? new Date(survivorSnapshot.birthDate as string) : null,
+    nativeLang: survivorSnapshot.nativeLang as string | null,
+    contactLang: survivorSnapshot.contactLang as string | null,
+    addressLine: survivorSnapshot.addressLine as string | null,
+    zipCode: survivorSnapshot.zipCode as string | null,
+    city: survivorSnapshot.city as string | null,
+    countryCode: survivorSnapshot.countryCode as string | null,
+    weightKg: survivorSnapshot.weightKg as number | null,
+    heightCm: survivorSnapshot.heightCm as number | null,
+  };
+}
+
+interface MovedRelationIds {
+  leads: string[];
+  treatmentPlans: string[];
+  media: string[];
+  documents: string[];
+  operations: string[];
+  medicalAnswers: string[];
+}
+
+interface OverriddenMedicalAnswer {
+  questionId: string;
+  previousValue: string | null;
+  previousDetail: string | null;
+}
+
+interface StoredMergeSnapshot {
+  survivor: Record<string, unknown> & { relationIds: MovedRelationIds };
+  merged: Record<string, unknown> & { relationIds: MovedRelationIds };
+  moved: MovedRelationIds;
+  overriddenMedicalAnswers: OverriddenMedicalAnswer[];
+  fieldChoices: PatientFieldChoices;
+}
+
+export interface MergePatientsResult {
+  mergeId: string;
+}
+
+/**
+ * The merge transaction. `messages` (plan-phase3.md §3.4's WhatsApp
+ * `Message` model) isn't built yet — there's nothing to fetch or repoint
+ * until that model exists; extending this function's relation list is
+ * that task's own job once it lands, not a gap in this one. `operations`
+ * (Phase 2) *is* repointed here even though the plan's own §3.2 FK list
+ * omits it — leaving a patient's scheduled flights/transfers attached to
+ * the now-hidden loser would be a real data-integrity gap, not a
+ * deliberate scope boundary the way `messages` is.
+ */
+export async function mergePatients(
+  clinicId: string,
+  adminId: string,
+  survivorId: string,
+  mergedId: string,
+  fieldChoices: PatientFieldChoices,
+): Promise<MergePatientsResult> {
+  if (survivorId === mergedId) throw new Error("Cannot merge a patient into itself");
+
+  return prisma.$transaction(async (tx) => {
+    const [survivor, loser] = await Promise.all([
+      tx.patient.findUnique({ where: { id: survivorId }, include: PATIENT_MERGE_INCLUDE }),
+      tx.patient.findUnique({ where: { id: mergedId }, include: PATIENT_MERGE_INCLUDE }),
+    ]);
+    if (!survivor || survivor.clinicId !== clinicId || survivor.deletedAt) throw new Error("Survivor patient not found");
+    if (!loser || loser.clinicId !== clinicId || loser.deletedAt) throw new Error("Patient to merge not found");
+    if (survivor.mergedIntoId) throw new Error("The survivor has itself already been merged into another patient");
+    if (loser.mergedIntoId) throw new Error("This patient has already been merged");
+
+    // Pinned once and reused for every write below (`PatientMerge.createdAt`
+    // included) — `revertMerge`'s diff check compares this exact instant
+    // against both patients' `updatedAt`, so every row this transaction
+    // touches must agree on precisely the same timestamp, not whatever
+    // `@updatedAt`/`@default(now())` would independently generate per
+    // statement.
+    const now = new Date();
+
+    /* ---- Medical answers: resolve conflicts before repointing anything.
+     * A shared question's `[patientId, questionId]` unique constraint
+     * means the survivor's and loser's answers can never both end up
+     * under `survivorId` — the newer one's *value* wins on the survivor's
+     * existing row; the older one is left exactly where it is, still
+     * attached to the loser (never deleted), so it stays independently
+     * queryable, not just recoverable from this merge's own snapshot. */
+    const survivorAnswersByQuestion = new Map(survivor.answers.map((a) => [a.questionId, a]));
+    const overriddenAnswers: OverriddenMedicalAnswer[] = [];
+    const loserAnswerIdsToMove: string[] = [];
+
+    for (const loserAnswer of loser.answers) {
+      const survivorAnswer = survivorAnswersByQuestion.get(loserAnswer.questionId);
+      if (!survivorAnswer) {
+        loserAnswerIdsToMove.push(loserAnswer.id);
+        continue;
+      }
+      if (loserAnswer.updatedAt > survivorAnswer.updatedAt) {
+        overriddenAnswers.push({ questionId: loserAnswer.questionId, previousValue: survivorAnswer.value, previousDetail: survivorAnswer.detail });
+        await tx.medicalAnswer.update({
+          where: { id: survivorAnswer.id },
+          data: { value: loserAnswer.value, detail: loserAnswer.detail, updatedAt: now },
+        });
+      }
+      // Else the survivor's answer is already newer (or equal) — no
+      // action; the loser's answer for this question simply stays put.
+    }
+
+    if (loserAnswerIdsToMove.length > 0) {
+      await tx.medicalAnswer.updateMany({ where: { id: { in: loserAnswerIdsToMove } }, data: { patientId: survivorId } });
+    }
+
+    /* ---- Repoint every other relation from the loser to the survivor ---- */
+    const leadIds = loser.leads.map((l) => l.id);
+    const planIds = loser.treatmentPlans.map((p) => p.id);
+    const mediaIds = loser.media.map((m) => m.id);
+    const documentIds = loser.documents.map((d) => d.id);
+    const operationIds = loser.operations.map((o) => o.id);
+
+    await Promise.all([
+      leadIds.length ? tx.lead.updateMany({ where: { id: { in: leadIds }, clinicId }, data: { patientId: survivorId } }) : null,
+      planIds.length ? tx.treatmentPlan.updateMany({ where: { id: { in: planIds }, clinicId }, data: { patientId: survivorId } }) : null,
+      mediaIds.length ? tx.patientMedia.updateMany({ where: { id: { in: mediaIds }, clinicId }, data: { patientId: survivorId } }) : null,
+      documentIds.length ? tx.patientDocument.updateMany({ where: { id: { in: documentIds }, clinicId }, data: { patientId: survivorId } }) : null,
+      operationIds.length ? tx.operation.updateMany({ where: { id: { in: operationIds }, clinicId }, data: { patientId: survivorId } }) : null,
+    ]);
+
+    /* ---- Apply the admin's field choices and recompute completeness ---- */
+    const scalarUpdates = buildScalarUpdates(fieldChoices, loser);
+    const hasMedicalAnswers = survivor.answers.length > 0 || loserAnswerIdsToMove.length > 0;
+    const completeness = calculateCompleteness(mergedCompletenessInput(survivor, scalarUpdates), hasMedicalAnswers);
+
+    await tx.patient.update({
+      where: { id: survivorId },
+      data: { ...scalarUpdates, completeness, updatedAt: now },
+    });
+
+    /* ---- Mark the loser merged — the row itself is never deleted ---- */
+    await tx.patient.update({
+      where: { id: mergedId },
+      data: { mergedIntoId: survivorId, mergedAt: now, updatedAt: now },
+    });
+
+    /* ---- Snapshot, written before this function returns (not before the
+     * FKs above — Postgres only makes these writes visible to readers
+     * outside this transaction once it commits as a whole, so there's no
+     * window where a partial merge is observable either way; ordering
+     * here is for readability, not correctness) ---- */
+    const snapshot: StoredMergeSnapshot = {
+      survivor: toSnapshotPatientState(survivor),
+      merged: toSnapshotPatientState(loser),
+      moved: { leads: leadIds, treatmentPlans: planIds, media: mediaIds, documents: documentIds, operations: operationIds, medicalAnswers: loserAnswerIdsToMove },
+      overriddenMedicalAnswers: overriddenAnswers,
+      fieldChoices,
+    };
+
+    const merge = await tx.patientMerge.create({
+      data: {
+        clinicId,
+        survivorId,
+        mergedId,
+        performedById: adminId,
+        // `JSON.parse(JSON.stringify(...))` normalizes every `Date` in the
+        // snapshot to a plain ISO string first — Prisma's `Json` input has
+        // no Date type of its own, and passing one through unconverted
+        // throws rather than silently stringifying it.
+        snapshot: JSON.parse(JSON.stringify(snapshot)) as Prisma.InputJsonValue,
+        createdAt: now,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: { userId: adminId, clinicId, action: "MERGED", entityType: "Patient", entityId: survivorId, details: { mergedId, mergeId: merge.id } },
+    });
+
+    return { mergeId: merge.id };
+  });
+}
+
+/**
+ * Reverts a merge — restores the survivor's pre-merge scalar fields,
+ * un-merges the loser, and repoints every relation `mergePatients` moved
+ * back to exactly where it came from, using the `moved` id lists recorded
+ * in the snapshot rather than "everything currently pointing at the
+ * survivor" (which could include rows created legitimately *after* the
+ * merge, that must never be swept back onto the loser).
+ *
+ * Blocked entirely if either patient has been edited since the merge
+ * (plan-phase3.md §3.2's own rule) — a partial, best-effort revert onto
+ * data that has since moved on would be worse than refusing outright.
+ */
+export async function revertMerge(clinicId: string, adminId: string, mergeId: string): Promise<void> {
+  return prisma.$transaction(async (tx) => {
+    const merge = await tx.patientMerge.findUnique({ where: { id: mergeId } });
+    if (!merge || merge.clinicId !== clinicId) throw new Error("Merge record not found");
+    if (merge.revertedAt) throw new Error("This merge has already been reverted");
+
+    const [survivor, loser] = await Promise.all([
+      tx.patient.findUnique({ where: { id: merge.survivorId } }),
+      tx.patient.findUnique({ where: { id: merge.mergedId } }),
+    ]);
+    if (!survivor || survivor.clinicId !== clinicId) throw new Error("Survivor patient not found");
+    if (!loser || loser.clinicId !== clinicId) throw new Error("Merged patient not found");
+
+    if (survivor.updatedAt.getTime() !== merge.createdAt.getTime() || loser.updatedAt.getTime() !== merge.createdAt.getTime()) {
+      throw new Error("Cannot revert: one or both patients have been modified since this merge");
+    }
+
+    const snapshot = merge.snapshot as unknown as StoredMergeSnapshot;
+    const now = new Date();
+
+    /* ---- Restore the survivor's pre-merge fields, recomputed completeness ---- */
+    const restoredScalars = restoredScalarsFromSnapshot(snapshot.survivor);
+    const hasMedicalAnswers = snapshot.survivor.relationIds.medicalAnswers.length > 0;
+    const completeness = calculateCompleteness(
+      {
+        firstName: restoredScalars.firstName,
+        lastName: restoredScalars.lastName,
+        phoneE164: restoredScalars.phoneE164,
+        phoneInvalid: restoredScalars.phoneInvalid,
+        birthDate: restoredScalars.birthDate,
+        countryCode: restoredScalars.countryCode,
+        email: restoredScalars.email,
+        passportNo: restoredScalars.passportNo,
+      },
+      hasMedicalAnswers,
+    );
+
+    await tx.patient.update({
+      where: { id: merge.survivorId },
+      data: { ...restoredScalars, completeness, updatedAt: now },
+    });
+
+    /* ---- Un-merge the loser ---- */
+    await tx.patient.update({
+      where: { id: merge.mergedId },
+      data: { mergedIntoId: null, mergedAt: null, updatedAt: now },
+    });
+
+    /* ---- Repoint every relation back to the loser ---- */
+    const { moved } = snapshot;
+    await Promise.all([
+      moved.leads.length ? tx.lead.updateMany({ where: { id: { in: moved.leads }, clinicId }, data: { patientId: merge.mergedId } }) : null,
+      moved.treatmentPlans.length
+        ? tx.treatmentPlan.updateMany({ where: { id: { in: moved.treatmentPlans }, clinicId }, data: { patientId: merge.mergedId } })
+        : null,
+      moved.media.length ? tx.patientMedia.updateMany({ where: { id: { in: moved.media }, clinicId }, data: { patientId: merge.mergedId } }) : null,
+      moved.documents.length
+        ? tx.patientDocument.updateMany({ where: { id: { in: moved.documents }, clinicId }, data: { patientId: merge.mergedId } })
+        : null,
+      moved.operations.length
+        ? tx.operation.updateMany({ where: { id: { in: moved.operations }, clinicId }, data: { patientId: merge.mergedId } })
+        : null,
+      moved.medicalAnswers.length
+        ? tx.medicalAnswer.updateMany({ where: { id: { in: moved.medicalAnswers } }, data: { patientId: merge.mergedId } })
+        : null,
+    ]);
+
+    /* ---- Undo medical-answer overrides on the survivor ---- */
+    for (const override of snapshot.overriddenMedicalAnswers) {
+      await tx.medicalAnswer.updateMany({
+        where: { patientId: merge.survivorId, questionId: override.questionId },
+        data: { value: override.previousValue, detail: override.previousDetail, updatedAt: now },
+      });
+    }
+
+    await tx.patientMerge.update({ where: { id: mergeId }, data: { revertedAt: now, revertedById: adminId } });
+
+    await tx.auditLog.create({
+      data: {
+        userId: adminId,
+        clinicId,
+        action: "MERGE_REVERTED",
+        entityType: "Patient",
+        entityId: merge.survivorId,
+        details: { mergeId, mergedId: merge.mergedId },
+      },
+    });
   });
 }

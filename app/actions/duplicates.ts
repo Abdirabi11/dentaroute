@@ -3,8 +3,11 @@
 import { z } from "zod";
 import { requireAdminUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
+import { mergePatientsSchema, revertMergeSchema } from "@/lib/validation/merge-schema";
 import {
   listDuplicateCandidates as listDuplicateCandidatesService,
+  mergePatients as mergePatientsService,
+  revertMerge as revertMergeService,
   runDuplicateSweep as runDuplicateSweepService,
   type DuplicateCandidateRow,
 } from "@/lib/services/duplicates";
@@ -66,3 +69,18 @@ export async function listDuplicateCandidates(status?: "PENDING" | "MERGED" | "D
   const rows = await listDuplicateCandidatesService(sessionUser.clinicId, status);
   return rows.map(toDuplicateCandidateDto);
 }
+
+/* -------------------------------------------------------------------------
+ * Task 3.2c — Merge/revert Server Actions. `requireAdminUser`, matching
+ * this task's own CRITICAL instruction and plan-phase3.md §3.2's "ADMIN-
+ * only. Merging clinical records is not an agent action."
+ * ---------------------------------------------------------------------- */
+
+export const mergePatients = createSafeAction(mergePatientsSchema, requireAdminUser, async (input, user) => {
+  return mergePatientsService(user.clinicId, user.id, input.survivorId, input.mergedId, input.fieldChoices);
+});
+
+export const revertMerge = createSafeAction(revertMergeSchema, requireAdminUser, async ({ mergeId }, user) => {
+  await revertMergeService(user.clinicId, user.id, mergeId);
+  return { mergeId };
+});
