@@ -307,3 +307,91 @@ export async function listPatients(params: ListPatientsParams): Promise<ListPati
 
   return { rows, total };
 }
+
+/* -------------------------------------------------------------------------
+ * Task 3.1d — Patient detail tabs: enquiry history, treatment plans, and
+ * medical answers. Each is its own narrow read (not folded into
+ * `getPatientById`) so that function's contract — a plain `Patient` row
+ * plus its `VIEWED` audit side effect, Task 3.1b's own scope — stays
+ * unchanged for `updatePatient`'s existing callers, and each tab only
+ * fetches the relations it actually renders.
+ * ---------------------------------------------------------------------- */
+
+const PATIENT_ENQUIRY_SELECT = {
+  id: true,
+  createdAt: true,
+  source: { select: { name: true } },
+  assignedTo: { select: { name: true, email: true } },
+  stage: { select: { name: true, color: true, kind: true } },
+} as const;
+
+export type PatientEnquiryRow = Prisma.LeadGetPayload<{ select: typeof PATIENT_ENQUIRY_SELECT }>;
+
+/**
+ * Every `Lead` ever linked to this patient, newest first — plan-phase3.md
+ * §3.1's "this is the tab that earns the module": a coordinator about to
+ * quote wants to know this is the third time someone has asked. `Lead` is
+ * `clinicId`-scoped directly (unlike `MedicalAnswer` below), so the
+ * `clinicId` in this `where` is enough on its own to keep a wrong-clinic
+ * `patientId` from ever returning another clinic's leads — no separate
+ * ownership check needed first.
+ */
+export function listPatientEnquiries(clinicId: string, patientId: string): Promise<PatientEnquiryRow[]> {
+  return prisma.lead.findMany({
+    where: { clinicId, patientId },
+    select: PATIENT_ENQUIRY_SELECT,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+const PATIENT_TREATMENT_PLAN_SELECT = {
+  id: true,
+  title: true,
+  status: true,
+  currency: true,
+  totalMinor: true,
+  createdAt: true,
+  validUntil: true,
+} as const;
+
+export type PatientTreatmentPlanRow = Prisma.TreatmentPlanGetPayload<{ select: typeof PATIENT_TREATMENT_PLAN_SELECT }>;
+
+/** Excludes soft-deleted plans (`deletedAt: null`) — same discipline every
+ * other treatment-plan read in this app already applies (see
+ * `TreatmentPlan.deletedAt`'s own SEC-07 note). */
+export function listPatientTreatmentPlans(clinicId: string, patientId: string): Promise<PatientTreatmentPlanRow[]> {
+  return prisma.treatmentPlan.findMany({
+    where: { clinicId, patientId, deletedAt: null },
+    select: PATIENT_TREATMENT_PLAN_SELECT,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+const PATIENT_MEDICAL_ANSWER_SELECT = {
+  id: true,
+  value: true,
+  detail: true,
+  question: { select: { textEn: true, isCritical: true, answerType: true } },
+} as const;
+
+export type PatientMedicalAnswerRow = Prisma.MedicalAnswerGetPayload<{ select: typeof PATIENT_MEDICAL_ANSWER_SELECT }>;
+
+/**
+ * `MedicalAnswer` carries no `clinicId` of its own (unlike `Lead`/
+ * `TreatmentPlan` above) — ownership is enforced through the `patient`
+ * relation instead (`patient: { clinicId }`), same as how
+ * `getPatientById`/`updatePatient` verify a fetched row's `clinicId`
+ * before trusting it, just expressed as a `where` clause instead of a
+ * post-fetch check since this reads through a relation with no row of its
+ * own to check first. Ordered by the question's own `sortOrder` (the
+ * clinic's configured questionnaire order — Definitions > Medical
+ * Questions), not creation time, so this reads the same top-to-bottom as
+ * the questionnaire itself was presented.
+ */
+export function listPatientMedicalAnswers(clinicId: string, patientId: string): Promise<PatientMedicalAnswerRow[]> {
+  return prisma.medicalAnswer.findMany({
+    where: { patientId, patient: { clinicId } },
+    select: PATIENT_MEDICAL_ANSWER_SELECT,
+    orderBy: { question: { sortOrder: "asc" } },
+  });
+}

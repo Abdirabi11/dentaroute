@@ -7,9 +7,15 @@ import { createSafeAction } from "@/lib/safe-action";
 import { listPatientsSearchParamsSchema, updatePatientSchema } from "@/lib/validation/crm";
 import {
   getPatientById as getPatientByIdService,
+  listPatientEnquiries as listPatientEnquiriesService,
+  listPatientMedicalAnswers as listPatientMedicalAnswersService,
   listPatients as listPatientsService,
+  listPatientTreatmentPlans as listPatientTreatmentPlansService,
   updatePatient as updatePatientService,
+  type PatientEnquiryRow,
   type PatientListRow,
+  type PatientMedicalAnswerRow,
+  type PatientTreatmentPlanRow,
 } from "@/lib/services/patients";
 
 /* -------------------------------------------------------------------------
@@ -103,7 +109,14 @@ export const getPatientById = createSafeAction(getPatientByIdSchema, requireSess
   return toPatientDto(patient);
 });
 
-const updatePatientActionSchema = updatePatientSchema.extend({ patientId: z.string().min(1) });
+/** Exported (type + schema) so `PatientRecordTab.tsx`'s form can bind
+ * `zodResolver` directly against the exact shape `updatePatient` validates
+ * — same triple-generic `useForm<Input, Context, Output>` split
+ * `LeadInfoTab.tsx` already established, just against this action-level
+ * schema (patientId + fields) rather than one purely from lib/validation. */
+export const updatePatientActionSchema = updatePatientSchema.extend({ patientId: z.string().min(1) });
+export type UpdatePatientActionInput = z.infer<typeof updatePatientActionSchema>;
+export type UpdatePatientActionFormInput = z.input<typeof updatePatientActionSchema>;
 
 export const updatePatient = createSafeAction(updatePatientActionSchema, requireSessionUser, async (parsed, user) => {
   const { patientId, ...input } = parsed;
@@ -178,4 +191,90 @@ export async function listPatients(rawSearchParams: Record<string, string | stri
   });
 
   return { rows: result.rows.map(toPatientListRowDto), total: result.total };
+}
+
+/* -------------------------------------------------------------------------
+ * Task 3.1d — Patient detail tabs. Plain reads, not `createSafeAction`-
+ * wrapped — same reasoning as `app/actions/leads.ts`'s `getLeadById`: these
+ * are page-load fetches, not form submissions with field-level errors to
+ * report. Each is scoped to `sessionUser.clinicId` inside its service
+ * function, never trusting a client-supplied clinic.
+ * ---------------------------------------------------------------------- */
+
+export interface PatientEnquiryDto {
+  id: string;
+  createdAt: string;
+  source: { name: string };
+  assignedTo: { name: string | null; email: string | null } | null;
+  stage: { name: string; color: string; kind: string };
+}
+
+function toPatientEnquiryDto(lead: PatientEnquiryRow): PatientEnquiryDto {
+  return {
+    id: lead.id,
+    createdAt: lead.createdAt.toISOString(),
+    source: { name: lead.source.name },
+    assignedTo: lead.assignedTo ? { name: lead.assignedTo.name, email: lead.assignedTo.email } : null,
+    stage: { name: lead.stage.name, color: lead.stage.color, kind: lead.stage.kind },
+  };
+}
+
+export async function listPatientEnquiries(patientId: string): Promise<PatientEnquiryDto[]> {
+  const sessionUser = await requireSessionUser();
+  const leads = await listPatientEnquiriesService(sessionUser.clinicId, patientId);
+  return leads.map(toPatientEnquiryDto);
+}
+
+export interface PatientTreatmentPlanDto {
+  id: string;
+  title: string;
+  status: string;
+  currency: string;
+  totalMinor: number;
+  createdAt: string;
+  validUntil: string | null;
+}
+
+function toPatientTreatmentPlanDto(plan: PatientTreatmentPlanRow): PatientTreatmentPlanDto {
+  return {
+    id: plan.id,
+    title: plan.title,
+    status: plan.status,
+    currency: plan.currency,
+    totalMinor: plan.totalMinor,
+    createdAt: plan.createdAt.toISOString(),
+    validUntil: plan.validUntil ? plan.validUntil.toISOString() : null,
+  };
+}
+
+export async function listPatientTreatmentPlans(patientId: string): Promise<PatientTreatmentPlanDto[]> {
+  const sessionUser = await requireSessionUser();
+  const plans = await listPatientTreatmentPlansService(sessionUser.clinicId, patientId);
+  return plans.map(toPatientTreatmentPlanDto);
+}
+
+export interface PatientMedicalAnswerDto {
+  id: string;
+  value: string | null;
+  detail: string | null;
+  question: { textEn: string; isCritical: boolean; answerType: string };
+}
+
+function toPatientMedicalAnswerDto(answer: PatientMedicalAnswerRow): PatientMedicalAnswerDto {
+  return {
+    id: answer.id,
+    value: answer.value,
+    detail: answer.detail,
+    question: {
+      textEn: answer.question.textEn,
+      isCritical: answer.question.isCritical,
+      answerType: answer.question.answerType,
+    },
+  };
+}
+
+export async function listPatientMedicalAnswers(patientId: string): Promise<PatientMedicalAnswerDto[]> {
+  const sessionUser = await requireSessionUser();
+  const answers = await listPatientMedicalAnswersService(sessionUser.clinicId, patientId);
+  return answers.map(toPatientMedicalAnswerDto);
 }
