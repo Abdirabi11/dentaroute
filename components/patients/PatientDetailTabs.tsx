@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { PatientDto, PatientEnquiryDto, PatientMedicalAnswerDto, PatientTreatmentPlanDto } from "@/app/actions/patients";
 import { PatientRecordTab } from "./PatientRecordTab";
@@ -7,8 +8,12 @@ import { PatientEnquiriesTab } from "./PatientEnquiriesTab";
 import { PatientPlansTab } from "./PatientPlansTab";
 import { PatientMedicalTab } from "./PatientMedicalTab";
 
-// Media (Task 3.1e) isn't built yet — this task's own Step 3 preamble
-// scopes these 4 tabs and defers Media explicitly.
+// The first 4 tabs swap already-loaded content client-side (no re-fetch —
+// see this component's own note below); Media (Task 3.1e) is a genuinely
+// separate route (plan-phase3.md §3.1's own Pages list:
+// `/patients/[id]/media`), with its own dropzone and presigned-read grid,
+// so it's rendered as a real `<Link>` in the strip below instead of a 5th
+// entry here.
 const TABS = [
   { id: "record", label: "Record" },
   { id: "enquiries", label: "Enquiry History" },
@@ -62,6 +67,12 @@ export function PatientDetailTabs({ patient, enquiries, plans, medicalAnswers }:
             {tab.label}
           </button>
         ))}
+        <Link
+          href={`/patients/${patient.id}/media`}
+          className="-mb-px border-b-2 border-transparent px-4 py-2.5 text-sm font-bold text-slate-400 transition hover:text-navy-800"
+        >
+          Media
+        </Link>
       </div>
 
       {activeTab === "record" ? <PatientRecordTab patient={patient} /> : null}
