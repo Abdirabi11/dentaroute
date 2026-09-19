@@ -2,7 +2,18 @@ import type { Gender, Lead, Patient, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
 import { getClinicTodayBoundaries } from "@/lib/datetime";
+import { triggerCapiForWonLead } from "@/lib/ingestion/meta-capi";
 import type { CreateLeadInput, PatientConversionInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
+
+/** Fires the Meta Conversions API trigger (Task 3.3f) without letting a
+ * failure there fail the stage-change/conversion it rides on — a lead's own
+ * stage/patient record is the source of truth, and must commit whether or
+ * not this side-reporting call succeeds. */
+function notifyCapiOfWonLead(clinicId: string, leadId: string): void {
+  void triggerCapiForWonLead(clinicId, leadId).catch((err) => {
+    console.error(`[meta-capi] failed to trigger for lead ${leadId}:`, err);
+  });
+}
 
 /**
  * Validates every clinic-scoped reference in a `createLead` input actually
@@ -110,17 +121,17 @@ export async function updateLeadStage(
   leadId: string,
   stageId: string,
 ): Promise<Lead> {
-  return prisma.$transaction(async (tx) => {
+  const { lead, becameWon } = await prisma.$transaction(async (tx) => {
     const existingLead = await tx.lead.findUnique({
       where: { id: leadId },
-      select: { clinicId: true, stageId: true },
+      select: { clinicId: true, stageId: true, stage: { select: { kind: true } } },
     });
     if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
 
-    const stage = await tx.stage.findUnique({ where: { id: stageId }, select: { clinicId: true } });
+    const stage = await tx.stage.findUnique({ where: { id: stageId }, select: { clinicId: true, kind: true } });
     if (!stage || stage.clinicId !== clinicId) throw new Error("Stage not found");
 
-    const lead = await tx.lead.update({
+    const updatedLead = await tx.lead.update({
       where: { id: leadId },
       data: {
         stageId,
@@ -139,8 +150,16 @@ export async function updateLeadStage(
       },
     });
 
-    return lead;
+    // Task 3.3f — only on the transition *into* WON, not every subsequent
+    // move between WON-kind stages (a clinic can define more than one, e.g.
+    // "Won – Implant"/"Won – Ortho"), so a lead already reported doesn't
+    // fire a second Purchase event just for being re-filed.
+    return { lead: updatedLead, becameWon: stage.kind === "WON" && existingLead.stage.kind !== "WON" };
   });
+
+  if (becameWon) notifyCapiOfWonLead(clinicId, leadId);
+
+  return lead;
 }
 
 /* -------------------------------------------------------------------------
@@ -1151,7 +1170,7 @@ export async function convertLead(
   leadId: string,
   target: ConvertLeadTarget,
 ): Promise<{ patientId: string }> {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const lead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true, patientId: true } });
     if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
     if (lead.patientId) throw new Error("This lead has already been converted");
@@ -1214,4 +1233,12 @@ export async function convertLead(
 
     return { patientId: patient.id };
   });
+
+  // convertLead always lands the lead on a WON-kind stage (`wonStage`
+  // above) — unlike updateLeadStage, there's no "already was WON" case to
+  // guard against, since a lead can only convert once (`lead.patientId`
+  // already being set fails the transaction before reaching here).
+  notifyCapiOfWonLead(clinicId, leadId);
+
+  return result;
 }
