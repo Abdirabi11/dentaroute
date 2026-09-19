@@ -94,6 +94,12 @@ model User {
   patientMedias    PatientMedia[]
   patientDocuments PatientDocument[]
 
+  // Phase 3: WhatsApp Audit Archive (Task 3.4a) — `conversations` is the
+  // assigned agent (`Conversation.agentId`); `messages` is the sender of an
+  // OUTBOUND message sent through this app (`Message.authorAgentId`).
+  conversations Conversation[]
+  messages      Message[]
+
   @@index([clinicId])
   @@map("users")
 }
@@ -203,6 +209,10 @@ model Clinic {
   ingestedLeads IngestedLead[]
   adAccounts    AdAccount[]
 
+  // Phase 3: WhatsApp Audit Archive (Task 3.4a).
+  conversations Conversation[]
+  messages      Message[]
+
   @@map("clinics")
 }
 
@@ -309,6 +319,8 @@ model Patient {
   // `DuplicateCandidate` has two foreign keys onto this same model.
   duplicateCandidatesAsA DuplicateCandidate[] @relation("DuplicateCandidateA")
   duplicateCandidatesAsB DuplicateCandidate[] @relation("DuplicateCandidateB")
+  // Phase 3: WhatsApp Audit Archive (Task 3.4a) back-relation.
+  conversations          Conversation[]
 
   @@index([clinicId])
   @@index([clinicId, phoneE164])
@@ -744,21 +756,23 @@ model Lead {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  clinic      Clinic           @relation(fields: [clinicId], references: [id])
-  patient     Patient?         @relation(fields: [patientId], references: [id])
-  team        Team?            @relation(fields: [teamId], references: [id])
-  assignedTo  User?            @relation(fields: [assignedToId], references: [id])
-  stage       Stage            @relation(fields: [stageId], references: [id])
-  source      Source           @relation(fields: [sourceId], references: [id])
-  services    LeadService[]
-  activities  Activity[]
+  clinic        Clinic           @relation(fields: [clinicId], references: [id])
+  patient       Patient?         @relation(fields: [patientId], references: [id])
+  team          Team?            @relation(fields: [teamId], references: [id])
+  assignedTo    User?            @relation(fields: [assignedToId], references: [id])
+  stage         Stage            @relation(fields: [stageId], references: [id])
+  source        Source           @relation(fields: [sourceId], references: [id])
+  services      LeadService[]
+  activities    Activity[]
   // Phase 2: CRM Depth & Operations back-relations.
-  tasks       Task[]
-  tags        LeadTag[]
+  tasks         Task[]
+  tags          LeadTag[]
   // Phase 3: Ad lead ingestion (Task 3.3a) — 1:1, `LeadAttribution.leadId`
   // is itself that model's own `@id` (a shared-primary-key relation), not
   // a separate foreign key column.
-  attribution LeadAttribution?
+  attribution   LeadAttribution?
+  // Phase 3: WhatsApp Audit Archive (Task 3.4a) back-relation.
+  conversations Conversation[]
 
   @@unique([clinicId, phoneE164])
   @@index([clinicId, stageId, lastActivityAt])
@@ -1561,4 +1575,101 @@ model AdAccount {
 
   @@unique([clinicId, channel, externalId])
   @@map("ad_accounts")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Task 3.4a — WhatsApp Audit Archive: schema only. `Conversation` is a
+ * thread with a provider (Wazzup); `Message` is one turn in it.
+ * Channel-agnostic like Task 3.3a's own ingestion models — `channel`
+ * defaults to "whatsapp" but nothing here hardcodes it, so a future SMS/
+ * Instagram DM provider can reuse the same two models.
+ * ----------------------------------------------------------------------
+ */
+
+enum Direction {
+  INBOUND
+  OUTBOUND
+}
+
+/// One row per provider chat thread. `leadId`/`patientId` are both
+/// nullable and independently settable — Task 3.4b's own phone-matching
+/// rule tries `Patient` first, then `Lead`, and leaves both `null` rather
+/// than drop an inbound message when neither matches (plan's own "nothing
+/// dropped" requirement). Unlike `Lead.attribution`, this is a plain
+/// foreign key on each side, not a shared-primary-key 1:1 — one Lead or
+/// Patient can reasonably have more than one WhatsApp thread over time
+/// (e.g. a new chat after an old provider-side conversation window closes).
+model Conversation {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  channel    String @default("whatsapp")
+  externalId String // provider chat id
+
+  contactPhone String
+
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id])
+
+  patientId String?
+  patient   Patient? @relation(fields: [patientId], references: [id])
+
+  agentId String?
+  agent   User?   @relation(fields: [agentId], references: [id])
+
+  lastMessageAt DateTime?
+  messageCount  Int       @default(0)
+
+  messages Message[]
+
+  @@unique([clinicId, channel, externalId])
+  @@index([lastMessageAt])
+  @@index([leadId])
+  @@index([patientId])
+  @@map("conversations")
+}
+
+/// One row per inbound/outbound WhatsApp message. `body`/`raw` carry real
+/// message content and MUST NEVER reach error reporting — see the Sentry
+/// `beforeSend` scrubber (Task 3.4a Step 4) that redacts both keys before
+/// any event leaves the server.
+model Message {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  externalId String // provider message id
+
+  direction Direction
+
+  // Set only for an OUTBOUND message sent by a clinic staff member through
+  // this app — null for INBOUND (the contact has no User row) and for an
+  // OUTBOUND message sent directly from the provider's own app/dashboard,
+  // outside this pipeline.
+  authorAgentId String?
+  authorAgent   User?   @relation(fields: [authorAgentId], references: [id])
+
+  body String? @db.Text
+
+  // Task 3.4b — attachment copy is mocked for this task: a media URL in
+  // the webhook payload becomes a placeholder `mediaKey`, not a real
+  // object-store copy (see lib/ingestion/wazzup-processor.ts's own note).
+  mediaKey  String?
+  mediaMime String?
+
+  sentAt      DateTime
+  deliveredAt DateTime?
+  readAt      DateTime?
+
+  raw Json // persisted before parsing, same "re-parse history later" rule Task 3.3a's own IngestedLead.raw already established.
+
+  @@unique([clinicId, externalId])
+  @@index([conversationId, sentAt])
+  @@index([clinicId, authorAgentId, sentAt])
+  @@map("messages")
 }
