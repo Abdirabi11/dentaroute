@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { PatientDto, PatientEnquiryDto, PatientMedicalAnswerDto, PatientTreatmentPlanDto } from "@/app/actions/patients";
+import type { ConversationListRowDto } from "@/app/actions/messages";
 import { PatientRecordTab } from "./PatientRecordTab";
 import { PatientEnquiriesTab } from "./PatientEnquiriesTab";
 import { PatientPlansTab } from "./PatientPlansTab";
 import { PatientMedicalTab } from "./PatientMedicalTab";
+import { PatientMessagesTab } from "./PatientMessagesTab";
 
 // The first 4 tabs swap already-loaded content client-side (no re-fetch —
 // see this component's own note below); Media (Task 3.1e) is a genuinely
@@ -19,6 +21,10 @@ const TABS = [
   { id: "enquiries", label: "Enquiry History" },
   { id: "plans", label: "Treatment Plans" },
   { id: "medical", label: "Medical" },
+  // Task 3.4c — metadata-only list is preloaded like every other tab here;
+  // the transcript itself is fetched on demand (PatientMessagesTab's own
+  // note explains why).
+  { id: "messages", label: "Messages" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -32,12 +38,13 @@ interface PatientDetailTabsProps {
   enquiries: PatientEnquiryDto[];
   plans: PatientTreatmentPlanDto[];
   medicalAnswers: PatientMedicalAnswerDto[];
+  conversations: ConversationListRowDto[];
 }
 
 /** URL-driven (`?tab=`) — same reasoning as components/leads/LeadDetailTabs.tsx:
  * a URL param makes a given tab shareable/refreshable. Defaults to
  * "record". */
-export function PatientDetailTabs({ patient, enquiries, plans, medicalAnswers }: PatientDetailTabsProps) {
+export function PatientDetailTabs({ patient, enquiries, plans, medicalAnswers, conversations }: PatientDetailTabsProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -79,6 +86,7 @@ export function PatientDetailTabs({ patient, enquiries, plans, medicalAnswers }:
       {activeTab === "enquiries" ? <PatientEnquiriesTab enquiries={enquiries} /> : null}
       {activeTab === "plans" ? <PatientPlansTab patientId={patient.id} plans={plans} /> : null}
       {activeTab === "medical" ? <PatientMedicalTab answers={medicalAnswers} /> : null}
+      {activeTab === "messages" ? <PatientMessagesTab conversations={conversations} /> : null}
     </div>
   );
 }

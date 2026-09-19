@@ -32,6 +32,8 @@ const ADMIN_NAV_LINKS = [
   { href: "/admin/users", key: "team" },
   { href: "/reports", key: "reports" },
   { href: "/admin/import", key: "dataImport" },
+  // Task 3.4c — WhatsApp Audit Archive.
+  { href: "/admin/messages", key: "whatsappAudit" },
 ] as const;
 
 /**
