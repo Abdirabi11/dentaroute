@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { prisma } from "@/lib/db";
+import { processHydratedLead } from "./processor";
 import type { LeadIngestionAdapter, NormalizedLead } from "./types";
 
 /* -------------------------------------------------------------------------
@@ -229,16 +230,12 @@ export const metaAdapter = new MetaAdapter();
  * app/api/ingest/meta/route.ts's own note on why `after` over a bare
  * `void` call).
  *
- * Deliberately stops at hydration + logging: turning a `NormalizedLead`
- * into an actual `Lead` row — find-or-create by phone, write
- * `LeadAttribution`, route via `AdAccount.defaultTeamId`/`defaultAgentId`/
- * `defaultSourceId` — is plan-phase3.md §3.3's own later pipeline stage,
- * not something this task's Step 3/4 list asks for. Marking `status:
- * CONVERTED` here would claim a Lead exists when none does; on success
- * this leaves `status: HYDRATING` (hydration genuinely completed, but the
- * row is intentionally left for whichever task builds that next stage to
- * pick up and carry to `CONVERTED`) and only ever writes `FAILED` for a
- * real error.
+ * Hydrates via the adapter, then hands the result to
+ * `processHydratedLead` (lib/ingestion/processor.ts, Task 3.3c) to
+ * actually become a `Lead` — that function owns the `CONVERTED` transition
+ * (and the routing/attribution/qualifying-answer logic behind it); this
+ * function's own job is just "run the two stages and record which one
+ * failed if either did."
  */
 export async function hydrateMetaLead(ingestedLeadId: string, externalId: string, accountRef: string): Promise<void> {
   await prisma.ingestedLead.update({
@@ -257,14 +254,25 @@ export async function hydrateMetaLead(ingestedLeadId: string, externalId: string
     return;
   }
 
-  // TODO(Task 3.3b/3.3c): find-or-create the Lead, write LeadAttribution,
-  // route via the AdAccount's defaults. `normalized` has everything that
-  // next stage needs; nothing here discards it — logged for now so a
-  // structural smoke test can observe hydration actually ran end to end.
-  console.log(`[meta ingestion] hydrated leadgen_id=${externalId}`, normalized);
+  const adAccount = await prisma.adAccount.findFirst({ where: { channel: "meta", externalId: accountRef, isActive: true } });
+  if (!adAccount) {
+    // Hydration itself already re-verified this and would have thrown —
+    // reaching here would mean the AdAccount was deactivated in the
+    // narrow window between that check and this one. Treated as a normal
+    // hydration failure, not a crash.
+    await prisma.ingestedLead.update({
+      where: { id: ingestedLeadId },
+      data: { status: "FAILED", lastError: `AdAccount for page_id=${accountRef} is no longer active`, processedAt: new Date() },
+    });
+    return;
+  }
 
-  await prisma.ingestedLead.update({
-    where: { id: ingestedLeadId },
-    data: { processedAt: new Date() },
-  });
+  try {
+    await processHydratedLead(adAccount.clinicId, adAccount.id, ingestedLeadId, normalized);
+  } catch (err) {
+    await prisma.ingestedLead.update({
+      where: { id: ingestedLeadId },
+      data: { status: "FAILED", lastError: err instanceof Error ? err.message : "Unknown processing error", processedAt: new Date() },
+    });
+  }
 }

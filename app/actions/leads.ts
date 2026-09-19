@@ -142,6 +142,7 @@ export async function listLeads(rawSearchParams: Record<string, string | string[
       neverContacted: parsed.neverContacted,
       goingCold: parsed.goingCold,
       awaitingDecision: parsed.awaitingDecision,
+      priorityLeads: parsed.priorityLeads,
     },
     scope: { userId: sessionUser.id, viewAll },
   });
@@ -379,6 +380,7 @@ export interface NeedsAttentionQueuesDto {
   awaitingDecision: NeedsAttentionBucketDto;
   upcomingOperations: NeedsAttentionBucketDto;
   needsCleanup: NeedsAttentionBucketDto;
+  priorityLeads: NeedsAttentionBucketDto;
   tasksDueToday: TaskAttentionBucketDto;
   tasksOverdue: TaskAttentionBucketDto;
 }
@@ -416,7 +418,7 @@ function toTaskAttentionBucketDto(bucket: TaskAttentionBucket): TaskAttentionBuc
 }
 
 /**
- * The 7 follow-up queues for the Needs Attention dashboard (5 Lead-based,
+ * The 8 follow-up queues for the Needs Attention dashboard (6 Lead-based,
  * plus Phase 2 Task 16's 2 Task-based ones). `viewAll` computed the same
  * way `listLeads`/`listTasks` already compute it — an ADMIN, or anyone
  * with `viewAllLeads` set, sees every clinic member's leads/tasks;
@@ -434,6 +436,7 @@ export async function getNeedsAttention(): Promise<NeedsAttentionQueuesDto> {
     awaitingDecision: toAttentionBucketDto(queues.awaitingDecision),
     upcomingOperations: toAttentionBucketDto(queues.upcomingOperations),
     needsCleanup: toAttentionBucketDto(queues.needsCleanup),
+    priorityLeads: toAttentionBucketDto(queues.priorityLeads),
     tasksDueToday: toTaskAttentionBucketDto(queues.tasksDueToday),
     tasksOverdue: toTaskAttentionBucketDto(queues.tasksOverdue),
   };

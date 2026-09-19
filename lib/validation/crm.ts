@@ -556,6 +556,8 @@ export const listLeadsSearchParamsSchema = z.object({
   neverContacted: z.preprocess((value) => value === "true", z.boolean()),
   goingCold: z.preprocess((value) => value === "true", z.boolean()),
   awaitingDecision: z.preprocess((value) => value === "true", z.boolean()),
+  // Task 3.3d — mirrors `needsAttention`'s own `priorityLeads` bucket.
+  priorityLeads: z.preprocess((value) => value === "true", z.boolean()),
 });
 
 export type ListLeadsSearchParams = z.infer<typeof listLeadsSearchParamsSchema>;

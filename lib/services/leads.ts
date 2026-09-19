@@ -217,6 +217,9 @@ export interface NeedsAttentionQueues {
   awaitingDecision: NeedsAttentionBucket;
   upcomingOperations: NeedsAttentionBucket;
   needsCleanup: NeedsAttentionBucket;
+  /** Task 3.3d — `urgency: "as_soon_as_possible"` + `hasXray: true` +
+   * still in a `NEW`-kind stage: an ad lead ready to quote today. */
+  priorityLeads: NeedsAttentionBucket;
   tasksDueToday: TaskAttentionBucket;
   tasksOverdue: TaskAttentionBucket;
 }
@@ -276,7 +279,7 @@ function toAttentionPreviewRow(row: {
 }
 
 /**
- * Seven independent follow-up queues for a clinic's CRM dashboard (five
+ * Eight independent follow-up queues for a clinic's CRM dashboard (six
  * Lead-based, plus Phase 2 Task 16's two Task-based ones). Each returns a
  * `count` (the full matching total) and a `preview` (the top-5 most urgent
  * rows) — the full row set for any bucket is what `listLeads`'s own
@@ -349,6 +352,19 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope, cl
     ...scopeWhere,
     stage: { kind: "ACTIVE", staleAfterDays: { not: null } },
   };
+  // Task 3.3d — ad leads that answered both qualifying questions the way
+  // the plan's own acceptance criteria names exactly: ready to quote
+  // today, not merely "new." `stage.kind: "NEW"` matters here (unlike
+  // `neverContacted`'s own similar check, this one doesn't also require
+  // `lastActivityAt: null`) — a priority lead an agent already glanced at
+  // but hasn't moved off NEW yet still belongs at the top of the queue.
+  const priorityLeadsWhere: Prisma.LeadWhereInput = {
+    clinicId,
+    ...scopeWhere,
+    urgency: "as_soon_as_possible",
+    hasXray: true,
+    stage: { kind: "NEW" },
+  };
 
   const [
     neverContactedCount,
@@ -360,6 +376,8 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope, cl
     needsCleanupCount,
     needsCleanupPreview,
     goingColdCandidates,
+    priorityLeadsCount,
+    priorityLeadsPreview,
     tasksDueTodayCount,
     tasksDueTodayPreview,
     tasksOverdueCount,
@@ -395,6 +413,8 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope, cl
         stage: { select: { name: true, staleAfterDays: true } },
       },
     }),
+    prisma.lead.count({ where: priorityLeadsWhere }),
+    prisma.lead.findMany({ where: priorityLeadsWhere, orderBy: { createdAt: "asc" }, take: PREVIEW_TAKE, select: ATTENTION_PREVIEW_SELECT }),
     prisma.task.count({ where: tasksDueTodayWhere }),
     prisma.task.findMany({
       where: tasksDueTodayWhere,
@@ -442,6 +462,7 @@ export async function needsAttention(clinicId: string, scope: ListLeadsScope, cl
     awaitingDecision: { count: awaitingDecisionCount, preview: awaitingDecisionPreview },
     upcomingOperations: { count: upcomingOperationsCount, preview: upcomingOperationsPreview },
     needsCleanup: { count: needsCleanupCount, preview: needsCleanupPreview },
+    priorityLeads: { count: priorityLeadsCount, preview: priorityLeadsPreview },
     tasksDueToday: { count: tasksDueTodayCount, preview: tasksDueTodayPreview.map(toTaskAttentionPreviewRow) },
     tasksOverdue: { count: tasksOverdueCount, preview: tasksOverduePreview.map(toTaskAttentionPreviewRow) },
   };
@@ -533,6 +554,9 @@ export interface LeadFilters {
   neverContacted?: boolean;
   awaitingDecision?: boolean;
   goingCold?: boolean;
+  /** Task 3.3d — mirrors `needsAttention`'s own `priorityLeads` bucket,
+   * same "View All" contract as the three filters above. */
+  priorityLeads?: boolean;
 }
 
 export interface ListLeadsScope {
@@ -628,6 +652,12 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
     const cutoff = new Date(now.getTime() - AWAITING_DECISION_STALE_DAYS * DAY_MS);
     andConditions.push({ stage: { kind: "ACTIVE", name: { contains: AWAITING_DECISION_STAGE_NAME_HINT, mode: "insensitive" } } });
     andConditions.push({ OR: [{ lastActivityAt: { lte: cutoff } }, { lastActivityAt: null, createdAt: { lte: cutoff } }] });
+  }
+
+  if (filters.priorityLeads) {
+    where.urgency = "as_soon_as_possible";
+    where.hasXray = true;
+    andConditions.push({ stage: { kind: "NEW" } });
   }
 
   if (andConditions.length > 0) {

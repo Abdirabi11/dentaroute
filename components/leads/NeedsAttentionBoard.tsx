@@ -121,104 +121,152 @@ const TASK_BUCKETS: TaskBucketConfig[] = [
 export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsAttentionQueuesDto; clinicTimezone: string }) {
   const locale = useLocale();
   const formatter = clinicFormatter({ timezone: clinicTimezone }, locale);
+  const priority = queues.priorityLeads;
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      {BUCKETS.map((bucket) => {
-        const data = queues[bucket.key];
-
-        return (
-          <div key={bucket.key} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="m-0 text-base font-extrabold text-navy-800">{bucket.title}</h2>
-                <p className="m-0 mt-0.5 text-xs text-slate-400">{bucket.description}</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-navy-800 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{data.count}</span>
+    <div className="flex flex-col gap-5">
+      {/* Task 3.3d — rendered outside/above the regular grid (not just another `BUCKETS` entry) so it reads as genuinely
+          more urgent than the other five — an ad lead that's both urgent and X-ray-ready is a same-day-quote
+          opportunity, not just another follow-up. */}
+      <div className="flex flex-col gap-3 rounded-3xl border-2 border-red-300 bg-red-50 p-5 shadow-card">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-white">Priority</span>
+              <h2 className="m-0 text-base font-extrabold text-red-800">Ready to Quote Today</h2>
             </div>
+            <p className="m-0 mt-0.5 text-xs text-red-700/80">Urgent + has an X-ray on file — the strongest same-day conversion signal.</p>
+          </div>
+          <span className="shrink-0 rounded-full bg-red-600 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{priority.count}</span>
+        </div>
 
-            {data.preview.length === 0 ? (
-              <p className="text-sm text-slate-400">{bucket.emptyMessage}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {data.preview.map((row) => {
-                  const dateValue = row[bucket.dateField];
-                  return (
-                    <li key={row.id}>
+        {priority.preview.length === 0 ? (
+          <p className="text-sm text-red-700/70">No urgent, X-ray-ready leads right now.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {priority.preview.map((row) => (
+              <li key={row.id}>
+                <Link
+                  href={`/leads/${row.id}`}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-white px-3 py-2 transition hover:border-red-400"
+                >
+                  <span className="truncate text-sm font-semibold text-navy-800">{row.fullName || row.phoneRaw}</span>
+                  <span title="Captured" className="shrink-0 text-xs text-slate-400 tabular-nums">
+                    {formatter.format(new Date(row.createdAt))}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {priority.count > 0 ? (
+          <Link
+            href="/leads?view=all&priorityLeads=true"
+            className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-red-700 underline transition hover:text-red-900"
+          >
+            View all {priority.count} &rarr;
+          </Link>
+        ) : null}
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {BUCKETS.map((bucket) => {
+          const data = queues[bucket.key];
+
+          return (
+            <div key={bucket.key} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="m-0 text-base font-extrabold text-navy-800">{bucket.title}</h2>
+                  <p className="m-0 mt-0.5 text-xs text-slate-400">{bucket.description}</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-navy-800 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{data.count}</span>
+              </div>
+
+              {data.preview.length === 0 ? (
+                <p className="text-sm text-slate-400">{bucket.emptyMessage}</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {data.preview.map((row) => {
+                    const dateValue = row[bucket.dateField];
+                    return (
+                      <li key={row.id}>
+                        <Link
+                          href={`/leads/${row.id}`}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 transition hover:border-navy-800/20 hover:bg-navy-50"
+                        >
+                          <span className="truncate text-sm font-semibold text-navy-800">{row.fullName || row.phoneRaw}</span>
+                          <span title={bucket.dateLabel} className="shrink-0 text-xs text-slate-400 tabular-nums">
+                            {dateValue ? formatter.format(new Date(dateValue)) : "—"}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {data.count > 0 ? (
+                <Link
+                  href={`/leads?view=all&${bucket.buildViewAllQuery()}`}
+                  className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
+                >
+                  View all {data.count} &rarr;
+                </Link>
+              ) : null}
+            </div>
+          );
+        })}
+
+        {TASK_BUCKETS.map((bucket) => {
+          const data: TaskAttentionBucketDto = queues[bucket.key];
+
+          return (
+            <div key={bucket.key} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="m-0 text-base font-extrabold text-navy-800">{bucket.title}</h2>
+                  <p className="m-0 mt-0.5 text-xs text-slate-400">{bucket.description}</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-navy-800 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{data.count}</span>
+              </div>
+
+              {data.preview.length === 0 ? (
+                <p className="text-sm text-slate-400">{bucket.emptyMessage}</p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {data.preview.map((task) => (
+                    <li key={task.id}>
                       <Link
-                        href={`/leads/${row.id}`}
+                        href={`/leads/${task.leadId}?tab=tasks`}
                         className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 transition hover:border-navy-800/20 hover:bg-navy-50"
                       >
-                        <span className="truncate text-sm font-semibold text-navy-800">{row.fullName || row.phoneRaw}</span>
+                        <span className="flex min-w-0 flex-col">
+                          <span className="truncate text-sm font-semibold text-navy-800">{task.title}</span>
+                          <span className="truncate text-xs text-slate-400">{task.leadFullName || task.leadPhoneRaw}</span>
+                        </span>
                         <span title={bucket.dateLabel} className="shrink-0 text-xs text-slate-400 tabular-nums">
-                          {dateValue ? formatter.format(new Date(dateValue)) : "—"}
+                          {formatter.format(new Date(task.dueAt))}
                         </span>
                       </Link>
                     </li>
-                  );
-                })}
-              </ul>
-            )}
+                  ))}
+                </ul>
+              )}
 
-            {data.count > 0 ? (
-              <Link
-                href={`/leads?view=all&${bucket.buildViewAllQuery()}`}
-                className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
-              >
-                View all {data.count} &rarr;
-              </Link>
-            ) : null}
-          </div>
-        );
-      })}
-
-      {TASK_BUCKETS.map((bucket) => {
-        const data: TaskAttentionBucketDto = queues[bucket.key];
-
-        return (
-          <div key={bucket.key} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="m-0 text-base font-extrabold text-navy-800">{bucket.title}</h2>
-                <p className="m-0 mt-0.5 text-xs text-slate-400">{bucket.description}</p>
-              </div>
-              <span className="shrink-0 rounded-full bg-navy-800 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{data.count}</span>
+              {data.count > 0 ? (
+                <Link
+                  href={`/tasks?view=all&${bucket.viewAllQuery}`}
+                  className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
+                >
+                  View all {data.count} &rarr;
+                </Link>
+              ) : null}
             </div>
-
-            {data.preview.length === 0 ? (
-              <p className="text-sm text-slate-400">{bucket.emptyMessage}</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {data.preview.map((task) => (
-                  <li key={task.id}>
-                    <Link
-                      href={`/leads/${task.leadId}?tab=tasks`}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-slate-100 px-3 py-2 transition hover:border-navy-800/20 hover:bg-navy-50"
-                    >
-                      <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-semibold text-navy-800">{task.title}</span>
-                        <span className="truncate text-xs text-slate-400">{task.leadFullName || task.leadPhoneRaw}</span>
-                      </span>
-                      <span title={bucket.dateLabel} className="shrink-0 text-xs text-slate-400 tabular-nums">
-                        {formatter.format(new Date(task.dueAt))}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {data.count > 0 ? (
-              <Link
-                href={`/tasks?view=all&${bucket.viewAllQuery}`}
-                className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
-              >
-                View all {data.count} &rarr;
-              </Link>
-            ) : null}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

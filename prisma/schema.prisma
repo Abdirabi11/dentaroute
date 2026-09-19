@@ -732,6 +732,15 @@ model Lead {
   lastActivityAt DateTime?
   touchCount     Int       @default(0)
 
+  // Task 3.3d — qualifying answers promoted out of an ingested ad lead's
+  // raw `field_data` (lib/ingestion/processor.ts's own `extractQualifyingAnswers`).
+  // Free-text/nullable, not enums: only ever set by the ingestion pipeline
+  // today, and a manually-created Lead (LeadCreateForm.tsx) has no
+  // equivalent form fields to populate them from.
+  treatmentInterest String? // e.g. "i_am_not_sure_which_treatment_i_need"
+  urgency           String? // e.g. "as_soon_as_possible"
+  hasXray           Boolean?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
