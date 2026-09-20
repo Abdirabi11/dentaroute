@@ -17,18 +17,17 @@ export const dynamic = "force-dynamic";
 // that same single-currency assumption for display.
 const DISPLAY_CURRENCY = "GBP" as const;
 
-const KPI_CARD =
-  "flex flex-col gap-2 rounded-4xl bg-white p-6 shadow-card";
-const KPI_LABEL = "text-[11px] font-bold uppercase tracking-[.18em] text-slate-400";
-const KPI_VALUE = "text-3xl font-extrabold tracking-[-.02em] text-navy-800";
+const KPI_CARD = "flex flex-col gap-2 rounded-4xl bg-white p-6 shadow-card dark:bg-card dark:shadow-none dark:ring-1 dark:ring-border";
+const KPI_LABEL = "text-[11px] font-bold uppercase tracking-[.18em] text-slate-400 dark:text-muted-foreground";
+const KPI_VALUE = "text-3xl font-extrabold tracking-[-.02em] text-navy-800 dark:text-foreground";
+const CHART_CARD = "rounded-4xl bg-white p-6 shadow-card sm:p-8 dark:bg-card dark:shadow-none dark:ring-1 dark:ring-border";
+const CHART_TITLE = "m-0 text-xs font-bold uppercase tracking-[.2em] text-navy-800 dark:text-foreground";
+const CHART_CAPTION = "m-0 text-sm text-slate-500 dark:text-muted-foreground";
 
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   const isAdmin = session?.user?.role === "ADMIN";
   const t = await getTranslations("Dashboard");
-  // The empty-state link reuses the exact same "Create Offer" label as the
-  // main nav, rather than its own Dashboard-namespaced copy of the string.
-  const tNav = await getTranslations("Navigation");
 
   const analytics = await getClinicAnalytics();
   const acceptedRate = analytics.totalPlans > 0 ? Math.round((analytics.acceptedCount / analytics.totalPlans) * 100) : 0;
@@ -40,8 +39,8 @@ export default async function DashboardPage() {
           <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">
             {t("kicker", { clinicName: analytics.clinicName ?? "Clinic" })}
           </span>
-          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
-          <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">
+          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800 dark:text-foreground">{t("title")}</h1>
+          <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty] dark:text-muted-foreground">
             {isAdmin ? t("subtitleAdmin") : t("subtitleAgent")}
           </p>
         </div>
@@ -54,12 +53,12 @@ export default async function DashboardPage() {
       </div>
 
       {analytics.totalPlans === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-          <span className="text-sm font-semibold text-slate-500">{t("emptyState.title")}</span>
-          <span className="text-xs text-slate-400">
+        <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-border dark:bg-card">
+          <span className="text-sm font-semibold text-slate-500 dark:text-muted-foreground">{t("emptyState.title")}</span>
+          <span className="text-xs text-slate-400 dark:text-muted-foreground">
             {t("emptyState.bodyPrefix")}
-            <Link href="/create" className="font-semibold text-navy-800 underline">
-              {tNav("create")}
+            <Link href="/create" className="font-semibold text-navy-800 underline dark:text-foreground">
+              {t("createOffer")}
             </Link>
             {t("emptyState.bodySuffix")}
           </span>
@@ -82,38 +81,40 @@ export default async function DashboardPage() {
             <div className={KPI_CARD}>
               <span className={KPI_LABEL}>{t("kpi.acceptedRate")}</span>
               <span className={KPI_VALUE}>
-                {acceptedRate}%<span className="ml-2 text-sm font-semibold text-slate-400">({analytics.acceptedCount})</span>
+                {acceptedRate}%<span className="ml-2 text-sm font-semibold text-slate-400 dark:text-muted-foreground">({analytics.acceptedCount})</span>
               </span>
             </div>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
+            <div className={CHART_CARD}>
               <div className="mb-2 flex flex-col gap-1">
-                <h2 className="m-0 text-xs font-bold uppercase tracking-[.2em] text-navy-800">{t("charts.statusTitle")}</h2>
-                <p className="m-0 text-sm text-slate-500">{t("charts.statusCaption")}</p>
+                <h2 className={CHART_TITLE}>{t("charts.statusTitle")}</h2>
+                <p className={CHART_CAPTION}>{t("charts.statusCaption")}</p>
               </div>
               <StatusBarChart data={analytics.statusBreakdown} />
             </div>
 
-            <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
+            <div className={CHART_CARD}>
               <div className="mb-2 flex flex-col gap-1">
-                <h2 className="m-0 text-xs font-bold uppercase tracking-[.2em] text-navy-800">{t("charts.trendTitle")}</h2>
-                <p className="m-0 text-sm text-slate-500">{t("charts.trendCaption")}</p>
+                <h2 className={CHART_TITLE}>{t("charts.trendTitle")}</h2>
+                <p className={CHART_CAPTION}>{t("charts.trendCaption")}</p>
               </div>
               {analytics.monthlyPipeline.length > 0 ? (
                 <PipelineTrendChart data={analytics.monthlyPipeline} />
               ) : (
-                <div className="flex h-[280px] items-center justify-center text-sm text-slate-400">{t("charts.trendEmpty")}</div>
+                <div className="flex h-[280px] items-center justify-center text-sm text-slate-400 dark:text-muted-foreground">
+                  {t("charts.trendEmpty")}
+                </div>
               )}
             </div>
           </div>
 
           {session?.user?.role === "ADMIN" && analytics.agentPerformance.length > 0 ? (
-            <div className="mt-6 rounded-4xl bg-white p-6 shadow-card sm:p-8">
+            <div className={`mt-6 ${CHART_CARD}`}>
               <div className="mb-2 flex flex-col gap-1">
-                <h2 className="m-0 text-xs font-bold uppercase tracking-[.2em] text-navy-800">{t("charts.agentTitle")}</h2>
-                <p className="m-0 text-sm text-slate-500">{t("charts.agentCaption")}</p>
+                <h2 className={CHART_TITLE}>{t("charts.agentTitle")}</h2>
+                <p className={CHART_CAPTION}>{t("charts.agentCaption")}</p>
               </div>
               <AgentPerformanceChart data={analytics.agentPerformance} />
             </div>

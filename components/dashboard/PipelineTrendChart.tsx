@@ -3,6 +3,7 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useFormatter, useTranslations } from "next-intl";
 import type { MonthlyPipelinePoint } from "@/app/actions/analytics";
+import { useChartTheme } from "./chart-theme";
 
 function parseMonth(month: string): Date {
   const [year, m] = month.split("-").map(Number);
@@ -22,6 +23,7 @@ function parseMonth(month: string): Date {
 export function PipelineTrendChart({ data }: { data: MonthlyPipelinePoint[] }) {
   const format = useFormatter();
   const t = useTranslations("Dashboard");
+  const colors = useChartTheme();
 
   const chartData = data.map((d) => ({
     label: format.dateTime(parseMonth(d.month), { month: "short", year: "2-digit" }),
@@ -34,15 +36,15 @@ export function PipelineTrendChart({ data }: { data: MonthlyPipelinePoint[] }) {
   return (
     <ResponsiveContainer width="100%" height={280}>
       <LineChart data={chartData} margin={{ top: 8, right: 16, left: 4, bottom: 0 }}>
-        <CartesianGrid stroke="#EEF2F7" vertical={false} />
+        <CartesianGrid stroke={colors.grid} vertical={false} />
         <XAxis
           dataKey="label"
-          tick={{ fontSize: 12, fill: "#64748B", fontWeight: 600 }}
-          axisLine={{ stroke: "#E4EAF2" }}
+          tick={{ fontSize: 12, fill: colors.tick, fontWeight: 600 }}
+          axisLine={{ stroke: colors.axisLine }}
           tickLine={false}
         />
         <YAxis
-          tick={{ fontSize: 11, fill: "#94A3B8" }}
+          tick={{ fontSize: 11, fill: colors.tickMuted }}
           axisLine={false}
           tickLine={false}
           width={56}
@@ -53,10 +55,16 @@ export function PipelineTrendChart({ data }: { data: MonthlyPipelinePoint[] }) {
             format.number(Number(value ?? 0), { style: "currency", currency: "GBP" }),
             t("charts.pipelineValueTooltip"),
           ]}
-          contentStyle={{ borderRadius: 12, border: "1px solid #E4EAF2", fontSize: 12, boxShadow: "0 12px 24px -12px rgba(11,31,58,.25)" }}
-          labelStyle={{ fontWeight: 700, color: "#0B1F3A" }}
+          contentStyle={{
+            backgroundColor: colors.tooltipBg,
+            borderRadius: 12,
+            border: `1px solid ${colors.tooltipBorder}`,
+            fontSize: 12,
+            boxShadow: colors.tooltipShadow,
+          }}
+          labelStyle={{ fontWeight: 700, color: colors.tooltipLabel }}
         />
-        <Line type="monotone" dataKey="valueMajor" stroke="#C8A96A" strokeWidth={3} dot={{ r: 4, fill: "#0B1F3A" }} activeDot={{ r: 6 }} />
+        <Line type="monotone" dataKey="valueMajor" stroke="#C8A96A" strokeWidth={3} dot={{ r: 4, fill: colors.brandFill }} activeDot={{ r: 6 }} />
       </LineChart>
     </ResponsiveContainer>
   );

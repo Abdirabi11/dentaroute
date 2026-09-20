@@ -3,6 +3,7 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useFormatter, useTranslations } from "next-intl";
 import type { AgentPerformancePoint } from "@/app/actions/analytics";
+import { useChartTheme } from "./chart-theme";
 
 /**
  * Revenue and offer count sit on very different scales (thousands of pounds
@@ -19,6 +20,7 @@ import type { AgentPerformancePoint } from "@/app/actions/analytics";
 export function AgentPerformanceChart({ data }: { data: AgentPerformancePoint[] }) {
   const format = useFormatter();
   const t = useTranslations("Dashboard");
+  const colors = useChartTheme();
 
   const chartData = data.map((d) => ({
     name: d.name,
@@ -32,16 +34,16 @@ export function AgentPerformanceChart({ data }: { data: AgentPerformancePoint[] 
   return (
     <ResponsiveContainer width="100%" height={300}>
       <BarChart data={chartData} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
-        <CartesianGrid stroke="#EEF2F7" vertical={false} />
+        <CartesianGrid stroke={colors.grid} vertical={false} />
         <XAxis
           dataKey="name"
-          tick={{ fontSize: 12, fill: "#64748B", fontWeight: 600 }}
-          axisLine={{ stroke: "#E4EAF2" }}
+          tick={{ fontSize: 12, fill: colors.tick, fontWeight: 600 }}
+          axisLine={{ stroke: colors.axisLine }}
           tickLine={false}
         />
         <YAxis
           yAxisId="revenue"
-          tick={{ fontSize: 11, fill: "#94A3B8" }}
+          tick={{ fontSize: 11, fill: colors.tickMuted }}
           axisLine={false}
           tickLine={false}
           width={60}
@@ -51,7 +53,7 @@ export function AgentPerformanceChart({ data }: { data: AgentPerformancePoint[] 
           yAxisId="offers"
           orientation="right"
           allowDecimals={false}
-          tick={{ fontSize: 11, fill: "#94A3B8" }}
+          tick={{ fontSize: 11, fill: colors.tickMuted }}
           axisLine={false}
           tickLine={false}
           width={32}
@@ -63,12 +65,18 @@ export function AgentPerformanceChart({ data }: { data: AgentPerformancePoint[] 
               ? [format.number(Number(value ?? 0), { style: "currency", currency: "GBP" }), name]
               : [format.number(Number(value ?? 0)), name]
           }
-          contentStyle={{ borderRadius: 12, border: "1px solid #E4EAF2", fontSize: 12, boxShadow: "0 12px 24px -12px rgba(11,31,58,.25)" }}
-          labelStyle={{ fontWeight: 700, color: "#0B1F3A" }}
+          contentStyle={{
+            backgroundColor: colors.tooltipBg,
+            borderRadius: 12,
+            border: `1px solid ${colors.tooltipBorder}`,
+            fontSize: 12,
+            boxShadow: colors.tooltipShadow,
+          }}
+          labelStyle={{ fontWeight: 700, color: colors.tooltipLabel }}
         />
-        <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }} />
+        <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: colors.tick }} />
         <Bar yAxisId="revenue" dataKey="revenueMajor" name={revenueSeriesName} fill="#C8A96A" radius={[6, 6, 0, 0]} maxBarSize={44} />
-        <Bar yAxisId="offers" dataKey="totalPlans" name={offersSeriesName} fill="#0B1F3A" radius={[6, 6, 0, 0]} maxBarSize={44} />
+        <Bar yAxisId="offers" dataKey="totalPlans" name={offersSeriesName} fill={colors.brandFill} radius={[6, 6, 0, 0]} maxBarSize={44} />
       </BarChart>
     </ResponsiveContainer>
   );

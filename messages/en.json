@@ -5,18 +5,13 @@
   "Navigation": {
     "dashboard": "Dashboard",
     "leads": "Leads",
-    "newLead": "New Lead",
-    "patients": "Patients",
-    "tasks": "Tasks",
     "operations": "Operations",
-    "create": "Create Offer",
-    "treatments": "Treatments",
-    "history": "History",
+    "patients": "Patients",
+    "sales": "Sales",
+    "users": "Users",
+    "integrations": "Integrations",
+    "definitions": "Definitions",
     "settings": "Settings",
-    "team": "Team",
-    "reports": "Reports",
-    "dataImport": "Data Import",
-    "whatsappAudit": "WhatsApp Audit",
     "logOut": "Log out"
   },
   "Theme": {

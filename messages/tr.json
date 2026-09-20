@@ -5,18 +5,13 @@
   "Navigation": {
     "dashboard": "Panel",
     "leads": "Müşteri Adayları",
-    "newLead": "Yeni Aday",
-    "patients": "Hastalar",
-    "tasks": "Görevler",
     "operations": "Operasyonlar",
-    "create": "Teklif Oluştur",
-    "treatments": "Tedaviler",
-    "history": "Geçmiş",
+    "patients": "Hastalar",
+    "sales": "Satışlar",
+    "users": "Kullanıcılar",
+    "integrations": "Entegrasyonlar",
+    "definitions": "Tanımlar",
     "settings": "Ayarlar",
-    "team": "Ekip",
-    "reports": "Raporlar",
-    "dataImport": "Veri Aktarımı",
-    "whatsappAudit": "WhatsApp Denetimi",
     "logOut": "Çıkış Yap"
   },
   "Theme": {
