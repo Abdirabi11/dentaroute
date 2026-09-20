@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
+import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/lib/auth";
 import { getUsers } from "@/app/actions/users";
 import { UsersTable } from "@/components/admin/UsersTable";
@@ -20,16 +21,14 @@ export default async function AdminUsersPage() {
     redirect("/dashboard");
   }
 
-  const users = await getUsers();
+  const [users, t] = await Promise.all([getUsers(), getTranslations("Users")]);
 
   return (
     <main className="mx-auto w-full max-w-[1160px] px-4 py-12 sm:px-6">
       <div className="mb-8 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Clinic Administration</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Team &amp; Users</h1>
-        <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">
-          Manage who can sign in to this clinic&apos;s workspace, their role, and their password.
-        </p>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
+        <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">{t("description")}</p>
       </div>
 
       <UsersTable users={users} currentUserId={session.user.id} />

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
 import { getCountrySettings } from "@/app/actions/definitions";
 import { listPatients } from "@/app/actions/patients";
@@ -25,7 +26,11 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
   const resolvedSearchParams = await searchParams;
   const sessionUser = await requireSessionUser();
 
-  const [{ rows, total }, countrySettings] = await Promise.all([listPatients(resolvedSearchParams), getCountrySettings()]);
+  const [{ rows, total }, countrySettings, t] = await Promise.all([
+    listPatients(resolvedSearchParams),
+    getCountrySettings(),
+    getTranslations("Patients"),
+  ]);
 
   const page = Number(resolvedSearchParams.page) || 1;
   const perPage = Number(resolvedSearchParams.perPage) || 25;
@@ -34,8 +39,8 @@ export default async function PatientsPage({ searchParams }: PatientsPageProps) 
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Patients</h1>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
       </div>
 
       <PatientsSectionTabs active="list" showAdminTabs={sessionUser.role === "ADMIN"} />

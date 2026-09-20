@@ -2,6 +2,7 @@
 
 import { useCallback, type ChangeEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.14em] text-slate-400";
 const FIELD_INPUT =
@@ -12,11 +13,7 @@ interface Option {
   label: string;
 }
 
-const STATUS_OPTIONS = [
-  { value: "OPEN", label: "Open" },
-  { value: "DONE", label: "Done" },
-  { value: "CANCELLED", label: "Cancelled" },
-];
+const STATUS_VALUES = ["OPEN", "DONE", "CANCELLED"] as const;
 
 export interface TaskFiltersBarProps {
   agents: Option[];
@@ -28,9 +25,12 @@ export interface TaskFiltersBarProps {
 }
 
 export function TaskFiltersBar({ agents, canFilterByAgent }: TaskFiltersBarProps) {
+  const t = useTranslations("Tasks");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  const statusOptions = STATUS_VALUES.map((value) => ({ value, label: t(`filters.statusOptions.${value}`) }));
 
   const updateParams = useCallback(
     (updates: Record<string, string | null>) => {
@@ -65,11 +65,11 @@ export function TaskFiltersBar({ agents, canFilterByAgent }: TaskFiltersBarProps
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label htmlFor="taskStatus" className={FIELD_LABEL}>
-            Status
+            {t("filters.statusLabel")}
           </label>
           <select id="taskStatus" value={searchParams.get("status") ?? ""} onChange={handleSelectChange("status")} className={FIELD_INPUT}>
-            <option value="">All statuses</option>
-            {STATUS_OPTIONS.map((option) => (
+            <option value="">{t("filters.allStatuses")}</option>
+            {statusOptions.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -79,7 +79,7 @@ export function TaskFiltersBar({ agents, canFilterByAgent }: TaskFiltersBarProps
 
         <div>
           <label htmlFor="taskDueFrom" className={FIELD_LABEL}>
-            Due from
+            {t("filters.dueFromLabel")}
           </label>
           <input
             id="taskDueFrom"
@@ -92,7 +92,7 @@ export function TaskFiltersBar({ agents, canFilterByAgent }: TaskFiltersBarProps
 
         <div>
           <label htmlFor="taskDueTo" className={FIELD_LABEL}>
-            Due to
+            {t("filters.dueToLabel")}
           </label>
           <input
             id="taskDueTo"
@@ -106,10 +106,10 @@ export function TaskFiltersBar({ agents, canFilterByAgent }: TaskFiltersBarProps
         {canFilterByAgent ? (
           <div>
             <label htmlFor="taskAgent" className={FIELD_LABEL}>
-              Assigned agent
+              {t("filters.agentLabel")}
             </label>
             <select id="taskAgent" value={searchParams.get("agentId") ?? ""} onChange={handleSelectChange("agentId")} className={FIELD_INPUT}>
-              <option value="">All agents</option>
+              <option value="">{t("filters.allAgents")}</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.label}
@@ -127,7 +127,7 @@ export function TaskFiltersBar({ agents, canFilterByAgent }: TaskFiltersBarProps
             onClick={handleClearAll}
             className="text-xs font-bold uppercase tracking-[.1em] text-slate-400 transition hover:text-navy-800"
           >
-            Clear filters
+            {t("filters.clearFilters")}
           </button>
         </div>
       ) : null}

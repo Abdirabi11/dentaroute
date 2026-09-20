@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { createUser, deleteUser, updateUserPassword, type AdminUserSummary } from "@/app/actions/users";
 import type { UserRole } from "@prisma/client";
 
@@ -26,12 +27,18 @@ function TrashIcon() {
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const t = useTranslations("Users");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4" onClick={onClose}>
       <div className="w-full max-w-md rounded-4xl bg-white p-7 shadow-lux" onClick={(e) => e.stopPropagation()}>
         <div className="mb-5 flex items-center justify-between">
           <h2 className="m-0 text-lg font-extrabold text-navy-800">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 transition hover:text-slate-600">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("table.closeModal")}
+            className="text-slate-400 transition hover:text-slate-600"
+          >
             ✕
           </button>
         </div>
@@ -42,6 +49,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function AddUserModal({ onClose }: { onClose: () => void }) {
+  const t = useTranslations("Users");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -66,20 +74,20 @@ function AddUserModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Modal title="Add New User" onClose={onClose}>
+    <Modal title={t("addModal.title")} onClose={onClose}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
-          <label className={FIELD_LABEL}>Name</label>
+          <label className={FIELD_LABEL}>{t("addModal.fieldName")}</label>
           <input value={name} onChange={(e) => setName(e.target.value)} className={FIELD_INPUT} />
           {fieldErrors.name?.[0] ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.name[0]}</p> : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>Email</label>
+          <label className={FIELD_LABEL}>{t("addModal.fieldEmail")}</label>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD_INPUT} />
           {fieldErrors.email?.[0] ? <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.email[0]}</p> : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>Password</label>
+          <label className={FIELD_LABEL}>{t("addModal.fieldPassword")}</label>
           <input
             type="password"
             required
@@ -93,10 +101,10 @@ function AddUserModal({ onClose }: { onClose: () => void }) {
           ) : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>Role</label>
+          <label className={FIELD_LABEL}>{t("addModal.fieldRole")}</label>
           <select value={role} onChange={(e) => setRole(e.target.value as UserRole)} className={FIELD_INPUT}>
-            <option value="AGENT">Agent</option>
-            <option value="ADMIN">Admin</option>
+            <option value="AGENT">{t("roles.AGENT")}</option>
+            <option value="ADMIN">{t("roles.ADMIN")}</option>
           </select>
         </div>
         {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
@@ -105,7 +113,7 @@ function AddUserModal({ onClose }: { onClose: () => void }) {
           disabled={isPending}
           className="mt-2 rounded-full bg-navy-800 px-6 py-3 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:opacity-50"
         >
-          {isPending ? "Creating…" : "Create User"}
+          {isPending ? t("addModal.creatingButton") : t("addModal.createButton")}
         </button>
       </form>
     </Modal>
@@ -113,6 +121,7 @@ function AddUserModal({ onClose }: { onClose: () => void }) {
 }
 
 function ChangePasswordModal({ userId, userLabel, onClose }: { userId: string; userLabel: string; onClose: () => void }) {
+  const t = useTranslations("Users");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -131,10 +140,10 @@ function ChangePasswordModal({ userId, userLabel, onClose }: { userId: string; u
   };
 
   return (
-    <Modal title={`Change Password — ${userLabel}`} onClose={onClose}>
+    <Modal title={t("passwordModal.title", { label: userLabel })} onClose={onClose}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
-          <label className={FIELD_LABEL}>New Password</label>
+          <label className={FIELD_LABEL}>{t("passwordModal.fieldNewPassword")}</label>
           <input
             type="password"
             required
@@ -150,7 +159,7 @@ function ChangePasswordModal({ userId, userLabel, onClose }: { userId: string; u
           disabled={isPending}
           className="mt-2 rounded-full bg-navy-800 px-6 py-3 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:opacity-50"
         >
-          {isPending ? "Saving…" : "Save Password"}
+          {isPending ? t("passwordModal.savingButton") : t("passwordModal.saveButton")}
         </button>
       </form>
     </Modal>
@@ -173,13 +182,19 @@ interface UsersTableProps {
  * pattern already proven in components/history/DeleteTreatmentButton.tsx).
  */
 export function UsersTable({ users, currentUserId }: UsersTableProps) {
+  const t = useTranslations("Users");
   const [showAddModal, setShowAddModal] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<AdminUserSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
+  const roleLabel: Record<string, string> = {
+    ADMIN: t("roles.ADMIN"),
+    AGENT: t("roles.AGENT"),
+  };
+
   const handleDelete = (user: AdminUserSummary) => {
-    const confirmed = window.confirm(`Delete ${user.name || user.email}? This cannot be undone.`);
+    const confirmed = window.confirm(t("table.confirmDelete", { name: user.name || user.email || "user" }));
     if (!confirmed) return;
     setDeleteError(null);
     startTransition(async () => {
@@ -193,15 +208,13 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
   return (
     <div>
       <div className="mb-5 flex items-center justify-between">
-        <span className="text-sm text-slate-500">
-          {users.length} user{users.length === 1 ? "" : "s"}
-        </span>
+        <span className="text-sm text-slate-500">{t("table.rowCount", { count: users.length })}</span>
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
           className="rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
         >
-          + Add New User
+          {t("table.addButton")}
         </button>
       </div>
 
@@ -209,11 +222,11 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
 
       <div className="overflow-hidden rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Name</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Email</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Role</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Joined</span>
-          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Actions</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnName")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnEmail")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnRole")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnJoined")}</span>
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnActions")}</span>
         </div>
         <ul>
           {users.map((user, i) => {
@@ -227,7 +240,7 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
               >
                 <span className="truncate text-sm font-bold text-navy-800">
                   {user.name || "—"}
-                  {isSelf ? <span className="ml-2 text-[10px] font-semibold text-slate-400">(you)</span> : null}
+                  {isSelf ? <span className="ml-2 text-[10px] font-semibold text-slate-400">{t("table.youTag")}</span> : null}
                 </span>
                 <span className="truncate text-sm text-slate-500">{user.email}</span>
                 <span
@@ -235,7 +248,7 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
                     ROLE_STYLE[user.role] ?? ROLE_STYLE.AGENT
                   }`}
                 >
-                  {user.role}
+                  {roleLabel[user.role] ?? user.role}
                 </span>
                 <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
                   {new Date(user.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
@@ -246,13 +259,13 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
                     onClick={() => setPasswordTarget(user)}
                     className="rounded-full border border-navy-800/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50"
                   >
-                    Password
+                    {t("table.passwordButton")}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(user)}
                     disabled={isPending || isSelf}
-                    title={isSelf ? "You cannot delete your own account" : "Delete user"}
+                    title={isSelf ? t("table.cannotDeleteSelf") : t("table.deleteTooltip")}
                     className="inline-flex items-center justify-center rounded-full border border-red-200 p-2 text-red-500 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <TrashIcon />

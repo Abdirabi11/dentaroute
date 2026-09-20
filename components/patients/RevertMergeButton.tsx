@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { revertMerge } from "@/app/actions/duplicates";
 
 export interface RevertMergeButtonProps {
@@ -13,6 +14,7 @@ export interface RevertMergeButtonProps {
 }
 
 export function RevertMergeButton({ mergeId, blocked }: RevertMergeButtonProps) {
+  const t = useTranslations("Patients");
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -35,12 +37,12 @@ export function RevertMergeButton({ mergeId, blocked }: RevertMergeButtonProps) 
         type="button"
         onClick={handleRevert}
         disabled={blocked || isPending}
-        title={blocked ? "Blocked: one or both patients have been edited since this merge" : undefined}
+        title={blocked ? t("revert.blockedTooltip") : undefined}
         className="rounded-full border border-navy-800/20 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50 disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-300"
       >
-        {isPending ? "Reverting…" : "Revert"}
+        {isPending ? t("revert.revertingButton") : t("revert.revertButton")}
       </button>
-      {blocked ? <span className="text-[10px] font-semibold text-red-500">Edited since merge</span> : null}
+      {blocked ? <span className="text-[10px] font-semibold text-red-500">{t("revert.blockedBadge")}</span> : null}
       {error ? <span className="text-[10px] font-medium text-red-600">{error}</span> : null}
     </div>
   );

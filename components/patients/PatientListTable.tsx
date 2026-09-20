@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { PatientListRowDto } from "@/app/actions/patients";
 
 const ROW_COLS = "grid-cols-[1.3fr_1.3fr_100px_160px_100px]";
@@ -42,6 +43,7 @@ function CompletenessBadge({ score }: { score: number }) {
  * intro calls out for the pre-Phase-3 "View Patient Record" 404.
  */
 export function PatientListTable({ rows, total, page, perPage }: PatientListTableProps) {
+  const t = useTranslations("Patients");
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
@@ -58,7 +60,7 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
   if (rows.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No patients match these filters</span>
+        <span className="text-sm font-semibold text-slate-500">{t("table.emptyState")}</span>
       </div>
     );
   }
@@ -67,10 +69,10 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
     <div>
       <div className="overflow-hidden rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Name</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Contact</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Country</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Completeness</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnName")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnContact")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnCountry")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnCompleteness")}</span>
           <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">&nbsp;</span>
         </div>
         <ul>
@@ -83,15 +85,19 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
             >
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-bold text-navy-800">
-                  {`${patient.firstName} ${patient.lastName}`.trim() || "Unnamed patient"}
+                  {`${patient.firstName} ${patient.lastName}`.trim() || t("detail.unnamedPatient")}
                 </span>
-                <span className="truncate text-xs text-slate-400">{patient.importedFrom ? "Imported" : "Native"}</span>
+                <span className="truncate text-xs text-slate-400">
+                  {patient.importedFrom ? t("filters.imported") : t("filters.native")}
+                </span>
               </div>
 
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px] font-semibold text-slate-600 tabular-nums">
                   {patient.phoneE164 || patient.phone || "—"}
-                  {patient.phoneInvalid ? <span className="ml-1.5 text-[10px] font-bold uppercase text-red-500">Invalid</span> : null}
+                  {patient.phoneInvalid ? (
+                    <span className="ml-1.5 text-[10px] font-bold uppercase text-red-500">{t("detail.invalidPhone")}</span>
+                  ) : null}
                 </span>
                 <span className="truncate text-xs text-slate-400">{patient.email || "—"}</span>
               </div>
@@ -105,7 +111,7 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
                   href={`/patients/${patient.id}`}
                   className="rounded-full border border-navy-800/20 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50"
                 >
-                  View
+                  {t("table.viewButton")}
                 </Link>
               </div>
             </li>
@@ -114,9 +120,7 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <span className="text-xs font-semibold text-slate-400">
-          Page {page} of {totalPages} · {total} patient{total === 1 ? "" : "s"}
-        </span>
+        <span className="text-xs font-semibold text-slate-400">{t("table.pagination", { page, totalPages, count: total })}</span>
         <div className="flex items-center gap-2">
           <Link
             href={pageHref(page - 1)}
@@ -126,7 +130,7 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
               hasPrev ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
             }`}
           >
-            ← Previous
+            {t("table.previous")}
           </Link>
           <Link
             href={pageHref(page + 1)}
@@ -136,7 +140,7 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
               hasNext ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
             }`}
           >
-            Next →
+            {t("table.next")}
           </Link>
         </div>
       </div>

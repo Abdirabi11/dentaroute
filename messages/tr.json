@@ -296,6 +296,410 @@
       }
     }
   },
+  "Patients": {
+    "kicker": "CRM",
+    "title": "Hastalar",
+    "filters": {
+      "searchLabel": "Ara",
+      "searchPlaceholder": "Ad, e-posta, telefon, pasaport, harici kimlik…",
+      "countryLabel": "Ülke",
+      "allCountries": "Tüm ülkeler",
+      "originLabel": "Köken",
+      "allPatients": "Tüm hastalar",
+      "imported": "Aktarılan",
+      "native": "Yerel",
+      "needsCompletion": "Tamamlanması gerekiyor (%60'ın altında)",
+      "hasUpcomingOperation": "Yaklaşan operasyonu var",
+      "clearFilters": "Filtreleri temizle"
+    },
+    "table": {
+      "columnName": "İsim",
+      "columnContact": "İletişim",
+      "columnCountry": "Ülke",
+      "columnCompleteness": "Tamamlanma",
+      "emptyState": "Bu filtrelerle eşleşen hasta yok",
+      "viewButton": "Görüntüle",
+      "pagination": "Sayfa {page} / {totalPages} · {count} hasta",
+      "previous": "← Önceki",
+      "next": "Sonraki →"
+    },
+    "detail": {
+      "backToPatients": "← Hastalara Dön",
+      "unnamedPatient": "İsimsiz hasta",
+      "noPhoneOnFile": "Kayıtlı telefon yok",
+      "invalidPhone": "Geçersiz",
+      "tabs": {
+        "record": "Kayıt",
+        "enquiries": "Talep Geçmişi",
+        "plans": "Tedavi Planları",
+        "medical": "Tıbbi",
+        "messages": "Mesajlar",
+        "media": "Medya"
+      },
+      "form": {
+        "firstName": "Ad",
+        "lastName": "Soyad",
+        "email": "E-posta",
+        "phone": "Telefon",
+        "passportNo": "Pasaport numarası",
+        "birthDate": "Doğum tarihi",
+        "country": "Ülke",
+        "selectCountry": "Bir ülke seçin…",
+        "city": "Şehir",
+        "address": "Adres",
+        "zipCode": "Posta kodu",
+        "nativeLang": "Ana dil",
+        "contactLang": "İletişim dili",
+        "langPlaceholder": "örn. en, tr, de",
+        "weightKg": "Kilo (kg)",
+        "heightCm": "Boy (cm)",
+        "save": "Kaydet",
+        "saving": "Kaydediliyor…",
+        "saved": "Kaydedildi"
+      }
+    },
+    "sectionTabs": {
+      "allPatients": "Tüm Hastalar",
+      "duplicatesQueue": "Yinelenen Kayıtlar",
+      "mergeHistory": "Birleştirme Geçmişi"
+    },
+    "media": {
+      "kindLabel": "Bu ne tür bir dosya?",
+      "kindOptions": {
+        "PANORAMIC": "Panoramik Röntgen",
+        "CBCT": "CBCT taraması",
+        "PERIAPICAL": "Periapikal Röntgen",
+        "INTRAORAL": "Ağız içi fotoğraf",
+        "PORTRAIT": "Portre",
+        "BEFORE_AFTER": "Önce / sonra",
+        "VIDEO": "Video",
+        "OTHER": "Diğer"
+      },
+      "dropzoneLabel": "Dosyayı buraya bırakın veya seçmek için tıklayın",
+      "dropzoneHint": "Röntgenler, ağız içi fotoğraflar, portreler, video",
+      "uploading": "Yükleniyor…",
+      "unsupportedFileType": "Desteklenmeyen dosya türü.",
+      "uploadFailed": "Depolamaya yükleme başarısız oldu. Lütfen tekrar deneyin.",
+      "emptyState": "Henüz medya yüklenmedi.",
+      "unavailable": "Kullanılamıyor"
+    },
+    "enquiries": {
+      "emptyState": "Bu hastaya bağlı henüz bir talep yok.",
+      "countLabel": "{count} talep",
+      "unassigned": "Atanmamış",
+      "viewButton": "Görüntüle",
+      "outcomes": {
+        "won": "Kazanıldı",
+        "lost": "Kaybedildi",
+        "discarded": "İptal Edildi",
+        "inProgress": "Devam ediyor",
+        "new": "Yeni"
+      }
+    },
+    "plans": {
+      "countLabel": "{count} plan",
+      "newPlanButton": "+ Yeni Plan",
+      "emptyState": "Henüz tedavi planı yok.",
+      "validUntil": "Geçerlilik: {date}"
+    },
+    "medical": {
+      "emptyState": "Kayıtlı tıbbi anket yanıtı yok.",
+      "criticalFlagsLabel": "{count} kritik uyarı",
+      "criticalBadge": "Kritik"
+    },
+    "messagesTab": {
+      "emptyState": "Bu hastaya bağlı WhatsApp görüşmesi yok.",
+      "countLabel": "{count} mesaj",
+      "lastMessagePrefix": "son {date}",
+      "unassigned": "Atanmamış",
+      "viewTranscriptButton": "Dökümü Görüntüle",
+      "adminOnly": "Sadece yönetici",
+      "loadingTranscript": "Döküm yükleniyor…",
+      "transcriptError": "Döküm bulunamadı veya görüntüleme yetkiniz yok."
+    },
+    "duplicates": {
+      "fieldHeader": "Alan",
+      "patientALabel": "Hasta A — {name}",
+      "patientBLabel": "Hasta B — {name}",
+      "mergeBIntoA": "B'yi A ile birleştir",
+      "mergeAIntoB": "A'yı B ile birleştir",
+      "dismissButton": "Yinelenen Değil Olarak İşaretle"
+    },
+    "merges": {
+      "columnSurvivor": "Kalan",
+      "columnMerged": "Birleştirilen",
+      "columnPerformedBy": "İşlemi yapan",
+      "columnDate": "Tarih",
+      "emptyState": "Henüz birleştirme yok.",
+      "revertedOn": "{date} tarihinde geri alındı",
+      "revertedBy": "{date} tarihinde {name} tarafından geri alındı"
+    },
+    "revert": {
+      "revertButton": "Geri Al",
+      "revertingButton": "Geri alınıyor…",
+      "blockedTooltip": "Engellendi: bu birleştirmeden sonra bir veya iki hasta da düzenlendi",
+      "blockedBadge": "Birleştirmeden sonra düzenlendi"
+    },
+    "duplicatesPage": {
+      "title": "Yinelenen Kayıt İnceleme Kuyruğu",
+      "pendingCount": "{count} bekleyen aday",
+      "emptyState": "İncelenecek bekleyen yinelenen kayıt yok.",
+      "scoreLabel": "Puan {score}",
+      "vsLabel": "vs",
+      "matchedLabel": "Eşleşti",
+      "matchedOnPrefix": "Şuna göre eşleşti: ",
+      "signals": {
+        "exactPhone": "Aynı telefon numarası",
+        "passportMatch": "Aynı pasaport numarası",
+        "exactEmail": "Aynı e-posta",
+        "birthDateNameMatch": "Aynı doğum tarihi + benzer isim",
+        "countryNameMatch": "Aynı ülke + benzer isim"
+      }
+    }
+  },
+  "Operations": {
+    "kicker": "Lojistik ve Planlama",
+    "title": "Operasyonlar",
+    "description": "Onaylanmış hastaların seyahatleri — uçuşlar, otel rezervasyonları ve transferler. Bir müşteri adayı kazanıldıktan sonra kendi sayfasından yeni bir seyahat planlayın.",
+    "tabs": {
+      "manage": "Yönet",
+      "today": "Bugünün Panosu"
+    },
+    "table": {
+      "columnPatient": "Hasta",
+      "columnStatus": "Durum",
+      "columnFlights": "Uçuşlar",
+      "columnTransfers": "Transferler",
+      "noHotelSet": "Otel belirlenmedi",
+      "noFlights": "Uçuş yok",
+      "noTransfers": "Transfer yok",
+      "flightCount": "{count} uçuş",
+      "transferCount": "{count} transfer",
+      "nextFlight": "Sonraki: {direction} {airportCode} · {time}",
+      "nextTransfer": "Sonraki: {time}",
+      "emptyState": "Henüz planlanmış operasyon yok",
+      "pagination": "Sayfa {page} / {totalPages} · {count} operasyon",
+      "previous": "← Önceki",
+      "next": "Sonraki →"
+    },
+    "status": {
+      "SCHEDULED": "Planlandı",
+      "CONFIRMED": "Onaylandı",
+      "IN_PROGRESS": "Devam Ediyor",
+      "COMPLETED": "Tamamlandı",
+      "CANCELLED": "İptal Edildi"
+    },
+    "flightDirection": {
+      "ARRIVAL": "Var",
+      "DEPARTURE": "Kal",
+      "CONNECTION": "Akt"
+    }
+  },
+  "Reports": {
+    "kicker": "CRM",
+    "title": "Satış Raporlaması",
+    "tabs": {
+      "sales": "Satış Raporlaması",
+      "performance": "Temsilci Hız Performansı"
+    },
+    "metrics": {
+      "totalLeads": "Toplam Müşteri Adayı",
+      "converted": "Dönüştürülen",
+      "convertedHint": "Bir hastaya bağlanan müşteri adayları",
+      "conversionRate": "Dönüşüm Oranı"
+    },
+    "datePicker": {
+      "from": "Başlangıç",
+      "to": "Bitiş",
+      "resetToMonth": "Bu aya sıfırla",
+      "showingCurrentMonth": "Geçerli takvim ayı gösteriliyor"
+    },
+    "charts": {
+      "funnelTitle": "Aşamaya Göre Huni",
+      "sourceTitle": "Kaynağa Göre Müşteri Adayları",
+      "noLeadsInPeriod": "Bu dönemde müşteri adayı yok.",
+      "leadsTooltip": "Müşteri Adayları",
+      "revenueTitle": "Para Birimine Göre Gelir",
+      "revenueDescription": "Yalnızca kabul edilen tedavi planları — taslak, gönderilen, reddedilen ve süresi dolan teklifler hariçtir.",
+      "noAcceptedPlans": "Bu dönemde kabul edilen plan yok.",
+      "planCount": "{count} plan"
+    },
+    "performance": {
+      "kicker": "Klinik Yönetimi",
+      "title": "Temsilci Hız Performansı",
+      "description": "Her temsilcinin yeni bir müşteri adayına ne kadar hızlı tepki verdiği — ilk temas, tedavi planı ve gönderilen teklif."
+    },
+    "leaderboard": {
+      "columnAgent": "Temsilci",
+      "columnLeadsHandled": "İşlenen Müşteri Adayı",
+      "columnAvgFirstContact": "Ort. İlk Temas Süresi",
+      "columnAvgPlan": "Ort. Plan Süresi",
+      "columnAvgOffer": "Ort. Teklif Süresi",
+      "emptyState": "Bu tarih aralığında bir temsilciye atanmış müşteri adayı yok."
+    }
+  },
+  "Users": {
+    "kicker": "Klinik Yönetimi",
+    "title": "Ekip ve Kullanıcılar",
+    "description": "Bu kliniğin çalışma alanına kimlerin giriş yapabileceğini, rollerini ve şifrelerini yönetin.",
+    "table": {
+      "columnName": "İsim",
+      "columnEmail": "E-posta",
+      "columnRole": "Rol",
+      "columnJoined": "Katılım",
+      "columnActions": "İşlemler",
+      "closeModal": "Kapat",
+      "youTag": "(siz)",
+      "passwordButton": "Şifre",
+      "deleteTooltip": "Kullanıcıyı sil",
+      "cannotDeleteSelf": "Kendi hesabınızı silemezsiniz",
+      "confirmDelete": "{name} silinsin mi? Bu işlem geri alınamaz.",
+      "addButton": "+ Yeni Kullanıcı Ekle",
+      "rowCount": "{count} kullanıcı"
+    },
+    "roles": {
+      "ADMIN": "Yönetici",
+      "AGENT": "Temsilci"
+    },
+    "addModal": {
+      "title": "Yeni Kullanıcı Ekle",
+      "fieldName": "İsim",
+      "fieldEmail": "E-posta",
+      "fieldPassword": "Şifre",
+      "fieldRole": "Rol",
+      "creatingButton": "Oluşturuluyor…",
+      "createButton": "Kullanıcı Oluştur"
+    },
+    "passwordModal": {
+      "title": "Şifre Değiştir — {label}",
+      "fieldNewPassword": "Yeni Şifre",
+      "savingButton": "Kaydediliyor…",
+      "saveButton": "Şifreyi Kaydet"
+    }
+  },
+  "Tasks": {
+    "kicker": "CRM",
+    "title": "Görevler",
+    "tabs": {
+      "mine": "Görevlerim",
+      "all": "Tüm Görevler"
+    },
+    "filters": {
+      "statusLabel": "Durum",
+      "allStatuses": "Tüm durumlar",
+      "statusOptions": {
+        "OPEN": "Açık",
+        "DONE": "Tamamlandı",
+        "CANCELLED": "İptal Edildi"
+      },
+      "dueFromLabel": "Başlangıç vadesi",
+      "dueToLabel": "Bitiş vadesi",
+      "agentLabel": "Atanan temsilci",
+      "allAgents": "Tüm temsilciler",
+      "clearFilters": "Filtreleri temizle"
+    },
+    "table": {
+      "columnType": "Tür",
+      "columnTitle": "Başlık",
+      "columnLead": "Müşteri Adayı",
+      "columnAssignee": "Atanan",
+      "columnDue": "Vade",
+      "columnStatus": "Durum",
+      "emptyState": "Bu filtrelerle eşleşen görev yok",
+      "unassigned": "Atanmamış",
+      "markDoneButton": "Tamamlandı Olarak İşaretle",
+      "savingButton": "Kaydediliyor…",
+      "pagination": "Sayfa {page} / {totalPages} · {count} görev",
+      "previous": "← Önceki",
+      "next": "Sonraki →"
+    },
+    "types": {
+      "GENERIC": "Genel",
+      "CALL": "Arama",
+      "WHATSAPP": "WhatsApp",
+      "EMAIL": "E-posta",
+      "MEETING": "Toplantı"
+    },
+    "status": {
+      "DONE": "Tamamlandı",
+      "CANCELLED": "İptal Edildi"
+    }
+  },
+  "Integrations": {
+    "kicker": "Klinik Yönetimi",
+    "title": "Entegrasyonlar",
+    "description": "Diğer uygulamaları tek bir yerden kullanmak için bağlayın!",
+    "comingSoonBadge": "Yakında",
+    "items": {
+      "facebookLeads": { "name": "Facebook Müşteri Adayları", "description": "Meta reklam müşteri adayı alımı" },
+      "whatsapp": { "name": "WhatsApp", "description": "Mesaj arşivi ve denetimi" },
+      "dataImport": { "name": "Veri Aktarımı", "description": "Eski CRM'den geçiş" },
+      "instagram": { "name": "Instagram", "description": "DM müşteri adayı yakalama" },
+      "googleAds": { "name": "Google Ads", "description": "Arama müşteri adayı alımı" },
+      "smsNetgsm": { "name": "SMS / NetGsm", "description": "Giden SMS kampanyaları" },
+      "mailchimp": { "name": "Mailchimp", "description": "E-posta kampanya senkronizasyonu" },
+      "zapier": { "name": "Zapier", "description": "Özel iş akışı otomasyonu" }
+    }
+  },
+  "Import": {
+    "kicker": "Klinik Yönetimi",
+    "title": "Veri Aktarımı",
+    "description": "MedicalCRM'den müşteri adaylarını ve hastaları aktarın. Aşağıdaki atlanan yinelenenler ve hatalı satırlar her zaman bir insan kararı gerektirir — burada hiçbir şey mevcut verilerin üzerine otomatik olarak yazılmaz.",
+    "migrationTitle": "MedicalCRM Aktarımı",
+    "startButton": "Aktarımı Başlat",
+    "pauseButton": "Duraklat",
+    "resumeButton": "Devam Et",
+    "noImportYet": "Bu klinik için henüz bir aktarım çalıştırılmadı.",
+    "statCards": {
+      "fetched": "Alınan",
+      "created": "Oluşturulan",
+      "skipped": "Atlanan (Yinelenen)",
+      "errored": "Hatalı"
+    },
+    "status": {
+      "RUNNING": "Çalışıyor",
+      "PAUSED": "Duraklatıldı",
+      "COMPLETED": "Tamamlandı",
+      "FAILED": "Başarısız",
+      "PENDING": "Beklemede"
+    },
+    "entityType": {
+      "LEAD": "Müşteri Adayı",
+      "PATIENT": "Hasta"
+    },
+    "needsReviewTitle": "İnceleme Gerekiyor",
+    "skippedDuplicateLabel": "Atlandı — Olası Yineleme ({count})",
+    "erroredLabel": "Hatalı ({count})",
+    "matchesExistingPatient": "Mevcut hastayla eşleşiyor: {name} ({contact})",
+    "noContactOnFile": "kayıtlı iletişim yok",
+    "matchedUnresolvable": "Artık çözümlenemeyen mevcut bir hastayla eşleşti.",
+    "reviewInMergeTool": "Birleştirme Aracında İncele"
+  },
+  "Settings": {
+    "kicker": "Klinik Ayarları",
+    "title": "Klinik Kimliği ve Kapak Sayfası",
+    "description": "Bu klinikteki her temsilci tarafından paylaşılır — oluşturulan her teklifin kapak sayfasında gösterilir, örn. “{example}”.",
+    "exportKicker": "Veri Dışa Aktarma",
+    "exportTitle": "Klinik Verilerini Dışa Aktar",
+    "exportDescription": "Bu kliniğe bağlı her hasta, tedavi planı ve personel kaydını tek bir JSON dosyası olarak indirin.",
+    "form": {
+      "adminOnlyNotice": "Bu ayarları yalnızca bir klinik yöneticisi değiştirebilir — burada bir şeyin güncellenmesi gerekiyorsa yöneticinize danışın.",
+      "clinicName": "Klinik adı",
+      "agentNameLabel": "Temsilci adı / rol etiketi",
+      "doctorNameLabel": "Doktor adı",
+      "doctorNameHint": "Kapak sayfasından “Dr. …” ifadesini çıkarmak için boş bırakın.",
+      "brandColor": "Marka rengi",
+      "logoUrl": "Logo URL",
+      "saveButton": "Kaydet",
+      "savingButton": "Kaydediliyor…",
+      "saved": "Kaydedildi"
+    },
+    "exportButton": {
+      "exportButton": "Klinik verilerini dışa aktar",
+      "preparingButton": "Dışa aktarma hazırlanıyor…",
+      "exportFailed": "Dışa aktarma başarısız oldu"
+    }
+  },
   "Pdf": {
     "patientDetails": "HASTA BİLGİLERİ",
     "age": "YAŞ",

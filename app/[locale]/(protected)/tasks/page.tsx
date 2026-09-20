@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
 import { getAssignableAgents, getClinicTimezone } from "@/app/actions/leads";
 import { listTasks } from "@/app/actions/tasks";
@@ -31,10 +32,11 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
   const canViewAll = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
   const view = canViewAll && resolvedSearchParams.view === "all" ? "all" : "mine";
 
-  const [{ rows, total }, agents, clinicTimezone] = await Promise.all([
+  const [{ rows, total }, agents, clinicTimezone, t] = await Promise.all([
     listTasks(resolvedSearchParams),
     getAssignableAgents(),
     getClinicTimezone(),
+    getTranslations("Tasks"),
   ]);
 
   const page = Number(resolvedSearchParams.page) || 1;
@@ -44,8 +46,8 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Tasks</h1>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
       </div>
 
       {canViewAll ? (
@@ -56,7 +58,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               view === "mine" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
             }`}
           >
-            My Tasks
+            {t("tabs.mine")}
           </Link>
           <Link
             href="/tasks?view=all"
@@ -64,7 +66,7 @@ export default async function TasksPage({ searchParams }: TasksPageProps) {
               view === "all" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
             }`}
           >
-            All Tasks
+            {t("tabs.all")}
           </Link>
         </div>
       ) : null}

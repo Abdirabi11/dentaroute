@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 /**
  * Task 3.2d, Step 4 — "prominent tabs on the main /patients list page"
@@ -10,8 +11,18 @@ import Link from "next/link";
  * convenience only, not the real boundary; `requireAdminUser()` inside
  * every duplicates/merges action is what actually enforces it, matching
  * proxy.ts's `ADMIN_ONLY_PATH_PREFIXES` for these same two routes.
+ * `async` for the same reason `components/operations/OperationsTabs.tsx`
+ * is: no client interactivity needed, just a translated label lookup.
  */
-export function PatientsSectionTabs({ active, showAdminTabs }: { active: "list" | "duplicates" | "merges"; showAdminTabs: boolean }) {
+export async function PatientsSectionTabs({
+  active,
+  showAdminTabs,
+}: {
+  active: "list" | "duplicates" | "merges";
+  showAdminTabs: boolean;
+}) {
+  const t = await getTranslations("Patients");
+
   return (
     <div className="mb-6 flex gap-1 border-b border-slate-200">
       <Link
@@ -20,7 +31,7 @@ export function PatientsSectionTabs({ active, showAdminTabs }: { active: "list" 
           active === "list" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
         }`}
       >
-        All Patients
+        {t("sectionTabs.allPatients")}
       </Link>
       {showAdminTabs ? (
         <>
@@ -30,7 +41,7 @@ export function PatientsSectionTabs({ active, showAdminTabs }: { active: "list" 
               active === "duplicates" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
             }`}
           >
-            Duplicates Queue
+            {t("sectionTabs.duplicatesQueue")}
           </Link>
           <Link
             href="/patients/merges"
@@ -38,7 +49,7 @@ export function PatientsSectionTabs({ active, showAdminTabs }: { active: "list" 
               active === "merges" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
             }`}
           >
-            Merge History
+            {t("sectionTabs.mergeHistory")}
           </Link>
         </>
       ) : null}

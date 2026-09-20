@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 
 export interface IntegrationDef {
   key: string;
@@ -24,7 +25,8 @@ const NAME_DISABLED = "text-slate-400 dark:text-muted-foreground";
  * `<div>` for `comingSoon`) — the only interactivity is the hover effect,
  * which is pure CSS and needs no client JS.
  */
-export function IntegrationCard({ integration }: { integration: IntegrationDef }) {
+export async function IntegrationCard({ integration }: { integration: IntegrationDef }) {
+  const t = await getTranslations("Integrations");
   const Icon = integration.icon;
   const isActive = integration.status === "active";
 
@@ -45,7 +47,7 @@ export function IntegrationCard({ integration }: { integration: IntegrationDef }
       </span>
       {!isActive ? (
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-[.12em] text-slate-400 dark:bg-muted dark:text-muted-foreground">
-          Coming Soon
+          {t("comingSoonBadge")}
         </span>
       ) : null}
     </>

@@ -1,25 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { PatientEnquiryDto } from "@/app/actions/patients";
 
 /** A Lead's own outcome, read off its current stage's `kind` — there's no
  * separate "Outcome" column on `Lead` (see `Stage.kind`'s own
  * NEW/ACTIVE/WON/LOST/DISCARDED vocabulary, prisma/schema.prisma), so this
  * mirrors it directly rather than inventing a parallel field. */
-function outcomeLabel(kind: string): string {
+function outcomeLabel(kind: string, t: ReturnType<typeof useTranslations>): string {
   switch (kind) {
     case "WON":
-      return "Won";
+      return t("enquiries.outcomes.won");
     case "LOST":
-      return "Lost";
+      return t("enquiries.outcomes.lost");
     case "DISCARDED":
-      return "Discarded";
+      return t("enquiries.outcomes.discarded");
     case "ACTIVE":
-      return "In progress";
+      return t("enquiries.outcomes.inProgress");
     default:
-      return "New";
+      return t("enquiries.outcomes.new");
   }
 }
 
@@ -42,20 +42,19 @@ function outcomeColor(kind: string): string {
  */
 export function PatientEnquiriesTab({ enquiries }: { enquiries: PatientEnquiryDto[] }) {
   const format = useFormatter();
+  const t = useTranslations("Patients");
 
   if (enquiries.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No enquiries linked to this patient yet.</span>
+        <span className="text-sm font-semibold text-slate-500">{t("enquiries.emptyState")}</span>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-card">
-      <span className="text-sm font-semibold text-slate-500">
-        {enquiries.length} enquir{enquiries.length === 1 ? "y" : "ies"}
-      </span>
+      <span className="text-sm font-semibold text-slate-500">{t("enquiries.countLabel", { count: enquiries.length })}</span>
       <ul className="flex flex-col gap-2">
         {enquiries.map((enquiry) => (
           <li key={enquiry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
@@ -68,16 +67,18 @@ export function PatientEnquiriesTab({ enquiries }: { enquiries: PatientEnquiryDt
             </div>
             <div className="flex flex-col text-right">
               <span className="text-xs text-slate-400">{enquiry.source.name}</span>
-              <span className="text-xs font-semibold text-slate-600">{enquiry.assignedTo?.name || enquiry.assignedTo?.email || "Unassigned"}</span>
+              <span className="text-xs font-semibold text-slate-600">
+                {enquiry.assignedTo?.name || enquiry.assignedTo?.email || t("enquiries.unassigned")}
+              </span>
             </div>
             <span className={`text-xs font-bold uppercase tracking-[.08em] ${outcomeColor(enquiry.stage.kind)}`}>
-              {outcomeLabel(enquiry.stage.kind)}
+              {outcomeLabel(enquiry.stage.kind, t)}
             </span>
             <Link
               href={`/leads/${enquiry.id}`}
               className="rounded-full border border-navy-800/20 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50"
             >
-              View
+              {t("enquiries.viewButton")}
             </Link>
           </li>
         ))}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 
 /**
  * Admin-only clinic data export (app/api/tenant/export/route.ts). Posts to
@@ -9,6 +10,7 @@ import { useState } from "react";
  * component, only the short-lived URL pointing at it.
  */
 export function DataExportButton() {
+  const t = useTranslations("Settings");
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,7 +21,7 @@ export function DataExportButton() {
       const res = await fetch("/api/tenant/export", { method: "POST" });
       if (!res.ok) {
         const message = await res.text();
-        throw new Error(message || "Export failed");
+        throw new Error(message || t("exportButton.exportFailed"));
       }
 
       const { url, fileName } = (await res.json()) as { url: string; fileName: string };
@@ -34,7 +36,7 @@ export function DataExportButton() {
       link.click();
       link.remove();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
+      setError(err instanceof Error ? err.message : t("exportButton.exportFailed"));
     } finally {
       setIsPending(false);
     }
@@ -48,7 +50,7 @@ export function DataExportButton() {
         disabled={isPending}
         className="rounded-full bg-navy-800 px-6 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {isPending ? "Preparing export…" : "Export clinic data"}
+        {isPending ? t("exportButton.preparingButton") : t("exportButton.exportButton")}
       </button>
       {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
     </div>

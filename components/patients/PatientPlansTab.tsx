@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { formatMinor } from "@/lib/pricing";
 import type { Currency } from "@/lib/types";
 import type { PatientTreatmentPlanDto } from "@/app/actions/patients";
@@ -15,23 +15,35 @@ import type { PatientTreatmentPlanDto } from "@/app/actions/patients";
  */
 export function PatientPlansTab({ patientId, plans }: { patientId: string; plans: PatientTreatmentPlanDto[] }) {
   const format = useFormatter();
+  const t = useTranslations("Patients");
+  // Reuses the app-wide `PlanStatus` namespace (also backing the History
+  // page's own status display) rather than a second copy under `Patients`
+  // — `plan.status` is a plain `string` here (`PatientTreatmentPlanDto`),
+  // not a literal union, so this is a literal-key lookup map with a raw
+  // fallback, same shape as OperationsListTable.tsx's `statusLabel`.
+  const planStatus = useTranslations("PlanStatus");
+  const statusLabel: Record<string, string> = {
+    DRAFT: planStatus("DRAFT"),
+    SENT: planStatus("SENT"),
+    ACCEPTED: planStatus("ACCEPTED"),
+    DECLINED: planStatus("DECLINED"),
+    EXPIRED: planStatus("EXPIRED"),
+  };
 
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm font-semibold text-slate-500">
-          {plans.length} plan{plans.length === 1 ? "" : "s"}
-        </span>
+        <span className="text-sm font-semibold text-slate-500">{t("plans.countLabel", { count: plans.length })}</span>
         <Link
           href={`/create?patientId=${patientId}`}
           className="rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
         >
-          + New Plan
+          {t("plans.newPlanButton")}
         </Link>
       </div>
 
       {plans.length === 0 ? (
-        <p className="text-sm text-slate-400">No treatment plans yet.</p>
+        <p className="text-sm text-slate-400">{t("plans.emptyState")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {plans.map((plan) => (
@@ -39,8 +51,10 @@ export function PatientPlansTab({ patientId, plans }: { patientId: string; plans
               <div className="flex flex-col">
                 <span className="text-sm font-bold text-navy-800">{plan.title}</span>
                 <span className="text-xs text-slate-400">
-                  {format.dateTime(new Date(plan.createdAt), { dateStyle: "medium" })} · {plan.status}
-                  {plan.validUntil ? ` · Valid until ${format.dateTime(new Date(plan.validUntil), { dateStyle: "medium" })}` : ""}
+                  {format.dateTime(new Date(plan.createdAt), { dateStyle: "medium" })} · {statusLabel[plan.status] ?? plan.status}
+                  {plan.validUntil
+                    ? ` · ${t("plans.validUntil", { date: format.dateTime(new Date(plan.validUntil), { dateStyle: "medium" }) })}`
+                    : ""}
                 </span>
               </div>
               <span className="text-sm font-extrabold text-navy-800 tabular-nums">

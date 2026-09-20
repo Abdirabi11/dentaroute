@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { formatDuration } from "@/lib/format-duration";
 import type { AgentSpeedMetricsRow } from "@/lib/services/reports";
 
@@ -25,13 +26,6 @@ interface Column {
   label: string;
 }
 
-const COLUMNS: Column[] = [
-  { key: "totalLeads", label: "Leads Handled" },
-  { key: "avgTimeToFirstContactMs", label: "Avg. Time to First Contact" },
-  { key: "avgTimeToPlanMs", label: "Avg. Time to Plan" },
-  { key: "avgTimeToOfferMs", label: "Avg. Time to Offer" },
-];
-
 /**
  * Task (Agent Speed & Performance Metrics), Step 4 — the leaderboard table
  * itself. A Client Component only for sortable columns (click a header to
@@ -41,8 +35,16 @@ const COLUMNS: Column[] = [
  * direction — an unknown speed isn't "the fastest."
  */
 export function AgentSpeedLeaderboard({ agents }: { agents: AgentSpeedMetricsRow[] }) {
+  const t = useTranslations("Reports");
   const [sortKey, setSortKey] = useState<SortKey>("totalLeads");
   const [sortDesc, setSortDesc] = useState(true);
+
+  const columns: Column[] = [
+    { key: "totalLeads", label: t("leaderboard.columnLeadsHandled") },
+    { key: "avgTimeToFirstContactMs", label: t("leaderboard.columnAvgFirstContact") },
+    { key: "avgTimeToPlanMs", label: t("leaderboard.columnAvgPlan") },
+    { key: "avgTimeToOfferMs", label: t("leaderboard.columnAvgOffer") },
+  ];
 
   const sorted = useMemo(() => {
     return [...agents].sort((a, b) => {
@@ -67,7 +69,7 @@ export function AgentSpeedLeaderboard({ agents }: { agents: AgentSpeedMetricsRow
   if (agents.length === 0) {
     return (
       <div className="rounded-3xl bg-white p-8 text-center text-sm text-slate-400 shadow-card dark:bg-card dark:text-muted-foreground">
-        No leads were assigned to an agent in this date range.
+        {t("leaderboard.emptyState")}
       </div>
     );
   }
@@ -77,8 +79,8 @@ export function AgentSpeedLeaderboard({ agents }: { agents: AgentSpeedMetricsRow
       <table className="w-full min-w-[720px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-slate-100 dark:border-border">
-            <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Agent</th>
-            {COLUMNS.map((column) => (
+            <th className="px-6 py-4 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">{t("leaderboard.columnAgent")}</th>
+            {columns.map((column) => (
               <th key={column.key} className="px-6 py-4 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">
                 <button
                   type="button"

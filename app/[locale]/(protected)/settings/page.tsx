@@ -1,4 +1,5 @@
 import { getServerSession } from "next-auth";
+import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/lib/auth";
 import { getClinicSettings } from "@/app/actions/settings";
 import { ClinicSettingsForm } from "@/components/settings/ClinicSettingsForm";
@@ -11,33 +12,34 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const session = await getServerSession(authOptions);
-  const settings = await getClinicSettings();
+  const [settings, t] = await Promise.all([getClinicSettings(), getTranslations("Settings")]);
   const isAdmin = session?.user?.role === "ADMIN";
+
+  // Deliberately kept in English regardless of UI locale: this illustrates
+  // the literal text an offer's own PDF cover page renders, which follows
+  // that offer's own `pdfLocale` (chosen per offer, independent of the
+  // agent's CRM UI language — see lib/store/offer-store.ts's own note) —
+  // translating just this example into the CRM's UI language would show
+  // an admin a preview that doesn't match what any real PDF actually says.
+  const example = `Prepared by ${settings.agentName}${
+    settings.doctorName ? ` for ${settings.doctorName.startsWith("Dr.") ? "" : "Dr. "}${settings.doctorName}` : ""
+  }`;
 
   return (
     <main className="mx-auto w-full max-w-[640px] px-4 py-12 sm:px-6">
       <div className="rounded-4xl bg-white p-8 shadow-card sm:p-10">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Clinic Settings</span>
-        <h1 className="m-0 mt-2 text-2xl font-extrabold tracking-[-.01em] text-navy-800">Clinic Identity &amp; Cover Page</h1>
-        <p className="mt-2 max-w-[52ch] text-sm text-slate-500 [text-wrap:pretty]">
-          Shared by every agent at this clinic — shown on every generated offer&apos;s cover page, e.g. &ldquo;Prepared by{" "}
-          {settings.agentName}
-          {settings.doctorName
-            ? ` for ${settings.doctorName.startsWith("Dr.") ? "" : "Dr. "}${settings.doctorName}`
-            : ""}
-          &rdquo;.
-        </p>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 mt-2 text-2xl font-extrabold tracking-[-.01em] text-navy-800">{t("title")}</h1>
+        <p className="mt-2 max-w-[52ch] text-sm text-slate-500 [text-wrap:pretty]">{t("description", { example })}</p>
 
         <ClinicSettingsForm initialSettings={settings} isAdmin={isAdmin} />
       </div>
 
       {isAdmin ? (
         <div className="mt-8 rounded-4xl bg-white p-8 shadow-card sm:p-10">
-          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Data Export</span>
-          <h2 className="m-0 mt-2 text-xl font-extrabold tracking-[-.01em] text-navy-800">Export Clinic Data</h2>
-          <p className="mt-2 max-w-[52ch] text-sm text-slate-500 [text-wrap:pretty]">
-            Download every patient, treatment plan, and staff record tied to this clinic as a single JSON file.
-          </p>
+          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("exportKicker")}</span>
+          <h2 className="m-0 mt-2 text-xl font-extrabold tracking-[-.01em] text-navy-800">{t("exportTitle")}</h2>
+          <p className="mt-2 max-w-[52ch] text-sm text-slate-500 [text-wrap:pretty]">{t("exportDescription")}</p>
           <div className="mt-6">
             <DataExportButton />
           </div>

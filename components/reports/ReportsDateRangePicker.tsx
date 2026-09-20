@@ -2,6 +2,7 @@
 
 import { useCallback, type ChangeEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.14em] text-slate-400";
 const FIELD_INPUT =
@@ -30,6 +31,7 @@ interface ReportsDateRangePickerProps {
  * "Reset to this month" is just clearing both params.
  */
 export function ReportsDateRangePicker({ dateFrom, dateTo }: ReportsDateRangePickerProps) {
+  const t = useTranslations("Reports");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -56,7 +58,7 @@ export function ReportsDateRangePicker({ dateFrom, dateTo }: ReportsDateRangePic
       <div className="flex flex-wrap items-end gap-4">
         <div>
           <label htmlFor="reportDateFrom" className={FIELD_LABEL}>
-            From
+            {t("datePicker.from")}
           </label>
           <input
             id="reportDateFrom"
@@ -69,7 +71,7 @@ export function ReportsDateRangePicker({ dateFrom, dateTo }: ReportsDateRangePic
         </div>
         <div>
           <label htmlFor="reportDateTo" className={FIELD_LABEL}>
-            To
+            {t("datePicker.to")}
           </label>
           <input
             id="reportDateTo"
@@ -88,10 +90,10 @@ export function ReportsDateRangePicker({ dateFrom, dateTo }: ReportsDateRangePic
           onClick={() => router.push(pathname)}
           className="text-xs font-bold uppercase tracking-[.1em] text-slate-400 transition hover:text-navy-800"
         >
-          Reset to this month
+          {t("datePicker.resetToMonth")}
         </button>
       ) : (
-        <span className="text-xs text-slate-400">Showing the current calendar month</span>
+        <span className="text-xs text-slate-400">{t("datePicker.showingCurrentMonth")}</span>
       )}
     </div>
   );

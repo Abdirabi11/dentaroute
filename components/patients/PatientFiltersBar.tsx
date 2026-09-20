@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, type ChangeEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.14em] text-slate-400";
 const FIELD_INPUT =
@@ -23,6 +24,7 @@ export interface PatientFiltersBarProps {
 }
 
 export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
+  const t = useTranslations("Patients");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -67,7 +69,7 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <label htmlFor="patientSearch" className={FIELD_LABEL}>
-            Search
+            {t("filters.searchLabel")}
           </label>
           <input
             // Uncontrolled, keyed to the URL's own `search` value — same
@@ -77,14 +79,14 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
             id="patientSearch"
             defaultValue={searchParamValue}
             onChange={handleSearchChange}
-            placeholder="Name, email, phone, passport, external id…"
+            placeholder={t("filters.searchPlaceholder")}
             className={FIELD_INPUT}
           />
         </div>
 
         <div>
           <label htmlFor="patientCountry" className={FIELD_LABEL}>
-            Country
+            {t("filters.countryLabel")}
           </label>
           <select
             id="patientCountry"
@@ -92,7 +94,7 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
             onChange={handleSelectChange("countryCode")}
             className={FIELD_INPUT}
           >
-            <option value="">All countries</option>
+            <option value="">{t("filters.allCountries")}</option>
             {countries.map((country) => (
               <option key={country.id} value={country.id}>
                 {country.label}
@@ -103,7 +105,7 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
 
         <div>
           <label htmlFor="patientImported" className={FIELD_LABEL}>
-            Origin
+            {t("filters.originLabel")}
           </label>
           <select
             id="patientImported"
@@ -111,9 +113,9 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
             onChange={handleSelectChange("imported")}
             className={FIELD_INPUT}
           >
-            <option value="">All patients</option>
-            <option value="true">Imported</option>
-            <option value="false">Native</option>
+            <option value="">{t("filters.allPatients")}</option>
+            <option value="true">{t("filters.imported")}</option>
+            <option value="false">{t("filters.native")}</option>
           </select>
         </div>
       </div>
@@ -126,7 +128,7 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
               checked={searchParams.get("needsCompletion") === "true"}
               onChange={handleCheckboxToggle("needsCompletion")}
             />
-            Needs completion (below 60%)
+            {t("filters.needsCompletion")}
           </label>
           <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
             <input
@@ -134,7 +136,7 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
               checked={searchParams.get("hasUpcomingOperation") === "true"}
               onChange={handleCheckboxToggle("hasUpcomingOperation")}
             />
-            Has upcoming operation
+            {t("filters.hasUpcomingOperation")}
           </label>
         </div>
         {hasActiveFilters ? (
@@ -143,7 +145,7 @@ export function PatientFiltersBar({ countries }: PatientFiltersBarProps) {
             onClick={handleClearAll}
             className="text-xs font-bold uppercase tracking-[.1em] text-slate-400 transition hover:text-navy-800"
           >
-            Clear filters
+            {t("filters.clearFilters")}
           </button>
         ) : null}
       </div>

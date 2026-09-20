@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useSession } from "next-auth/react";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { getConversationTranscript, type ConversationListRowDto, type ConversationTranscriptDto } from "@/app/actions/messages";
 import { TranscriptView } from "@/components/messages/TranscriptView";
 
@@ -23,6 +23,7 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === "ADMIN";
   const format = useFormatter();
+  const t = useTranslations("Patients");
 
   const [openConversationId, setOpenConversationId] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<ConversationTranscriptDto | null>(null);
@@ -36,7 +37,7 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
     startTransition(async () => {
       const result = await getConversationTranscript(conversationId);
       if (!result) {
-        setError("Transcript not found, or you don't have access to view it.");
+        setError(t("messagesTab.transcriptError"));
         return;
       }
       setTranscript(result);
@@ -46,7 +47,7 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
   if (conversations.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No WhatsApp conversations linked to this patient yet.</span>
+        <span className="text-sm font-semibold text-slate-500">{t("messagesTab.emptyState")}</span>
       </div>
     );
   }
@@ -62,14 +63,14 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
             <div className="flex flex-col">
               <span className="text-sm font-bold text-navy-800 tabular-nums">{conversation.contactPhone}</span>
               <span className="text-xs text-slate-400">
-                {conversation.messageCount} message{conversation.messageCount === 1 ? "" : "s"}
+                {t("messagesTab.countLabel", { count: conversation.messageCount })}
                 {conversation.lastMessageAt
-                  ? ` · last ${format.dateTime(new Date(conversation.lastMessageAt), { dateStyle: "medium", timeStyle: "short" })}`
+                  ? ` · ${t("messagesTab.lastMessagePrefix", { date: format.dateTime(new Date(conversation.lastMessageAt), { dateStyle: "medium", timeStyle: "short" }) })}`
                   : ""}
               </span>
             </div>
             <span className="text-xs font-semibold text-slate-500">
-              {conversation.agent ? conversation.agent.name || conversation.agent.email : "Unassigned"}
+              {conversation.agent ? conversation.agent.name || conversation.agent.email : t("messagesTab.unassigned")}
             </span>
             {isAdmin ? (
               <button
@@ -77,10 +78,10 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
                 onClick={() => handleViewTranscript(conversation.id)}
                 className="rounded-full border border-navy-800/20 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50"
               >
-                View Transcript
+                {t("messagesTab.viewTranscriptButton")}
               </button>
             ) : (
-              <span className="text-[11px] font-bold uppercase tracking-[.1em] text-slate-300">Admin only</span>
+              <span className="text-[11px] font-bold uppercase tracking-[.1em] text-slate-300">{t("messagesTab.adminOnly")}</span>
             )}
           </li>
         ))}
@@ -88,7 +89,7 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
 
       {openConversationId ? (
         <div>
-          {isPending ? <p className="text-sm font-semibold text-slate-400">Loading transcript…</p> : null}
+          {isPending ? <p className="text-sm font-semibold text-slate-400">{t("messagesTab.loadingTranscript")}</p> : null}
           {error ? <p className="text-sm font-semibold text-red-600">{error}</p> : null}
           {transcript ? <TranscriptView transcript={transcript} /> : null}
         </div>

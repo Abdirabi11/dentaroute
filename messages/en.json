@@ -296,6 +296,410 @@
       }
     }
   },
+  "Patients": {
+    "kicker": "CRM",
+    "title": "Patients",
+    "filters": {
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, email, phone, passport, external id…",
+      "countryLabel": "Country",
+      "allCountries": "All countries",
+      "originLabel": "Origin",
+      "allPatients": "All patients",
+      "imported": "Imported",
+      "native": "Native",
+      "needsCompletion": "Needs completion (below 60%)",
+      "hasUpcomingOperation": "Has upcoming operation",
+      "clearFilters": "Clear filters"
+    },
+    "table": {
+      "columnName": "Name",
+      "columnContact": "Contact",
+      "columnCountry": "Country",
+      "columnCompleteness": "Completeness",
+      "emptyState": "No patients match these filters",
+      "viewButton": "View",
+      "pagination": "Page {page} of {totalPages} · {count, plural, one {# patient} other {# patients}}",
+      "previous": "← Previous",
+      "next": "Next →"
+    },
+    "detail": {
+      "backToPatients": "← Back to Patients",
+      "unnamedPatient": "Unnamed patient",
+      "noPhoneOnFile": "No phone on file",
+      "invalidPhone": "Invalid",
+      "tabs": {
+        "record": "Record",
+        "enquiries": "Enquiry History",
+        "plans": "Treatment Plans",
+        "medical": "Medical",
+        "messages": "Messages",
+        "media": "Media"
+      },
+      "form": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "email": "Email",
+        "phone": "Phone",
+        "passportNo": "Passport number",
+        "birthDate": "Date of birth",
+        "country": "Country",
+        "selectCountry": "Select a country…",
+        "city": "City",
+        "address": "Address",
+        "zipCode": "Zip / postal code",
+        "nativeLang": "Native language",
+        "contactLang": "Contact language",
+        "langPlaceholder": "e.g. en, tr, de",
+        "weightKg": "Weight (kg)",
+        "heightCm": "Height (cm)",
+        "save": "Save",
+        "saving": "Saving…",
+        "saved": "Saved"
+      }
+    },
+    "sectionTabs": {
+      "allPatients": "All Patients",
+      "duplicatesQueue": "Duplicates Queue",
+      "mergeHistory": "Merge History"
+    },
+    "media": {
+      "kindLabel": "What kind of file is this?",
+      "kindOptions": {
+        "PANORAMIC": "Panoramic X-ray",
+        "CBCT": "CBCT scan",
+        "PERIAPICAL": "Periapical X-ray",
+        "INTRAORAL": "Intraoral photo",
+        "PORTRAIT": "Portrait",
+        "BEFORE_AFTER": "Before / after",
+        "VIDEO": "Video",
+        "OTHER": "Other"
+      },
+      "dropzoneLabel": "Drop a file here, or click to browse",
+      "dropzoneHint": "X-rays, intraoral photos, portraits, video",
+      "uploading": "Uploading…",
+      "unsupportedFileType": "Unsupported file type.",
+      "uploadFailed": "Upload to storage failed. Please try again.",
+      "emptyState": "No media uploaded yet.",
+      "unavailable": "Unavailable"
+    },
+    "enquiries": {
+      "emptyState": "No enquiries linked to this patient yet.",
+      "countLabel": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "unassigned": "Unassigned",
+      "viewButton": "View",
+      "outcomes": {
+        "won": "Won",
+        "lost": "Lost",
+        "discarded": "Discarded",
+        "inProgress": "In progress",
+        "new": "New"
+      }
+    },
+    "plans": {
+      "countLabel": "{count, plural, one {# plan} other {# plans}}",
+      "newPlanButton": "+ New Plan",
+      "emptyState": "No treatment plans yet.",
+      "validUntil": "Valid until {date}"
+    },
+    "medical": {
+      "emptyState": "No medical questionnaire answers on file.",
+      "criticalFlagsLabel": "{count, plural, one {# critical flag} other {# critical flags}}",
+      "criticalBadge": "Critical"
+    },
+    "messagesTab": {
+      "emptyState": "No WhatsApp conversations linked to this patient yet.",
+      "countLabel": "{count, plural, one {# message} other {# messages}}",
+      "lastMessagePrefix": "last {date}",
+      "unassigned": "Unassigned",
+      "viewTranscriptButton": "View Transcript",
+      "adminOnly": "Admin only",
+      "loadingTranscript": "Loading transcript…",
+      "transcriptError": "Transcript not found, or you don't have access to view it."
+    },
+    "duplicates": {
+      "fieldHeader": "Field",
+      "patientALabel": "Patient A — {name}",
+      "patientBLabel": "Patient B — {name}",
+      "mergeBIntoA": "Merge B into A",
+      "mergeAIntoB": "Merge A into B",
+      "dismissButton": "Dismiss as Not Duplicates"
+    },
+    "merges": {
+      "columnSurvivor": "Survivor",
+      "columnMerged": "Merged",
+      "columnPerformedBy": "Performed by",
+      "columnDate": "Date",
+      "emptyState": "No merges yet.",
+      "revertedOn": "Reverted {date}",
+      "revertedBy": "Reverted {date} by {name}"
+    },
+    "revert": {
+      "revertButton": "Revert",
+      "revertingButton": "Reverting…",
+      "blockedTooltip": "Blocked: one or both patients have been edited since this merge",
+      "blockedBadge": "Edited since merge"
+    },
+    "duplicatesPage": {
+      "title": "Duplicate Review Queue",
+      "pendingCount": "{count, plural, one {# pending candidate} other {# pending candidates}}",
+      "emptyState": "No pending duplicates to review.",
+      "scoreLabel": "Score {score}",
+      "vsLabel": "vs",
+      "matchedLabel": "Matched",
+      "matchedOnPrefix": "Matched on: ",
+      "signals": {
+        "exactPhone": "Exact phone number",
+        "passportMatch": "Exact passport number",
+        "exactEmail": "Exact email",
+        "birthDateNameMatch": "Same date of birth + similar name",
+        "countryNameMatch": "Same country + similar name"
+      }
+    }
+  },
+  "Operations": {
+    "kicker": "Logistics & Planning",
+    "title": "Operations",
+    "description": "Confirmed patients' travel — flights, hotel bookings, and transfers. Schedule a new trip from a lead's own page once it's won.",
+    "tabs": {
+      "manage": "Manage",
+      "today": "Today's Board"
+    },
+    "table": {
+      "columnPatient": "Patient",
+      "columnStatus": "Status",
+      "columnFlights": "Flights",
+      "columnTransfers": "Transfers",
+      "noHotelSet": "No hotel set",
+      "noFlights": "No flights",
+      "noTransfers": "No transfers",
+      "flightCount": "{count, plural, one {# flight} other {# flights}}",
+      "transferCount": "{count, plural, one {# transfer} other {# transfers}}",
+      "nextFlight": "Next: {direction} {airportCode} · {time}",
+      "nextTransfer": "Next: {time}",
+      "emptyState": "No operations scheduled yet",
+      "pagination": "Page {page} of {totalPages} · {count, plural, one {# operation} other {# operations}}",
+      "previous": "← Previous",
+      "next": "Next →"
+    },
+    "status": {
+      "SCHEDULED": "Scheduled",
+      "CONFIRMED": "Confirmed",
+      "IN_PROGRESS": "In Progress",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
+    },
+    "flightDirection": {
+      "ARRIVAL": "Arr",
+      "DEPARTURE": "Dep",
+      "CONNECTION": "Conn"
+    }
+  },
+  "Reports": {
+    "kicker": "CRM",
+    "title": "Sales Reporting",
+    "tabs": {
+      "sales": "Sales Reporting",
+      "performance": "Agent Speed Performance"
+    },
+    "metrics": {
+      "totalLeads": "Total Leads",
+      "converted": "Converted",
+      "convertedHint": "Leads linked to a patient",
+      "conversionRate": "Conversion Rate"
+    },
+    "datePicker": {
+      "from": "From",
+      "to": "To",
+      "resetToMonth": "Reset to this month",
+      "showingCurrentMonth": "Showing the current calendar month"
+    },
+    "charts": {
+      "funnelTitle": "Funnel by Stage",
+      "sourceTitle": "Leads by Source",
+      "noLeadsInPeriod": "No leads in this period.",
+      "leadsTooltip": "Leads",
+      "revenueTitle": "Revenue by Currency",
+      "revenueDescription": "Accepted treatment plans only — drafts, sent, declined, and expired offers are excluded.",
+      "noAcceptedPlans": "No accepted plans in this period.",
+      "planCount": "{count, plural, one {# plan} other {# plans}}"
+    },
+    "performance": {
+      "kicker": "Clinic Administration",
+      "title": "Agent Speed Performance",
+      "description": "How fast each agent reacts to a new lead — first contact, treatment plan, and offer sent."
+    },
+    "leaderboard": {
+      "columnAgent": "Agent",
+      "columnLeadsHandled": "Leads Handled",
+      "columnAvgFirstContact": "Avg. Time to First Contact",
+      "columnAvgPlan": "Avg. Time to Plan",
+      "columnAvgOffer": "Avg. Time to Offer",
+      "emptyState": "No leads were assigned to an agent in this date range."
+    }
+  },
+  "Users": {
+    "kicker": "Clinic Administration",
+    "title": "Team & Users",
+    "description": "Manage who can sign in to this clinic's workspace, their role, and their password.",
+    "table": {
+      "columnName": "Name",
+      "columnEmail": "Email",
+      "columnRole": "Role",
+      "columnJoined": "Joined",
+      "columnActions": "Actions",
+      "closeModal": "Close",
+      "youTag": "(you)",
+      "passwordButton": "Password",
+      "deleteTooltip": "Delete user",
+      "cannotDeleteSelf": "You cannot delete your own account",
+      "confirmDelete": "Delete {name}? This cannot be undone.",
+      "addButton": "+ Add New User",
+      "rowCount": "{count, plural, one {# user} other {# users}}"
+    },
+    "roles": {
+      "ADMIN": "Admin",
+      "AGENT": "Agent"
+    },
+    "addModal": {
+      "title": "Add New User",
+      "fieldName": "Name",
+      "fieldEmail": "Email",
+      "fieldPassword": "Password",
+      "fieldRole": "Role",
+      "creatingButton": "Creating…",
+      "createButton": "Create User"
+    },
+    "passwordModal": {
+      "title": "Change Password — {label}",
+      "fieldNewPassword": "New Password",
+      "savingButton": "Saving…",
+      "saveButton": "Save Password"
+    }
+  },
+  "Tasks": {
+    "kicker": "CRM",
+    "title": "Tasks",
+    "tabs": {
+      "mine": "My Tasks",
+      "all": "All Tasks"
+    },
+    "filters": {
+      "statusLabel": "Status",
+      "allStatuses": "All statuses",
+      "statusOptions": {
+        "OPEN": "Open",
+        "DONE": "Done",
+        "CANCELLED": "Cancelled"
+      },
+      "dueFromLabel": "Due from",
+      "dueToLabel": "Due to",
+      "agentLabel": "Assigned agent",
+      "allAgents": "All agents",
+      "clearFilters": "Clear filters"
+    },
+    "table": {
+      "columnType": "Type",
+      "columnTitle": "Title",
+      "columnLead": "Lead",
+      "columnAssignee": "Assignee",
+      "columnDue": "Due",
+      "columnStatus": "Status",
+      "emptyState": "No tasks match these filters",
+      "unassigned": "Unassigned",
+      "markDoneButton": "Mark Done",
+      "savingButton": "Saving…",
+      "pagination": "Page {page} of {totalPages} · {count, plural, one {# task} other {# tasks}}",
+      "previous": "← Previous",
+      "next": "Next →"
+    },
+    "types": {
+      "GENERIC": "General",
+      "CALL": "Call",
+      "WHATSAPP": "WhatsApp",
+      "EMAIL": "Email",
+      "MEETING": "Meeting"
+    },
+    "status": {
+      "DONE": "Done",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "Integrations": {
+    "kicker": "Clinic Administration",
+    "title": "Integrations",
+    "description": "Connect other apps to use in one place!",
+    "comingSoonBadge": "Coming Soon",
+    "items": {
+      "facebookLeads": { "name": "Facebook Leads", "description": "Meta lead ads ingestion" },
+      "whatsapp": { "name": "WhatsApp", "description": "Message archive & audit" },
+      "dataImport": { "name": "Data Import", "description": "Legacy CRM migration" },
+      "instagram": { "name": "Instagram", "description": "DM lead capture" },
+      "googleAds": { "name": "Google Ads", "description": "Search lead ingestion" },
+      "smsNetgsm": { "name": "SMS / NetGsm", "description": "Outbound SMS campaigns" },
+      "mailchimp": { "name": "Mailchimp", "description": "Email campaign sync" },
+      "zapier": { "name": "Zapier", "description": "Custom workflow automation" }
+    }
+  },
+  "Import": {
+    "kicker": "Clinic Administration",
+    "title": "Data Import",
+    "description": "Migrate leads and patients from MedicalCRM. Skipped duplicates and errored rows below always need a human decision — nothing here overwrites existing data automatically.",
+    "migrationTitle": "MedicalCRM Migration",
+    "startButton": "Start Migration",
+    "pauseButton": "Pause",
+    "resumeButton": "Resume",
+    "noImportYet": "No import has been run for this clinic yet.",
+    "statCards": {
+      "fetched": "Fetched",
+      "created": "Created",
+      "skipped": "Skipped (Duplicate)",
+      "errored": "Errored"
+    },
+    "status": {
+      "RUNNING": "Running",
+      "PAUSED": "Paused",
+      "COMPLETED": "Completed",
+      "FAILED": "Failed",
+      "PENDING": "Pending"
+    },
+    "entityType": {
+      "LEAD": "Lead",
+      "PATIENT": "Patient"
+    },
+    "needsReviewTitle": "Needs Review",
+    "skippedDuplicateLabel": "Skipped — Possible Duplicate ({count})",
+    "erroredLabel": "Errored ({count})",
+    "matchesExistingPatient": "Matches existing patient: {name} ({contact})",
+    "noContactOnFile": "no contact on file",
+    "matchedUnresolvable": "Matched an existing patient that no longer resolves.",
+    "reviewInMergeTool": "Review in Merge Tool"
+  },
+  "Settings": {
+    "kicker": "Clinic Settings",
+    "title": "Clinic Identity & Cover Page",
+    "description": "Shared by every agent at this clinic — shown on every generated offer’s cover page, e.g. “{example}”.",
+    "exportKicker": "Data Export",
+    "exportTitle": "Export Clinic Data",
+    "exportDescription": "Download every patient, treatment plan, and staff record tied to this clinic as a single JSON file.",
+    "form": {
+      "adminOnlyNotice": "Only a clinic admin can change these settings — ask yours if something here needs to be updated.",
+      "clinicName": "Clinic name",
+      "agentNameLabel": "Agent name / role label",
+      "doctorNameLabel": "Doctor name",
+      "doctorNameHint": "Leave blank to omit “for Dr. …” from the cover page.",
+      "brandColor": "Brand color",
+      "logoUrl": "Logo URL",
+      "saveButton": "Save",
+      "savingButton": "Saving…",
+      "saved": "Saved"
+    },
+    "exportButton": {
+      "exportButton": "Export clinic data",
+      "preparingButton": "Preparing export…",
+      "exportFailed": "Export failed"
+    }
+  },
   "Pdf": {
     "patientDetails": "PATIENT DETAILS",
     "age": "AGE",

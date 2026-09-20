@@ -2,21 +2,13 @@
 
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { presignMediaUpload, savePatientMediaRecord } from "@/app/actions/media";
 import { ALLOWED_MEDIA_MIME_TYPES } from "@/lib/validation/media-schema";
 
-const MEDIA_KIND_OPTIONS = [
-  { value: "PANORAMIC", label: "Panoramic X-ray" },
-  { value: "CBCT", label: "CBCT scan" },
-  { value: "PERIAPICAL", label: "Periapical X-ray" },
-  { value: "INTRAORAL", label: "Intraoral photo" },
-  { value: "PORTRAIT", label: "Portrait" },
-  { value: "BEFORE_AFTER", label: "Before / after" },
-  { value: "VIDEO", label: "Video" },
-  { value: "OTHER", label: "Other" },
-] as const;
+const MEDIA_KIND_VALUES = ["PANORAMIC", "CBCT", "PERIAPICAL", "INTRAORAL", "PORTRAIT", "BEFORE_AFTER", "VIDEO", "OTHER"] as const;
 
-type MediaKind = (typeof MEDIA_KIND_OPTIONS)[number]["value"];
+type MediaKind = (typeof MEDIA_KIND_VALUES)[number];
 type AllowedMimeType = (typeof ALLOWED_MEDIA_MIME_TYPES)[number];
 
 const ACCEPT_ATTR = ALLOWED_MEDIA_MIME_TYPES.join(",");
@@ -33,12 +25,15 @@ function isAllowedMimeType(value: string): value is AllowedMimeType {
  * can't run here either).
  */
 export function MediaUploadDropzone({ patientId }: { patientId: string }) {
+  const t = useTranslations("Patients");
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<MediaKind>("OTHER");
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const mediaKindOptions = MEDIA_KIND_VALUES.map((value) => ({ value, label: t(`media.kindOptions.${value}`) }));
 
   const uploadFile = async (file: File) => {
     setError(null);
@@ -50,7 +45,7 @@ export function MediaUploadDropzone({ patientId }: { patientId: string }) {
     // real enforcement (a request crafted outside this UI still can't get
     // past them), this is just a faster, friendlier rejection.
     if (!isAllowedMimeType(file.type)) {
-      setError("Unsupported file type.");
+      setError(t("media.unsupportedFileType"));
       return;
     }
     const mimeType = file.type;
@@ -74,7 +69,7 @@ export function MediaUploadDropzone({ patientId }: { patientId: string }) {
         body: file,
       });
       if (!putResponse.ok) {
-        setError("Upload to storage failed. Please try again.");
+        setError(t("media.uploadFailed"));
         return;
       }
 
@@ -119,7 +114,7 @@ export function MediaUploadDropzone({ patientId }: { patientId: string }) {
     <div className="flex flex-col gap-3 rounded-3xl bg-white p-6 shadow-card">
       <div>
         <label htmlFor="mediaKind" className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
-          What kind of file is this?
+          {t("media.kindLabel")}
         </label>
         <select
           id="mediaKind"
@@ -128,7 +123,7 @@ export function MediaUploadDropzone({ patientId }: { patientId: string }) {
           disabled={isUploading}
           className="mt-1.5 w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-800 shadow-sm transition focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25"
         >
-          {MEDIA_KIND_OPTIONS.map((option) => (
+          {mediaKindOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -151,8 +146,10 @@ export function MediaUploadDropzone({ patientId }: { patientId: string }) {
         }`}
       >
         <input ref={inputRef} type="file" accept={ACCEPT_ATTR} onChange={handleInputChange} disabled={isUploading} className="hidden" />
-        <span className="text-sm font-bold text-navy-800">{isUploading ? "Uploading…" : "Drop a file here, or click to browse"}</span>
-        <span className="text-xs text-slate-400">X-rays, intraoral photos, portraits, video</span>
+        <span className="text-sm font-bold text-navy-800">
+          {isUploading ? t("media.uploading") : t("media.dropzoneLabel")}
+        </span>
+        <span className="text-xs text-slate-400">{t("media.dropzoneHint")}</span>
       </div>
 
       {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getPatientById, listPatientEnquiries, listPatientMedicalAnswers, listPatientTreatmentPlans } from "@/app/actions/patients";
 import { listPatientConversations } from "@/app/actions/messages";
 import { PatientDetailTabs } from "@/components/patients/PatientDetailTabs";
@@ -24,27 +25,28 @@ export default async function PatientDetailPage({ params }: PatientDetailPagePro
   if ("error" in patientResult) notFound();
   const patient = patientResult.data;
 
-  const [enquiries, plans, medicalAnswers, conversations] = await Promise.all([
+  const [enquiries, plans, medicalAnswers, conversations, t] = await Promise.all([
     listPatientEnquiries(id),
     listPatientTreatmentPlans(id),
     listPatientMedicalAnswers(id),
     listPatientConversations(id),
+    getTranslations("Patients"),
   ]);
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
       <Link href="/patients" className="text-xs font-bold uppercase tracking-[.12em] text-slate-400 transition hover:text-navy-800">
-        &larr; Back to Patients
+        {t("detail.backToPatients")}
       </Link>
 
       <div className="mt-4 mb-6 flex flex-col gap-1">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
         <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">
-          {`${patient.firstName} ${patient.lastName}`.trim() || "Unnamed patient"}
+          {`${patient.firstName} ${patient.lastName}`.trim() || t("detail.unnamedPatient")}
         </h1>
         <p className="m-0 text-sm font-semibold text-slate-500 tabular-nums">
-          {patient.phoneE164 || patient.phoneRaw || "No phone on file"}
-          {patient.phoneInvalid ? <span className="ml-2 text-xs font-bold uppercase text-red-500">Invalid</span> : null}
+          {patient.phoneE164 || patient.phoneRaw || t("detail.noPhoneOnFile")}
+          {patient.phoneInvalid ? <span className="ml-2 text-xs font-bold uppercase text-red-500">{t("detail.invalidPhone")}</span> : null}
           {patient.countryCode ? ` · ${patient.countryCode}` : ""}
         </p>
         {patient.email ? <p className="m-0 text-sm text-slate-500">{patient.email}</p> : null}

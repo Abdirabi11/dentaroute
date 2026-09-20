@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { getClinicMetrics } from "@/app/actions/reports";
 import { ReportsDateRangePicker } from "@/components/reports/ReportsDateRangePicker";
 import { StageFunnelChart } from "@/components/reports/StageFunnelChart";
@@ -12,11 +13,6 @@ type SearchParams = Record<string, string | string[] | undefined>;
 interface ReportsPageProps {
   searchParams: Promise<SearchParams>;
 }
-
-const REPORTS_TABS = [
-  { href: "/reports", label: "Sales Reporting" },
-  { href: "/reports/performance", label: "Agent Speed Performance" },
-] as const;
 
 function MetricCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -38,18 +34,23 @@ function MetricCard({ label, value, hint }: { label: string; value: string; hint
  */
 export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const resolvedSearchParams = await searchParams;
-  const metrics = await getClinicMetrics(resolvedSearchParams);
+  const [metrics, t] = await Promise.all([getClinicMetrics(resolvedSearchParams), getTranslations("Reports")]);
   const conversionPercent = (metrics.conversionRate * 100).toFixed(1);
+
+  const reportsTabs = [
+    { href: "/reports", label: t("tabs.sales") },
+    { href: "/reports/performance", label: t("tabs.performance") },
+  ];
 
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Sales Reporting</h1>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
       </div>
 
       <nav className="mb-6 flex gap-1 border-b border-slate-100">
-        {REPORTS_TABS.map((tab) => {
+        {reportsTabs.map((tab) => {
           const active = tab.href === "/reports";
           return (
             <Link
@@ -68,9 +69,9 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
       <ReportsDateRangePicker dateFrom={metrics.dateFrom} dateTo={metrics.dateTo} />
 
       <div className="mb-6 grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <MetricCard label="Total Leads" value={String(metrics.totalLeads)} />
-        <MetricCard label="Converted" value={String(metrics.convertedLeads)} hint="Leads linked to a patient" />
-        <MetricCard label="Conversion Rate" value={`${conversionPercent}%`} />
+        <MetricCard label={t("metrics.totalLeads")} value={String(metrics.totalLeads)} />
+        <MetricCard label={t("metrics.converted")} value={String(metrics.convertedLeads)} hint={t("metrics.convertedHint")} />
+        <MetricCard label={t("metrics.conversionRate")} value={`${conversionPercent}%`} />
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-2">

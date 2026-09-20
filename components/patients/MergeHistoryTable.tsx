@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { PatientMergeListRowDto } from "@/app/actions/duplicates";
 import { RevertMergeButton } from "./RevertMergeButton";
 
@@ -12,11 +12,12 @@ const ROW_COLS = "grid-cols-[1.2fr_1.2fr_1fr_140px_150px]";
  * components/leads/LeadListTable.tsx's own date columns already have. */
 export function MergeHistoryTable({ merges }: { merges: PatientMergeListRowDto[] }) {
   const format = useFormatter();
+  const t = useTranslations("Patients");
 
   if (merges.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No merges yet.</span>
+        <span className="text-sm font-semibold text-slate-500">{t("merges.emptyState")}</span>
       </div>
     );
   }
@@ -24,10 +25,10 @@ export function MergeHistoryTable({ merges }: { merges: PatientMergeListRowDto[]
   return (
     <div className="overflow-hidden rounded-4xl bg-white shadow-card">
       <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Survivor</span>
-        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Merged</span>
-        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Performed by</span>
-        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Date</span>
+        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("merges.columnSurvivor")}</span>
+        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("merges.columnMerged")}</span>
+        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("merges.columnPerformedBy")}</span>
+        <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("merges.columnDate")}</span>
         <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">&nbsp;</span>
       </div>
       <ul>
@@ -45,8 +46,12 @@ export function MergeHistoryTable({ merges }: { merges: PatientMergeListRowDto[]
             <div className="flex justify-end">
               {merge.revertedAt ? (
                 <span className="text-right text-xs font-semibold text-slate-400">
-                  Reverted {format.dateTime(new Date(merge.revertedAt), { dateStyle: "medium" })}
-                  {merge.revertedByName ? ` by ${merge.revertedByName}` : ""}
+                  {merge.revertedByName
+                    ? t("merges.revertedBy", {
+                        date: format.dateTime(new Date(merge.revertedAt), { dateStyle: "medium" }),
+                        name: merge.revertedByName,
+                      })
+                    : t("merges.revertedOn", { date: format.dateTime(new Date(merge.revertedAt), { dateStyle: "medium" }) })}
                 </span>
               ) : (
                 <RevertMergeButton mergeId={merge.id} blocked={merge.revertBlocked} />

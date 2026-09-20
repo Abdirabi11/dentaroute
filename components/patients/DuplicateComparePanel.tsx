@@ -2,27 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { dismissDuplicateCandidate, mergePatients, type DuplicateCandidateDto } from "@/app/actions/duplicates";
 import type { PatientFieldChoices } from "@/lib/validation/merge-schema";
 
 type FieldChoiceKey = keyof PatientFieldChoices;
 type CompareFieldKey = "firstName" | "lastName" | "phoneE164" | "email" | "birthDate" | "passportNo";
-
-// The 6 fields plan-phase3.md §3.2's compare panel calls for. `phoneE164`
-// is what's actually compared/displayed (the normalized number), but the
-// choice it produces is stored under `fieldChoices.phone` — the merge
-// transaction moves `phone`/`phoneRaw`/`phoneE164`/`phoneInvalid` together
-// as one atomic unit (lib/services/duplicates.ts's own note), never
-// `phoneE164` alone.
-const COMPARE_FIELDS: { key: CompareFieldKey; label: string; fieldChoiceKey: FieldChoiceKey }[] = [
-  { key: "firstName", label: "First name", fieldChoiceKey: "firstName" },
-  { key: "lastName", label: "Last name", fieldChoiceKey: "lastName" },
-  { key: "phoneE164", label: "Phone", fieldChoiceKey: "phone" },
-  { key: "email", label: "Email", fieldChoiceKey: "email" },
-  { key: "birthDate", label: "Date of birth", fieldChoiceKey: "birthDate" },
-  { key: "passportNo", label: "Passport number", fieldChoiceKey: "passportNo" },
-];
 
 type Side = "A" | "B";
 
@@ -36,11 +21,25 @@ type Side = "A" | "B";
 export function DuplicateComparePanel({ candidate }: { candidate: DuplicateCandidateDto }) {
   const router = useRouter();
   const format = useFormatter();
+  const t = useTranslations("Patients");
   const [choices, setChoices] = useState<Partial<Record<FieldChoiceKey, Side>>>({});
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const { patientA, patientB } = candidate;
+
+  // Reuses `Patients.detail.form.*` — the exact same field names already
+  // translated on the Patient Record tab — via literal `t(...)` calls
+  // (not a dynamic template on `CompareFieldKey`, to keep every key
+  // checked against `messages/en.json` at compile time).
+  const compareFields: { key: CompareFieldKey; label: string; fieldChoiceKey: FieldChoiceKey }[] = [
+    { key: "firstName", label: t("detail.form.firstName"), fieldChoiceKey: "firstName" },
+    { key: "lastName", label: t("detail.form.lastName"), fieldChoiceKey: "lastName" },
+    { key: "phoneE164", label: t("detail.form.phone"), fieldChoiceKey: "phone" },
+    { key: "email", label: t("detail.form.email"), fieldChoiceKey: "email" },
+    { key: "birthDate", label: t("detail.form.birthDate"), fieldChoiceKey: "birthDate" },
+    { key: "passportNo", label: t("detail.form.passportNo"), fieldChoiceKey: "passportNo" },
+  ];
 
   const displayValue = (key: CompareFieldKey, value: string | null): string => {
     if (!value) return "—";
@@ -96,16 +95,12 @@ export function DuplicateComparePanel({ candidate }: { candidate: DuplicateCandi
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-[1fr_1.2fr_1.2fr] items-center gap-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
-        <span>Field</span>
-        <span className="text-center">
-          Patient A — {patientA.firstName} {patientA.lastName}
-        </span>
-        <span className="text-center">
-          Patient B — {patientB.firstName} {patientB.lastName}
-        </span>
+        <span>{t("duplicates.fieldHeader")}</span>
+        <span className="text-center">{t("duplicates.patientALabel", { name: `${patientA.firstName} ${patientA.lastName}` })}</span>
+        <span className="text-center">{t("duplicates.patientBLabel", { name: `${patientB.firstName} ${patientB.lastName}` })}</span>
       </div>
 
-      {COMPARE_FIELDS.map(({ key, label, fieldChoiceKey }) => {
+      {compareFields.map(({ key, label, fieldChoiceKey }) => {
         const valueA = patientA[key];
         const valueB = patientB[key];
         const differs = valueA !== valueB;
@@ -152,7 +147,7 @@ export function DuplicateComparePanel({ candidate }: { candidate: DuplicateCandi
           onClick={() => runMerge("A")}
           className="rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Merge B into A
+          {t("duplicates.mergeBIntoA")}
         </button>
         <button
           type="button"
@@ -160,7 +155,7 @@ export function DuplicateComparePanel({ candidate }: { candidate: DuplicateCandi
           onClick={() => runMerge("B")}
           className="rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Merge A into B
+          {t("duplicates.mergeAIntoB")}
         </button>
         <button
           type="button"
@@ -168,7 +163,7 @@ export function DuplicateComparePanel({ candidate }: { candidate: DuplicateCandi
           onClick={runDismiss}
           className="rounded-full border border-slate-300 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-slate-500 transition hover:border-red-300 hover:text-red-500 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Dismiss as Not Duplicates
+          {t("duplicates.dismissButton")}
         </button>
         {error ? <span className="text-xs font-medium text-red-600">{error}</span> : null}
       </div>

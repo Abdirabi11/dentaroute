@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { getData as getCountryData } from "country-list";
+import { useTranslations } from "next-intl";
 import { updatePatient, type PatientDto } from "@/app/actions/patients";
 import { updatePatientActionSchema, type UpdatePatientActionFormInput, type UpdatePatientActionInput } from "@/lib/validation/crm";
 
@@ -29,6 +30,7 @@ const COUNTRY_CODE_OPTIONS = getCountryData()
  * itself.
  */
 export function PatientRecordTab({ patient }: { patient: PatientDto }) {
+  const t = useTranslations("Patients");
   const {
     register,
     handleSubmit,
@@ -77,7 +79,7 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
     <form onSubmit={onSubmit} className="grid grid-cols-1 gap-5 rounded-3xl bg-white p-6 shadow-card sm:grid-cols-2">
       <div>
         <label htmlFor="patientFirstName" className={FIELD_LABEL}>
-          First name
+          {t("detail.form.firstName")}
         </label>
         <input id="patientFirstName" {...register("firstName")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.firstName ? <p className={FIELD_ERROR}>{errors.firstName.message}</p> : null}
@@ -85,7 +87,7 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
 
       <div>
         <label htmlFor="patientLastName" className={FIELD_LABEL}>
-          Last name
+          {t("detail.form.lastName")}
         </label>
         <input id="patientLastName" {...register("lastName")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.lastName ? <p className={FIELD_ERROR}>{errors.lastName.message}</p> : null}
@@ -93,7 +95,7 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
 
       <div>
         <label htmlFor="patientEmail" className={FIELD_LABEL}>
-          Email
+          {t("detail.form.email")}
         </label>
         <input id="patientEmail" type="email" {...register("email")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.email ? <p className={FIELD_ERROR}>{errors.email.message}</p> : null}
@@ -101,21 +103,21 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
 
       <div>
         <label htmlFor="patientPhone" className={FIELD_LABEL}>
-          Phone
+          {t("detail.form.phone")}
         </label>
         <input id="patientPhone" {...register("phone")} disabled={isSubmitting} className={FIELD_INPUT} />
       </div>
 
       <div>
         <label htmlFor="patientPassportNo" className={FIELD_LABEL}>
-          Passport number
+          {t("detail.form.passportNo")}
         </label>
         <input id="patientPassportNo" {...register("passportNo")} disabled={isSubmitting} className={FIELD_INPUT} />
       </div>
 
       <div>
         <label htmlFor="patientBirthDate" className={FIELD_LABEL}>
-          Date of birth
+          {t("detail.form.birthDate")}
         </label>
         <input id="patientBirthDate" type="date" {...register("birthDate")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.birthDate ? <p className={FIELD_ERROR}>{errors.birthDate.message}</p> : null}
@@ -123,10 +125,10 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
 
       <div>
         <label htmlFor="patientCountryCode" className={FIELD_LABEL}>
-          Country
+          {t("detail.form.country")}
         </label>
         <select id="patientCountryCode" {...register("countryCode")} disabled={isSubmitting} className={FIELD_INPUT}>
-          <option value="">Select a country…</option>
+          <option value="">{t("detail.form.selectCountry")}</option>
           {COUNTRY_CODE_OPTIONS.map((country) => (
             <option key={country.code} value={country.code}>
               {country.name}
@@ -138,42 +140,54 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
 
       <div>
         <label htmlFor="patientCity" className={FIELD_LABEL}>
-          City
+          {t("detail.form.city")}
         </label>
         <input id="patientCity" {...register("city")} disabled={isSubmitting} className={FIELD_INPUT} />
       </div>
 
       <div>
         <label htmlFor="patientAddressLine" className={FIELD_LABEL}>
-          Address
+          {t("detail.form.address")}
         </label>
         <input id="patientAddressLine" {...register("addressLine")} disabled={isSubmitting} className={FIELD_INPUT} />
       </div>
 
       <div>
         <label htmlFor="patientZipCode" className={FIELD_LABEL}>
-          Zip / postal code
+          {t("detail.form.zipCode")}
         </label>
         <input id="patientZipCode" {...register("zipCode")} disabled={isSubmitting} className={FIELD_INPUT} />
       </div>
 
       <div>
         <label htmlFor="patientNativeLang" className={FIELD_LABEL}>
-          Native language
+          {t("detail.form.nativeLang")}
         </label>
-        <input id="patientNativeLang" {...register("nativeLang")} placeholder="e.g. en, tr, de" disabled={isSubmitting} className={FIELD_INPUT} />
+        <input
+          id="patientNativeLang"
+          {...register("nativeLang")}
+          placeholder={t("detail.form.langPlaceholder")}
+          disabled={isSubmitting}
+          className={FIELD_INPUT}
+        />
       </div>
 
       <div>
         <label htmlFor="patientContactLang" className={FIELD_LABEL}>
-          Contact language
+          {t("detail.form.contactLang")}
         </label>
-        <input id="patientContactLang" {...register("contactLang")} placeholder="e.g. en, tr, de" disabled={isSubmitting} className={FIELD_INPUT} />
+        <input
+          id="patientContactLang"
+          {...register("contactLang")}
+          placeholder={t("detail.form.langPlaceholder")}
+          disabled={isSubmitting}
+          className={FIELD_INPUT}
+        />
       </div>
 
       <div>
         <label htmlFor="patientWeightKg" className={FIELD_LABEL}>
-          Weight (kg)
+          {t("detail.form.weightKg")}
         </label>
         <input id="patientWeightKg" type="number" {...register("weightKg")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.weightKg ? <p className={FIELD_ERROR}>{errors.weightKg.message}</p> : null}
@@ -181,7 +195,7 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
 
       <div>
         <label htmlFor="patientHeightCm" className={FIELD_LABEL}>
-          Height (cm)
+          {t("detail.form.heightCm")}
         </label>
         <input id="patientHeightCm" type="number" {...register("heightCm")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.heightCm ? <p className={FIELD_ERROR}>{errors.heightCm.message}</p> : null}
@@ -193,9 +207,9 @@ export function PatientRecordTab({ patient }: { patient: PatientDto }) {
           disabled={isSubmitting}
           className="rounded-full bg-navy-800 px-6 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSubmitting ? "Saving…" : "Save"}
+          {isSubmitting ? t("detail.form.saving") : t("detail.form.save")}
         </button>
-        {saved ? <span className="text-xs font-semibold text-emerald-600">Saved</span> : null}
+        {saved ? <span className="text-xs font-semibold text-emerald-600">{t("detail.form.saved")}</span> : null}
         {serverError ? <span className="text-xs font-medium text-red-600">{serverError}</span> : null}
       </div>
     </form>

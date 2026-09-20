@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { presignMediaRead } from "@/app/actions/media";
 
 interface SecureImageProps {
@@ -19,6 +20,7 @@ interface SecureImageProps {
  * list — see lib/services/media.ts's own note on why that's deliberate.
  */
 export function SecureImage({ mediaId, alt, className }: SecureImageProps) {
+  const t = useTranslations("Patients");
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -43,7 +45,7 @@ export function SecureImage({ mediaId, alt, className }: SecureImageProps) {
   if (failed) {
     return (
       <div className={`flex items-center justify-center bg-slate-100 text-[10px] font-semibold text-slate-400 ${className ?? ""}`}>
-        Unavailable
+        {t("media.unavailable")}
       </div>
     );
   }

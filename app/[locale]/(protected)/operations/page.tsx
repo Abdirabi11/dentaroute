@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
 import { listOperations } from "@/app/actions/operations";
 import { OperationsListTable } from "@/components/operations/OperationsListTable";
@@ -19,7 +20,7 @@ interface OperationsPageProps {
  */
 export default async function OperationsPage({ searchParams }: OperationsPageProps) {
   const resolvedSearchParams = await searchParams;
-  await requireSessionUser();
+  const [, t] = await Promise.all([requireSessionUser(), getTranslations("Operations")]);
 
   const { rows, total } = await listOperations(resolvedSearchParams);
   const page = Number(resolvedSearchParams.page) || 1;
@@ -28,12 +29,9 @@ export default async function OperationsPage({ searchParams }: OperationsPagePro
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Operations</h1>
-        <p className="m-0 max-w-[60ch] text-sm text-slate-500">
-          Confirmed patients&apos; travel — flights, hotel bookings, and transfers. Schedule a new trip from a lead&apos;s own page once
-          it&apos;s won.
-        </p>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
+        <p className="m-0 max-w-[60ch] text-sm text-slate-500">{t("description")}</p>
       </div>
 
       <OperationsTabs active="manage" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
+import { useTranslations } from "next-intl";
 import { updateClinicSettings, type ClinicSettings } from "@/app/actions/settings";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.18em] text-slate-400";
@@ -40,6 +41,7 @@ interface ClinicSettingsFormProps {
  * optimistic state needed beyond the controlled inputs themselves.
  */
 export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsFormProps) {
+  const t = useTranslations("Settings");
   const [name, setName] = useState(initialSettings.name);
   const [agentName, setAgentName] = useState(initialSettings.agentName);
   const [doctorName, setDoctorName] = useState(initialSettings.doctorName ?? "");
@@ -73,13 +75,13 @@ export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsF
     <form onSubmit={handleSubmit} className="mt-7 flex flex-col gap-5">
       {!isAdmin ? (
         <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-500">
-          Only a clinic admin can change these settings — ask yours if something here needs to be updated.
+          {t("form.adminOnlyNotice")}
         </p>
       ) : null}
 
       <div className="flex flex-col gap-2">
         <label htmlFor="clinicName" className={FIELD_LABEL}>
-          Clinic name
+          {t("form.clinicName")}
         </label>
         <input
           id="clinicName"
@@ -95,7 +97,7 @@ export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsF
 
       <div className="flex flex-col gap-2">
         <label htmlFor="agentName" className={FIELD_LABEL}>
-          Agent name / role label
+          {t("form.agentNameLabel")}
         </label>
         <input
           id="agentName"
@@ -111,7 +113,7 @@ export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsF
 
       <div className="flex flex-col gap-2">
         <label htmlFor="doctorName" className={FIELD_LABEL}>
-          Doctor name
+          {t("form.doctorNameLabel")}
         </label>
         <input
           id="doctorName"
@@ -122,13 +124,13 @@ export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsF
           onChange={(e) => setDoctorName(e.target.value)}
           className={FIELD_INPUT}
         />
-        <span className="text-xs text-slate-400">Leave blank to omit &ldquo;for Dr. …&rdquo; from the cover page.</span>
+        <span className="text-xs text-slate-400">{t("form.doctorNameHint")}</span>
         {fieldErrors.doctorName?.[0] ? <p className={FIELD_ERROR}>{fieldErrors.doctorName[0]}</p> : null}
       </div>
 
       <div className="flex flex-col gap-2">
         <label htmlFor="brandColor" className={FIELD_LABEL}>
-          Brand color
+          {t("form.brandColor")}
         </label>
         <input
           id="brandColor"
@@ -144,7 +146,7 @@ export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsF
 
       <div className="flex flex-col gap-2">
         <label htmlFor="logoUrl" className={FIELD_LABEL}>
-          Logo URL
+          {t("form.logoUrl")}
         </label>
         <input
           id="logoUrl"
@@ -167,9 +169,9 @@ export function ClinicSettingsForm({ initialSettings, isAdmin }: ClinicSettingsF
             disabled={isPending}
             className="rounded-full bg-navy-800 px-6 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:opacity-50"
           >
-            {isPending ? "Saving…" : "Save"}
+            {isPending ? t("form.savingButton") : t("form.saveButton")}
           </button>
-          {saved ? <span className="text-xs font-semibold text-emerald-600">Saved</span> : null}
+          {saved ? <span className="text-xs font-semibold text-emerald-600">{t("form.saved")}</span> : null}
         </div>
       ) : null}
     </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { PatientMedicalAnswerDto } from "@/app/actions/patients";
 
 // "No"-shaped values that should never surface a critical flag on their
@@ -28,12 +29,13 @@ function isCriticalFlag(answer: PatientMedicalAnswerDto): boolean {
  * visually at the top of the tab" — before the full answer list below.
  */
 export function PatientMedicalTab({ answers }: { answers: PatientMedicalAnswerDto[] }) {
+  const t = useTranslations("Patients");
   const criticalFlags = answers.filter(isCriticalFlag);
 
   if (answers.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No medical questionnaire answers on file.</span>
+        <span className="text-sm font-semibold text-slate-500">{t("medical.emptyState")}</span>
       </div>
     );
   }
@@ -43,7 +45,7 @@ export function PatientMedicalTab({ answers }: { answers: PatientMedicalAnswerDt
       {criticalFlags.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-3xl border border-red-200 bg-red-50 p-5">
           <span className="text-xs font-bold uppercase tracking-[.14em] text-red-600">
-            ⚠ {criticalFlags.length} critical flag{criticalFlags.length === 1 ? "" : "s"}
+            ⚠ {t("medical.criticalFlagsLabel", { count: criticalFlags.length })}
           </span>
           <ul className="flex flex-col gap-1">
             {criticalFlags.map((flag) => (
@@ -64,7 +66,7 @@ export function PatientMedicalTab({ answers }: { answers: PatientMedicalAnswerDt
                 <span className="text-sm font-semibold text-navy-800">{answer.question.textEn}</span>
                 {answer.question.isCritical ? (
                   <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[.08em] text-red-600">
-                    Critical
+                    {t("medical.criticalBadge")}
                   </span>
                 ) : null}
               </div>

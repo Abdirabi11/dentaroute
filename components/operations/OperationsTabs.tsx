@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 
 /**
  * Two real routes, not a `?view=` query-param toggle (contrast `/leads`'s
@@ -7,9 +8,13 @@ import Link from "next/link";
  * coordination board, Task 18) are genuinely different pages with
  * different data shapes, not two renderings of the same list. A plain
  * Server Component (no client interactivity needed just to know which of
- * two fixed hrefs is "active").
+ * two fixed hrefs is "active") — now `async` so it can call
+ * `getTranslations` itself, same as `NeedsAttentionSection` (app/[locale]/
+ * (protected)/leads/page.tsx) already does for the same reason.
  */
-export function OperationsTabs({ active }: { active: "manage" | "today" }) {
+export async function OperationsTabs({ active }: { active: "manage" | "today" }) {
+  const t = await getTranslations("Operations");
+
   return (
     <div className="mb-6 flex gap-1 border-b border-slate-200">
       <Link
@@ -18,7 +23,7 @@ export function OperationsTabs({ active }: { active: "manage" | "today" }) {
           active === "manage" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
         }`}
       >
-        Manage
+        {t("tabs.manage")}
       </Link>
       <Link
         href="/operations/today"
@@ -26,7 +31,7 @@ export function OperationsTabs({ active }: { active: "manage" | "today" }) {
           active === "today" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
         }`}
       >
-        Today&apos;s Board
+        {t("tabs.today")}
       </Link>
     </div>
   );
