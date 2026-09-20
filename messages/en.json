@@ -64,6 +64,238 @@
   "OfferBuilder": {
     "pdfLanguageLabel": "Offer language"
   },
+  "Definitions": {
+    "eyebrow": "Definitions",
+    "navHeading": "Definitions",
+    "tabs": {
+      "stages": "Stages",
+      "sources": "Sources",
+      "teams": "Teams",
+      "countries": "Countries",
+      "hotels": "Hotels",
+      "medicalQuestions": "Medical Questions",
+      "services": "Services",
+      "tags": "Tags",
+      "doctors": "Doctors",
+      "hospitals": "Hospitals",
+      "bankAccounts": "Bank Accounts",
+      "apiKeys": "API Keys",
+      "mergeTool": "Merge Tool"
+    },
+    "descriptions": {
+      "stages": "The pipeline every lead moves through — kind, color, and how many days of inactivity make a stage “going cold”.",
+      "sources": "Where a lead came from — website, campaign, referral, or manual entry.",
+      "teams": "Language-grouped agent teams a lead can be routed to.",
+      "countries": "Per-country defaults — the currency and PDF language a new offer starts with for a patient from that country.",
+      "hotels": "Partner accommodation offered alongside a treatment plan.",
+      "medicalQuestions": "The intake questionnaire asked of every patient.",
+      "services": "The treatments a lead can be interested in — attached to a lead as a checklist.",
+      "tags": "Free-form labels a lead can carry — campaigns, events, routing hints. Attach them from a lead’s own page.",
+      "doctors": "Clinicians a treatment plan can be attributed to.",
+      "hospitals": "Facilities a treatment plan can be attributed to.",
+      "bankAccounts": "Payment accounts a treatment plan can be linked to.",
+      "apiKeys": "Credentials for external integrations. A key’s full value is shown exactly once, at creation.",
+      "merge": "Consolidate two duplicate definitions into one — every lead, plan, or answer attached to the one you merge away moves to the one you keep."
+    },
+    "table": {
+      "columnUsedBy": "Used by",
+      "columnActions": "Actions",
+      "addButton": "+ Add",
+      "addingButton": "Adding…",
+      "saveButton": "Save",
+      "savingButton": "Saving…",
+      "cancelButton": "Cancel",
+      "emptyState": "Nothing here yet — add one above.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "editAction": "Edit",
+      "archiveAction": "Archive",
+      "alreadyArchived": "Already archived",
+      "cannotArchive": "Cannot archive — still used by {count, plural, one {# record} other {# records}}",
+      "confirmSimilar": "“{value}” already exists. Are you sure?",
+      "confirmArchive": "Archive “{label}”? It will stop appearing as an option to pick, but existing records keep it.",
+      "booleanYes": "Yes",
+      "booleanNo": "No",
+      "rowCount": "{count, plural, one {# {title}} other {# {title}s}}",
+      "colorPickerAriaLabel": "Pick a color"
+    },
+    "titles": {
+      "stage": "stage",
+      "source": "source",
+      "team": "team",
+      "countrySetting": "country setting",
+      "hotel": "hotel",
+      "medicalQuestion": "medical question",
+      "service": "service",
+      "tag": "tag",
+      "doctor": "doctor",
+      "hospital": "hospital",
+      "bankAccount": "bank account",
+      "apiKey": "API key"
+    },
+    "columns": {
+      "name": "Name",
+      "kind": "Kind",
+      "color": "Color",
+      "staleAfterDays": "Stale after (days)",
+      "locale": "Locale",
+      "country": "Country",
+      "defaultCurrency": "Default currency",
+      "defaultPdfLanguage": "Default PDF language",
+      "stars": "Stars",
+      "city": "City",
+      "nightlyRate": "Nightly rate (minor units)",
+      "currency": "Currency",
+      "questionEnglish": "Question (English)",
+      "answerType": "Answer type",
+      "critical": "Critical?",
+      "nameEnglish": "Name (English)",
+      "label": "Label",
+      "fullName": "Full name",
+      "title": "Title",
+      "specialty": "Specialty",
+      "address": "Address"
+    },
+    "placeholders": {
+      "staleAfterDays": "e.g. 3",
+      "locale": "e.g. en, tr, de",
+      "stars": "1-5",
+      "currency": "e.g. GBP",
+      "doctorTitle": "e.g. DDS"
+    },
+    "options": {
+      "stageKind": { "new": "New", "active": "Active", "won": "Won", "lost": "Lost", "discarded": "Discarded" },
+      "sourceKind": { "website": "Website", "campaign": "Campaign", "channel": "Channel", "referral": "Referral", "manual": "Manual" },
+      "pdfLanguage": { "english": "English", "turkish": "Turkish", "arabic": "Arabic" },
+      "answerType": {
+        "yesNo": "Yes / No",
+        "yesNoDetail": "Yes / No + detail",
+        "freeText": "Free text",
+        "number": "Number",
+        "date": "Date"
+      }
+    },
+    "bankAccounts": {
+      "addButton": "+ Add Bank Account",
+      "modalTitleAdd": "Add Bank Account",
+      "modalTitleEdit": "Edit {label}",
+      "closeModal": "Close",
+      "fieldLabel": "Label",
+      "fieldBankName": "Bank name",
+      "fieldAccountHolder": "Account holder",
+      "fieldIban": "IBAN",
+      "fieldSwift": "SWIFT / BIC (optional)",
+      "fieldCurrency": "Currency",
+      "placeholderLabel": "e.g. Main GBP account",
+      "placeholderIban": "e.g. GB29 NWBK 6016 1331 9268 19",
+      "placeholderCurrency": "e.g. GBP",
+      "savingButton": "Saving…",
+      "saveChangesButton": "Save Changes",
+      "addSubmitButton": "Add Bank Account",
+      "columnBank": "Bank",
+      "emptyState": "No bank accounts yet — add one above.",
+      "confirmArchive": "Archive “{label}”? It will no longer appear as an option on new offers."
+    },
+    "apiKeys": {
+      "modalTitleCreated": "API Key Created",
+      "warning": "Please copy this key now. You will not be able to see it again.",
+      "copyButton": "Copy",
+      "copiedButton": "Copied!",
+      "closeButton": "I've copied it — close",
+      "statusRevoked": "Revoked",
+      "statusActive": "Active",
+      "fieldName": "Key name",
+      "placeholderName": "e.g. Website integration",
+      "generatingButton": "Generating…",
+      "generateButton": "Generate New Key",
+      "columnKey": "Key",
+      "columnCreated": "Created",
+      "columnLastUsed": "Last used",
+      "columnStatus": "Status",
+      "emptyState": "No API keys yet — generate one above.",
+      "revokeAction": "Revoke",
+      "neverUsed": "Never",
+      "confirmRevoke": "Revoke “{name}”? Any integration using it will stop working immediately."
+    },
+    "merge": {
+      "fieldEntityType": "1. Entity type",
+      "selectType": "Select a type…",
+      "fieldSurvivor": "2. Survivor — the record to keep",
+      "fieldLoser": "3. Loser — the record to merge away and archive",
+      "loadingOption": "Loading…",
+      "selectRecordOption": "Select a record…",
+      "warning": "All records attached to “{loser}” will be moved to “{survivor}”. “{loser}” will be archived.",
+      "warningSubtext": "This cannot be undone.",
+      "confirm": "This cannot be undone. Merge “{loser}” into “{survivor}”? All of “{loser}”'s records will move to “{survivor}”, and “{loser}” will be archived.",
+      "success": "Merged successfully — {count, plural, one {# record} other {# records}} moved to “{survivor}”. “{loser}” is now archived.",
+      "submitButton": "Merge Records",
+      "submittingButton": "Merging…",
+      "loadError": "Failed to load records"
+    }
+  },
+  "Leads": {
+    "kicker": "CRM",
+    "title": "Leads",
+    "newLeadButton": "+ New Lead",
+    "tabs": {
+      "needsAttention": "Needs Attention",
+      "allLeads": "All Leads"
+    },
+    "viewAllLink": "View all {count} →",
+    "priority": {
+      "badge": "Priority",
+      "title": "Ready to Quote Today",
+      "description": "Urgent + has an X-ray on file — the strongest same-day conversion signal.",
+      "emptyMessage": "No urgent, X-ray-ready leads right now.",
+      "dateLabel": "Captured"
+    },
+    "buckets": {
+      "neverContacted": {
+        "title": "Never Contacted",
+        "description": "New leads nobody has followed up on yet.",
+        "emptyMessage": "Every new lead has been touched.",
+        "dateLabel": "Captured"
+      },
+      "goingCold": {
+        "title": "Going Cold",
+        "description": "Active leads past their own stage's follow-up window.",
+        "emptyMessage": "Nothing going cold right now.",
+        "dateLabel": "Last activity"
+      },
+      "awaitingDecision": {
+        "title": "Awaiting Decision",
+        "description": "Offer sent, no word back in over a week.",
+        "emptyMessage": "No offers waiting on a decision.",
+        "dateLabel": "Last activity"
+      },
+      "upcomingOperations": {
+        "title": "Upcoming Operations",
+        "description": "Scheduled within the next 14 days.",
+        "emptyMessage": "Nothing scheduled in the next 14 days.",
+        "dateLabel": "Operation date"
+      },
+      "needsCleanup": {
+        "title": "Needs Cleanup",
+        "description": "Phone numbers that couldn't be normalized.",
+        "emptyMessage": "No phone data issues.",
+        "dateLabel": "Captured"
+      }
+    },
+    "taskBuckets": {
+      "tasksDueToday": {
+        "title": "Tasks Due Today",
+        "description": "Open follow-ups due before the clinic's day is over.",
+        "emptyMessage": "Nothing due today.",
+        "dateLabel": "Due"
+      },
+      "tasksOverdue": {
+        "title": "Tasks Overdue",
+        "description": "Open follow-ups already past their due date.",
+        "emptyMessage": "Nothing overdue.",
+        "dateLabel": "Was due"
+      }
+    }
+  },
   "Pdf": {
     "patientDetails": "PATIENT DETAILS",
     "age": "AGE",

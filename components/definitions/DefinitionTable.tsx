@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import {
   useForm,
   Controller,
@@ -168,7 +169,15 @@ function buildGridTemplate(columnCount: number, hasUsageColumn: boolean): string
   return [...dataColumns, ...usageColumn, "184px"].join(" ");
 }
 
-function renderCellValue<T>(value: unknown, column: DefinitionColumn<T>): React.ReactNode {
+/** `t` arrives as a plain callback from the caller's own `useTranslations`
+ * call — this stays an ordinary function (not a component), so it can't
+ * call the hook itself, but calling an already-resolved `t` from inside
+ * one is fine anywhere. */
+function renderCellValue<T>(
+  value: unknown,
+  column: DefinitionColumn<T>,
+  t: ReturnType<typeof useTranslations>,
+): React.ReactNode {
   if (column.type === "color" && typeof value === "string" && value) {
     return (
       <span className="inline-flex items-center gap-2">
@@ -177,7 +186,7 @@ function renderCellValue<T>(value: unknown, column: DefinitionColumn<T>): React.
       </span>
     );
   }
-  if (column.type === "boolean") return value ? "Yes" : "No";
+  if (column.type === "boolean") return value ? t("table.booleanYes") : t("table.booleanNo");
   if (column.type === "select" && column.options) {
     return column.options.find((option) => option.value === value)?.label ?? String(value ?? "—");
   }
@@ -279,6 +288,7 @@ function DefinitionCreateRow<T extends DefinitionRow, TCreate extends FieldValue
   gridTemplate: string;
   hasUsageColumn: boolean;
 }) {
+  const t = useTranslations("Definitions");
   const {
     register,
     control,
@@ -326,9 +336,7 @@ function DefinitionCreateRow<T extends DefinitionRow, TCreate extends FieldValue
                   />
                   {fieldMessage ? <p className={FIELD_ERROR}>{fieldMessage}</p> : null}
                   {column.key === similarityField && similarMatch ? (
-                    <p className="mt-1 text-xs font-medium text-amber-600">
-                      &ldquo;{similarMatch}&rdquo; already exists. Are you sure?
-                    </p>
+                    <p className="mt-1 text-xs font-medium text-amber-600">{t("table.confirmSimilar", { value: similarMatch })}</p>
                   ) : null}
                 </>
               ) : null}
@@ -338,7 +346,7 @@ function DefinitionCreateRow<T extends DefinitionRow, TCreate extends FieldValue
         {hasUsageColumn ? <div /> : null}
         <div className="flex items-center justify-end">
           <button type="submit" disabled={isPending} className={BUTTON_PRIMARY}>
-            {isPending ? "Adding…" : "+ Add"}
+            {isPending ? t("table.addingButton") : t("table.addButton")}
           </button>
         </div>
         {serverError ? <p className="col-span-full text-xs font-medium text-red-600">{serverError}</p> : null}
@@ -378,6 +386,7 @@ function DefinitionEditRow<T extends DefinitionRow, TUpdate extends FieldValues 
     ...Object.fromEntries(columns.filter((column) => !column.readOnly).map((column) => [column.key, row[column.key]])),
   } as unknown as TUpdate;
 
+  const t = useTranslations("Definitions");
   const {
     register,
     control,
@@ -429,10 +438,10 @@ function DefinitionEditRow<T extends DefinitionRow, TUpdate extends FieldValues 
         {hasUsageColumn ? <div /> : null}
         <div className="flex items-center justify-end gap-2">
           <button type="submit" disabled={isPending} className={BUTTON_PRIMARY}>
-            {isPending ? "Saving…" : "Save"}
+            {isPending ? t("table.savingButton") : t("table.saveButton")}
           </button>
           <button type="button" onClick={onCancel} disabled={isPending} className={BUTTON_GHOST}>
-            Cancel
+            {t("table.cancelButton")}
           </button>
         </div>
         {serverError ? <p className="col-span-full text-xs font-medium text-red-600">{serverError}</p> : null}
@@ -454,6 +463,7 @@ export function DefinitionTable<
   TCreate,
   TUpdate
 >) {
+  const t = useTranslations("Definitions");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reorderingId, setReorderingId] = useState<string | null>(null);
@@ -465,9 +475,7 @@ export function DefinitionTable<
   const handleArchive = (row: T) => {
     const usageCount = getUsageCount?.(row) ?? 0;
     if (usageCount > 0 || !row.isActive) return; // defense in depth — button is already disabled for these
-    const confirmed = window.confirm(
-      `Archive "${getLabel(row)}"? It will stop appearing as an option to pick, but existing records keep it.`,
-    );
+    const confirmed = window.confirm(t("table.confirmArchive", { label: getLabel(row) }));
     if (!confirmed) return;
 
     setActionError(null);
@@ -490,10 +498,7 @@ export function DefinitionTable<
   return (
     <div>
       <div className="mb-5 flex items-center justify-between">
-        <span className="text-sm text-slate-500">
-          {data.length} {title}
-          {data.length === 1 ? "" : "s"}
-        </span>
+        <span className="text-sm text-slate-500">{t("table.rowCount", { count: data.length, title })}</span>
       </div>
 
       {actionError ? <p className="mb-3 text-xs font-medium text-red-600">{actionError}</p> : null}
@@ -505,8 +510,10 @@ export function DefinitionTable<
               {column.label}
             </span>
           ))}
-          {hasUsageColumn ? <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Used by</span> : null}
-          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Actions</span>
+          {hasUsageColumn ? (
+            <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnUsedBy")}</span>
+          ) : null}
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnActions")}</span>
         </div>
 
         <ul>
@@ -521,7 +528,7 @@ export function DefinitionTable<
           />
 
           {data.length === 0 ? (
-            <li className="px-6 py-8 text-center text-sm text-slate-400 sm:px-8">Nothing here yet — add one above.</li>
+            <li className="px-6 py-8 text-center text-sm text-slate-400 sm:px-8">{t("table.emptyState")}</li>
           ) : (
             data.map((row, i) =>
               editingId === row.id ? (
@@ -545,7 +552,7 @@ export function DefinitionTable<
                 >
                   {columns.map((column) => (
                     <span key={column.key} className="truncate text-sm text-navy-800">
-                      {renderCellValue(row[column.key], column)}
+                      {renderCellValue(row[column.key], column, t)}
                     </span>
                   ))}
                   {hasUsageColumn ? (
@@ -556,8 +563,8 @@ export function DefinitionTable<
                       type="button"
                       onClick={() => handleReorder(row.id, "up")}
                       disabled={i === 0 || reorderingId === row.id}
-                      aria-label="Move up"
-                      title="Move up"
+                      aria-label={t("table.moveUp")}
+                      title={t("table.moveUp")}
                       className={ICON_BUTTON}
                     >
                       <ArrowUpIcon />
@@ -566,8 +573,8 @@ export function DefinitionTable<
                       type="button"
                       onClick={() => handleReorder(row.id, "down")}
                       disabled={i === data.length - 1 || reorderingId === row.id}
-                      aria-label="Move down"
-                      title="Move down"
+                      aria-label={t("table.moveDown")}
+                      title={t("table.moveDown")}
                       className={ICON_BUTTON}
                     >
                       <ArrowDownIcon />
@@ -575,8 +582,8 @@ export function DefinitionTable<
                     <button
                       type="button"
                       onClick={() => setEditingId(row.id)}
-                      aria-label="Edit"
-                      title="Edit"
+                      aria-label={t("table.editAction")}
+                      title={t("table.editAction")}
                       className={ICON_BUTTON}
                     >
                       <EditIcon />
@@ -585,13 +592,13 @@ export function DefinitionTable<
                       type="button"
                       onClick={() => handleArchive(row)}
                       disabled={archivingId === row.id || !row.isActive || (getUsageCount ? getUsageCount(row) > 0 : false)}
-                      aria-label="Archive"
+                      aria-label={t("table.archiveAction")}
                       title={
                         !row.isActive
-                          ? "Already archived"
+                          ? t("table.alreadyArchived")
                           : getUsageCount && getUsageCount(row) > 0
-                            ? `Cannot archive — still used by ${getUsageCount(row)} record(s)`
-                            : "Archive"
+                            ? t("table.cannotArchive", { count: getUsageCount(row) })
+                            : t("table.archiveAction")
                       }
                       className={`${ICON_BUTTON} text-red-500 hover:border-red-300 hover:bg-red-50`}
                     >

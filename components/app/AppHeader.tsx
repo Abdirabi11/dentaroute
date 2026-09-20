@@ -151,7 +151,7 @@ function MobileNavMenu({ items, pathname }: { items: NavLinkConfig[]; pathname: 
   const ref = useDismissiblePanel(open, close);
 
   return (
-    <div ref={ref} className="relative flex flex-1 justify-end xl:hidden">
+    <div ref={ref} className="relative xl:hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -269,22 +269,34 @@ export function AppHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-border dark:bg-background/90">
-      <div className="mx-auto flex w-full max-w-[1400px] items-center gap-6 px-4 py-3.5 sm:px-6">
-        <Link href="/dashboard" className="flex flex-shrink-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-800 text-[11px] font-black tracking-[.05em] text-gold-300">
-            ED
-          </span>
-          <span className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[.16em] text-navy-800 dark:text-foreground">
-            EUROPE DENTAL CLINIC
-          </span>
-        </Link>
+      {/* Three true zones, not two flex-1 zones plus a nav that also
+          claimed flex-1 — that third flex-1 (the old bug) grew the nav's
+          own box to fill the leftover width, but left-aligned its links
+          inside that box instead of centering them, which is what actually
+          produced the "links clustered next to the logo, big gap in the
+          middle" look. Only the logo (left) and hamburger+account (right)
+          zones get `flex-1` now; the nav in between keeps its natural
+          width and `justify-center`, so the two equal flex-1 side zones
+          push it to true visual center regardless of how wide the logo or
+          account controls happen to be. */}
+      <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between px-6 py-3.5">
+        <div className="flex flex-1 items-center justify-start">
+          <Link href="/dashboard" className="flex flex-shrink-0 items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-800 text-[11px] font-black tracking-[.05em] text-gold-300">
+              ED
+            </span>
+            <span className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[.16em] text-navy-800 dark:text-foreground">
+              EUROPE DENTAL CLINIC
+            </span>
+          </Link>
+        </div>
 
-        {/* Zone 2 — nav links. `hidden xl:flex`, not `flex-wrap`: on any
-            screen that genuinely can't fit all 8 items on one line, wrapping
-            to a second row is exactly the "looks terrible" result the last
-            header pass fixed — `MobileNavMenu` below is the real fallback
-            for that case, not a second nav row. */}
-        <nav className="hidden min-w-0 flex-1 flex-row items-center gap-7 xl:flex">
+        {/* Zone 2 — nav links, centered. `hidden xl:flex`, not `flex-wrap`:
+            on any screen that genuinely can't fit all 8 items on one line,
+            wrapping to a second row is exactly the "looks terrible" result
+            the last header pass fixed — `MobileNavMenu` below is the real
+            fallback for that case, not a second nav row. */}
+        <nav className="hidden items-center justify-center gap-4 xl:flex">
           {visibleNav.map((entry) => {
             const active = isPathActive(pathname, entry.activePrefix ?? entry.href);
             return (
@@ -295,15 +307,14 @@ export function AppHeader() {
           })}
         </nav>
 
-        {/* Below `xl`, the nav row above is hidden entirely and this
-            hamburger — the only element between the logo and the account
-            menu at that width — takes its place, `flex-1` so the account
-            menu still lands flush right. */}
-        <MobileNavMenu items={visibleNav} pathname={pathname} />
-
-        {/* Zone 3 — a single account menu replaces the previous row of
-            standalone utility controls (language, theme, log out). */}
-        <UserMenu />
+        {/* Zone 3 — below `xl` the nav above is hidden entirely and the
+            hamburger takes its place; the account menu is always shown.
+            Both live in this one `flex-1 justify-end` zone so they land
+            flush right together. */}
+        <div className="flex flex-1 items-center justify-end gap-2">
+          <MobileNavMenu items={visibleNav} pathname={pathname} />
+          <UserMenu />
+        </div>
       </div>
     </header>
   );

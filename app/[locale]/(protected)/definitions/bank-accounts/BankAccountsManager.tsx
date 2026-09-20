@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import type { BankAccount } from "@prisma/client";
 import { archiveBankAccount, createBankAccount, updateBankAccount } from "@/app/actions/bank-accounts";
 
@@ -25,12 +26,18 @@ interface BankAccountFormValues {
 const EMPTY_FORM: BankAccountFormValues = { label: "", bankName: "", accountHolder: "", iban: "", swift: "", currency: "" };
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const t = useTranslations("Definitions");
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-900/60 p-4" onClick={onClose}>
       <div className="w-full max-w-lg rounded-4xl bg-white p-7 shadow-lux" onClick={(e) => e.stopPropagation()}>
         <div className="mb-5 flex items-center justify-between">
           <h2 className="m-0 text-lg font-extrabold text-navy-800">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-400 transition hover:text-slate-600">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("bankAccounts.closeModal")}
+            className="text-slate-400 transition hover:text-slate-600"
+          >
             ✕
           </button>
         </div>
@@ -41,6 +48,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 }
 
 function BankAccountModal({ account, onClose }: { account?: BankAccount; onClose: () => void }) {
+  const t = useTranslations("Definitions");
   const [values, setValues] = useState<BankAccountFormValues>(
     account
       ? {
@@ -79,46 +87,58 @@ function BankAccountModal({ account, onClose }: { account?: BankAccount; onClose
   };
 
   return (
-    <Modal title={account ? `Edit ${account.label}` : "Add Bank Account"} onClose={onClose}>
+    <Modal title={account ? t("bankAccounts.modalTitleEdit", { label: account.label }) : t("bankAccounts.modalTitleAdd")} onClose={onClose}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
-          <label className={FIELD_LABEL}>Label</label>
-          <input value={values.label} onChange={setField("label")} placeholder="e.g. Main GBP account" required className={FIELD_INPUT} />
+          <label className={FIELD_LABEL}>{t("bankAccounts.fieldLabel")}</label>
+          <input
+            value={values.label}
+            onChange={setField("label")}
+            placeholder={t("bankAccounts.placeholderLabel")}
+            required
+            className={FIELD_INPUT}
+          />
           {fieldErrors.label?.[0] ? <p className={FIELD_ERROR}>{fieldErrors.label[0]}</p> : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>Bank name</label>
+          <label className={FIELD_LABEL}>{t("bankAccounts.fieldBankName")}</label>
           <input value={values.bankName} onChange={setField("bankName")} required className={FIELD_INPUT} />
           {fieldErrors.bankName?.[0] ? <p className={FIELD_ERROR}>{fieldErrors.bankName[0]}</p> : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>Account holder</label>
+          <label className={FIELD_LABEL}>{t("bankAccounts.fieldAccountHolder")}</label>
           <input value={values.accountHolder} onChange={setField("accountHolder")} required className={FIELD_INPUT} />
           {fieldErrors.accountHolder?.[0] ? <p className={FIELD_ERROR}>{fieldErrors.accountHolder[0]}</p> : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>IBAN</label>
+          <label className={FIELD_LABEL}>{t("bankAccounts.fieldIban")}</label>
           <input
             value={values.iban}
             onChange={setField("iban")}
-            placeholder="e.g. GB29 NWBK 6016 1331 9268 19"
+            placeholder={t("bankAccounts.placeholderIban")}
             required
             className={FIELD_INPUT}
           />
           {fieldErrors.iban?.[0] ? <p className={FIELD_ERROR}>{fieldErrors.iban[0]}</p> : null}
         </div>
         <div>
-          <label className={FIELD_LABEL}>SWIFT / BIC (optional)</label>
+          <label className={FIELD_LABEL}>{t("bankAccounts.fieldSwift")}</label>
           <input value={values.swift} onChange={setField("swift")} className={FIELD_INPUT} />
         </div>
         <div>
-          <label className={FIELD_LABEL}>Currency</label>
-          <input value={values.currency} onChange={setField("currency")} placeholder="e.g. GBP" required className={FIELD_INPUT} />
+          <label className={FIELD_LABEL}>{t("bankAccounts.fieldCurrency")}</label>
+          <input
+            value={values.currency}
+            onChange={setField("currency")}
+            placeholder={t("bankAccounts.placeholderCurrency")}
+            required
+            className={FIELD_INPUT}
+          />
           {fieldErrors.currency?.[0] ? <p className={FIELD_ERROR}>{fieldErrors.currency[0]}</p> : null}
         </div>
         {error ? <p className={FIELD_ERROR}>{error}</p> : null}
         <button type="submit" disabled={isPending} className={BUTTON_PRIMARY}>
-          {isPending ? "Saving…" : account ? "Save Changes" : "Add Bank Account"}
+          {isPending ? t("bankAccounts.savingButton") : account ? t("bankAccounts.saveChangesButton") : t("bankAccounts.addSubmitButton")}
         </button>
       </form>
     </Modal>
@@ -126,13 +146,14 @@ function BankAccountModal({ account, onClose }: { account?: BankAccount; onClose
 }
 
 export function BankAccountsManager({ data }: { data: BankAccount[] }) {
+  const t = useTranslations("Definitions");
   const [showAddModal, setShowAddModal] = useState(false);
   const [editTarget, setEditTarget] = useState<BankAccount | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   const [archivingId, setArchivingId] = useState<string | null>(null);
 
   const handleArchive = (account: BankAccount) => {
-    const confirmed = window.confirm(`Archive "${account.label}"? It will no longer appear as an option on new offers.`);
+    const confirmed = window.confirm(t("bankAccounts.confirmArchive", { label: account.label }));
     if (!confirmed) return;
     setArchiveError(null);
     setArchivingId(account.id);
@@ -145,15 +166,13 @@ export function BankAccountsManager({ data }: { data: BankAccount[] }) {
   return (
     <div>
       <div className="mb-5 flex items-center justify-between">
-        <span className="text-sm text-slate-500">
-          {data.length} bank account{data.length === 1 ? "" : "s"}
-        </span>
+        <span className="text-sm text-slate-500">{t("table.rowCount", { count: data.length, title: t("titles.bankAccount") })}</span>
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
           className="rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
         >
-          + Add Bank Account
+          {t("bankAccounts.addButton")}
         </button>
       </div>
 
@@ -161,16 +180,16 @@ export function BankAccountsManager({ data }: { data: BankAccount[] }) {
 
       <div className="overflow-hidden rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Label</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Bank</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Account holder</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">IBAN</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Currency</span>
-          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Actions</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.fieldLabel")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.columnBank")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.fieldAccountHolder")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.fieldIban")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.fieldCurrency")}</span>
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnActions")}</span>
         </div>
 
         {data.length === 0 ? (
-          <p className="px-6 py-8 text-center text-sm text-slate-400 sm:px-8">No bank accounts yet — add one above.</p>
+          <p className="px-6 py-8 text-center text-sm text-slate-400 sm:px-8">{t("bankAccounts.emptyState")}</p>
         ) : (
           <ul>
             {data.map((account, i) => (
@@ -191,7 +210,7 @@ export function BankAccountsManager({ data }: { data: BankAccount[] }) {
                     onClick={() => setEditTarget(account)}
                     className="rounded-full border border-navy-800/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50"
                   >
-                    Edit
+                    {t("table.editAction")}
                   </button>
                   <button
                     type="button"
@@ -199,7 +218,7 @@ export function BankAccountsManager({ data }: { data: BankAccount[] }) {
                     disabled={archivingId === account.id}
                     className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-red-500 transition hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    Archive
+                    {t("table.archiveAction")}
                   </button>
                 </span>
               </li>

@@ -1,26 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { DefinitionTable, type DefinitionColumn } from "@/components/definitions/DefinitionTable";
 import { archiveStage, createStage, reorderStage, updateStage } from "@/app/actions/definitions";
 import { createStageSchema, updateStageSchema } from "@/lib/validation/crm";
 import type { Stage } from "@prisma/client";
 
-const STAGE_KIND_OPTIONS = [
-  { value: "NEW", label: "New" },
-  { value: "ACTIVE", label: "Active" },
-  { value: "WON", label: "Won" },
-  { value: "LOST", label: "Lost" },
-  { value: "DISCARDED", label: "Discarded" },
-];
-
 type StageRow = Stage & { usageCount: number };
-
-const columns: DefinitionColumn<StageRow>[] = [
-  { key: "name", label: "Name" },
-  { key: "kind", label: "Kind", type: "select", options: STAGE_KIND_OPTIONS },
-  { key: "color", label: "Color", type: "color" },
-  { key: "staleAfterDays", label: "Stale after (days)", type: "number", placeholder: "e.g. 3" },
-];
 
 /**
  * A Zod schema instance and plain closures (`getLabel`, `getUsageCount`)
@@ -32,11 +18,35 @@ const columns: DefinitionColumn<StageRow>[] = [
  * imported directly here rather than threaded through as a prop — matching
  * components/admin/UsersTable.tsx's own direct-import convention for
  * Server Actions.
+ *
+ * `columns` moved inside the component body (was a module-level constant)
+ * once its labels needed `t(...)` — `useTranslations` is a hook and can
+ * only be called from inside a component/hook.
  */
 export function StagesTable({ data }: { data: StageRow[] }) {
+  const t = useTranslations("Definitions");
+
+  const columns: DefinitionColumn<StageRow>[] = [
+    { key: "name", label: t("columns.name") },
+    {
+      key: "kind",
+      label: t("columns.kind"),
+      type: "select",
+      options: [
+        { value: "NEW", label: t("options.stageKind.new") },
+        { value: "ACTIVE", label: t("options.stageKind.active") },
+        { value: "WON", label: t("options.stageKind.won") },
+        { value: "LOST", label: t("options.stageKind.lost") },
+        { value: "DISCARDED", label: t("options.stageKind.discarded") },
+      ],
+    },
+    { key: "color", label: t("columns.color"), type: "color" },
+    { key: "staleAfterDays", label: t("columns.staleAfterDays"), type: "number", placeholder: t("placeholders.staleAfterDays") },
+  ];
+
   return (
     <DefinitionTable
-      title="stage"
+      title={t("titles.stage")}
       data={data}
       columns={columns}
       createSchema={createStageSchema}

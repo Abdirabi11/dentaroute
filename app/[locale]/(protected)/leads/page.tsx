@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
 import { getActiveServices, getActiveSources, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
 import { getAssignableAgents, getClinicTimezone, getNeedsAttention, listLeads } from "@/app/actions/leads";
@@ -78,7 +79,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
   const canFilterByAgent = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
   const view = resolvedSearchParams.view === "all" ? "all" : "attention";
 
-  const [stages, sources, teams, services, tags, agents, clinicTimezone] = await Promise.all([
+  const [stages, sources, teams, services, tags, agents, clinicTimezone, t] = await Promise.all([
     getActiveStages(sessionUser.clinicId),
     getActiveSources(sessionUser.clinicId),
     getActiveTeams(sessionUser.clinicId),
@@ -86,6 +87,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
     getActiveTags(sessionUser.clinicId),
     getAssignableAgents(),
     getClinicTimezone(),
+    getTranslations("Leads"),
   ]);
 
   const stageOptions = stages.map((stage) => ({ id: stage.id, label: stage.name }));
@@ -99,14 +101,14 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Leads</h1>
+          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
         </div>
         <Link
           href="/leads/create"
           className="w-fit rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
         >
-          + New Lead
+          {t("newLeadButton")}
         </Link>
       </div>
 
@@ -117,7 +119,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
             view === "attention" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
           }`}
         >
-          Needs Attention
+          {t("tabs.needsAttention")}
         </Link>
         <Link
           href="/leads?view=all"
@@ -125,7 +127,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
             view === "all" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
           }`}
         >
-          All Leads
+          {t("tabs.allLeads")}
         </Link>
       </div>
 

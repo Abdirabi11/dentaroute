@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { clinicFormatter } from "@/lib/datetime";
 import type { NeedsAttentionQueuesDto, TaskAttentionBucketDto } from "@/app/actions/leads";
 
@@ -31,58 +31,6 @@ interface BucketConfig {
   buildViewAllQuery: () => string;
 }
 
-const BUCKETS: BucketConfig[] = [
-  {
-    key: "neverContacted",
-    title: "Never Contacted",
-    description: "New leads nobody has followed up on yet.",
-    emptyMessage: "Every new lead has been touched.",
-    dateField: "createdAt",
-    dateLabel: "Captured",
-    buildViewAllQuery: () => "neverContacted=true",
-  },
-  {
-    key: "goingCold",
-    title: "Going Cold",
-    description: "Active leads past their own stage's follow-up window.",
-    emptyMessage: "Nothing going cold right now.",
-    dateField: "lastActivityAt",
-    dateLabel: "Last activity",
-    buildViewAllQuery: () => "goingCold=true",
-  },
-  {
-    key: "awaitingDecision",
-    title: "Awaiting Decision",
-    description: "Offer sent, no word back in over a week.",
-    emptyMessage: "No offers waiting on a decision.",
-    dateField: "lastActivityAt",
-    dateLabel: "Last activity",
-    buildViewAllQuery: () => "awaitingDecision=true",
-  },
-  {
-    key: "upcomingOperations",
-    title: "Upcoming Operations",
-    description: "Scheduled within the next 14 days.",
-    emptyMessage: "Nothing scheduled in the next 14 days.",
-    dateField: "operationDate",
-    dateLabel: "Operation date",
-    buildViewAllQuery: () => {
-      const now = new Date();
-      const end = new Date(now.getTime() + UPCOMING_OPERATION_WINDOW_DAYS * DAY_MS);
-      return `opDateFrom=${isoDateOnly(now)}&opDateTo=${isoDateOnly(end)}`;
-    },
-  },
-  {
-    key: "needsCleanup",
-    title: "Needs Cleanup",
-    description: "Phone numbers that couldn't be normalized.",
-    emptyMessage: "No phone data issues.",
-    dateField: "createdAt",
-    dateLabel: "Captured",
-    buildViewAllQuery: () => "needsCleanup=true",
-  },
-];
-
 /** Phase 2 Task 16 — the two Task-based buckets, kept as their own small
  * config list (not folded into `BUCKETS` above) since they preview a
  * *task* (title + due date + which lead it belongs to), not a lead
@@ -99,29 +47,89 @@ interface TaskBucketConfig {
   viewAllQuery: string;
 }
 
-const TASK_BUCKETS: TaskBucketConfig[] = [
-  {
-    key: "tasksDueToday",
-    title: "Tasks Due Today",
-    description: "Open follow-ups due before the clinic's day is over.",
-    emptyMessage: "Nothing due today.",
-    dateLabel: "Due",
-    viewAllQuery: "dueToday=true",
-  },
-  {
-    key: "tasksOverdue",
-    title: "Tasks Overdue",
-    description: "Open follow-ups already past their due date.",
-    emptyMessage: "Nothing overdue.",
-    dateLabel: "Was due",
-    viewAllQuery: "overdue=true",
-  },
-];
-
+/**
+ * `BUCKETS`/`TASK_BUCKETS` moved from module scope into the component body
+ * below (were `const` arrays outside the function) — `useTranslations` is a
+ * hook, only callable from inside a component, so anything built from `t(...)`
+ * has to live there too. Same refactor `components/definitions/*Table.tsx`
+ * already went through for the Definitions i18n pass.
+ */
 export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsAttentionQueuesDto; clinicTimezone: string }) {
   const locale = useLocale();
+  const t = useTranslations("Leads");
   const formatter = clinicFormatter({ timezone: clinicTimezone }, locale);
   const priority = queues.priorityLeads;
+
+  const BUCKETS: BucketConfig[] = [
+    {
+      key: "neverContacted",
+      title: t("buckets.neverContacted.title"),
+      description: t("buckets.neverContacted.description"),
+      emptyMessage: t("buckets.neverContacted.emptyMessage"),
+      dateField: "createdAt",
+      dateLabel: t("buckets.neverContacted.dateLabel"),
+      buildViewAllQuery: () => "neverContacted=true",
+    },
+    {
+      key: "goingCold",
+      title: t("buckets.goingCold.title"),
+      description: t("buckets.goingCold.description"),
+      emptyMessage: t("buckets.goingCold.emptyMessage"),
+      dateField: "lastActivityAt",
+      dateLabel: t("buckets.goingCold.dateLabel"),
+      buildViewAllQuery: () => "goingCold=true",
+    },
+    {
+      key: "awaitingDecision",
+      title: t("buckets.awaitingDecision.title"),
+      description: t("buckets.awaitingDecision.description"),
+      emptyMessage: t("buckets.awaitingDecision.emptyMessage"),
+      dateField: "lastActivityAt",
+      dateLabel: t("buckets.awaitingDecision.dateLabel"),
+      buildViewAllQuery: () => "awaitingDecision=true",
+    },
+    {
+      key: "upcomingOperations",
+      title: t("buckets.upcomingOperations.title"),
+      description: t("buckets.upcomingOperations.description"),
+      emptyMessage: t("buckets.upcomingOperations.emptyMessage"),
+      dateField: "operationDate",
+      dateLabel: t("buckets.upcomingOperations.dateLabel"),
+      buildViewAllQuery: () => {
+        const now = new Date();
+        const end = new Date(now.getTime() + UPCOMING_OPERATION_WINDOW_DAYS * DAY_MS);
+        return `opDateFrom=${isoDateOnly(now)}&opDateTo=${isoDateOnly(end)}`;
+      },
+    },
+    {
+      key: "needsCleanup",
+      title: t("buckets.needsCleanup.title"),
+      description: t("buckets.needsCleanup.description"),
+      emptyMessage: t("buckets.needsCleanup.emptyMessage"),
+      dateField: "createdAt",
+      dateLabel: t("buckets.needsCleanup.dateLabel"),
+      buildViewAllQuery: () => "needsCleanup=true",
+    },
+  ];
+
+  const TASK_BUCKETS: TaskBucketConfig[] = [
+    {
+      key: "tasksDueToday",
+      title: t("taskBuckets.tasksDueToday.title"),
+      description: t("taskBuckets.tasksDueToday.description"),
+      emptyMessage: t("taskBuckets.tasksDueToday.emptyMessage"),
+      dateLabel: t("taskBuckets.tasksDueToday.dateLabel"),
+      viewAllQuery: "dueToday=true",
+    },
+    {
+      key: "tasksOverdue",
+      title: t("taskBuckets.tasksOverdue.title"),
+      description: t("taskBuckets.tasksOverdue.description"),
+      emptyMessage: t("taskBuckets.tasksOverdue.emptyMessage"),
+      dateLabel: t("taskBuckets.tasksOverdue.dateLabel"),
+      viewAllQuery: "overdue=true",
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -132,16 +140,18 @@ export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsA
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-white">Priority</span>
-              <h2 className="m-0 text-base font-extrabold text-red-800">Ready to Quote Today</h2>
+              <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[.1em] text-white">
+                {t("priority.badge")}
+              </span>
+              <h2 className="m-0 text-base font-extrabold text-red-800">{t("priority.title")}</h2>
             </div>
-            <p className="m-0 mt-0.5 text-xs text-red-700/80">Urgent + has an X-ray on file — the strongest same-day conversion signal.</p>
+            <p className="m-0 mt-0.5 text-xs text-red-700/80">{t("priority.description")}</p>
           </div>
           <span className="shrink-0 rounded-full bg-red-600 px-3 py-1 text-sm font-extrabold text-white tabular-nums">{priority.count}</span>
         </div>
 
         {priority.preview.length === 0 ? (
-          <p className="text-sm text-red-700/70">No urgent, X-ray-ready leads right now.</p>
+          <p className="text-sm text-red-700/70">{t("priority.emptyMessage")}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {priority.preview.map((row) => (
@@ -151,7 +161,7 @@ export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsA
                   className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-white px-3 py-2 transition hover:border-red-400"
                 >
                   <span className="truncate text-sm font-semibold text-navy-800">{row.fullName || row.phoneRaw}</span>
-                  <span title="Captured" className="shrink-0 text-xs text-slate-400 tabular-nums">
+                  <span title={t("priority.dateLabel")} className="shrink-0 text-xs text-slate-400 tabular-nums">
                     {formatter.format(new Date(row.createdAt))}
                   </span>
                 </Link>
@@ -165,7 +175,7 @@ export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsA
             href="/leads?view=all&priorityLeads=true"
             className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-red-700 underline transition hover:text-red-900"
           >
-            View all {priority.count} &rarr;
+            {t("viewAllLink", { count: priority.count })}
           </Link>
         ) : null}
       </div>
@@ -212,7 +222,7 @@ export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsA
                   href={`/leads?view=all&${bucket.buildViewAllQuery()}`}
                   className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
                 >
-                  View all {data.count} &rarr;
+                  {t("viewAllLink", { count: data.count })}
                 </Link>
               ) : null}
             </div>
@@ -260,7 +270,7 @@ export function NeedsAttentionBoard({ queues, clinicTimezone }: { queues: NeedsA
                   href={`/tasks?view=all&${bucket.viewAllQuery}`}
                   className="mt-1 w-fit text-xs font-bold uppercase tracking-[.1em] text-navy-800 underline transition hover:text-[#1B4A93]"
                 >
-                  View all {data.count} &rarr;
+                  {t("viewAllLink", { count: data.count })}
                 </Link>
               ) : null}
             </div>

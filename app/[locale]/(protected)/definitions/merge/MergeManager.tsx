@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { getMergeCandidates, mergeDefinitions } from "@/app/actions/merge";
 import { MERGEABLE_ENTITY_TYPES, type MergeableEntityType } from "@/lib/validation/crm";
 
@@ -9,18 +10,6 @@ const FIELD_INPUT =
   "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-800 shadow-sm transition focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
 const BUTTON_DANGER =
   "rounded-full bg-red-600 px-6 py-3 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50";
-
-const ENTITY_TYPE_LABELS: Record<MergeableEntityType, string> = {
-  Stage: "Stages",
-  Source: "Sources",
-  Team: "Teams",
-  CountrySetting: "Countries",
-  Hotel: "Hotels",
-  MedicalQuestion: "Medical Questions",
-  Service: "Services",
-  Doctor: "Doctors",
-  Hospital: "Hospitals",
-};
 
 interface MergeCandidate {
   id: string;
@@ -34,6 +23,18 @@ interface MergeCandidate {
  * default type to preload before the admin has chosen one.
  */
 export function MergeManager() {
+  const t = useTranslations("Definitions");
+  const entityTypeLabels: Record<MergeableEntityType, string> = {
+    Stage: t("tabs.stages"),
+    Source: t("tabs.sources"),
+    Team: t("tabs.teams"),
+    CountrySetting: t("tabs.countries"),
+    Hotel: t("tabs.hotels"),
+    MedicalQuestion: t("tabs.medicalQuestions"),
+    Service: t("tabs.services"),
+    Doctor: t("tabs.doctors"),
+    Hospital: t("tabs.hospitals"),
+  };
   const [entityType, setEntityType] = useState<MergeableEntityType | "">("");
   const [candidates, setCandidates] = useState<MergeCandidate[]>([]);
   const [survivorId, setSurvivorId] = useState("");
@@ -75,7 +76,7 @@ export function MergeManager() {
       })
       .catch((err: unknown) => {
         if (latestRequestRef.current === nextType) {
-          setLoadError(err instanceof Error ? err.message : "Failed to load records");
+          setLoadError(err instanceof Error ? err.message : t("merge.loadError"));
         }
       })
       .finally(() => {
@@ -95,9 +96,7 @@ export function MergeManager() {
     // uses (DeleteTreatmentButton, deleteUser, DefinitionTable's own
     // archive button), and this one moves/archives more data at once than
     // any of those.
-    const confirmed = window.confirm(
-      `This cannot be undone. Merge "${loserLabel}" into "${survivorLabel}"? All of "${loserLabel}"'s records will move to "${survivorLabel}", and "${loserLabel}" will be archived.`,
-    );
+    const confirmed = window.confirm(t("merge.confirm", { loser: loserLabel, survivor: survivorLabel }));
     if (!confirmed) return;
 
     setMergeError(null);
@@ -109,7 +108,7 @@ export function MergeManager() {
         return;
       }
       setSuccessMessage(
-        `Merged successfully — ${result.data.movedCount} record${result.data.movedCount === 1 ? "" : "s"} moved to "${survivorLabel}". "${loserLabel}" is now archived.`,
+        t("merge.success", { count: result.data.movedCount, survivor: survivorLabel, loser: loserLabel }),
       );
       setCandidates((prev) => prev.filter((c) => c.id !== loserId));
       setLoserId("");
@@ -121,7 +120,7 @@ export function MergeManager() {
       <div className="flex flex-col gap-5">
         <div>
           <label htmlFor="mergeEntityType" className={FIELD_LABEL}>
-            1. Entity type
+            {t("merge.fieldEntityType")}
           </label>
           <select
             id="mergeEntityType"
@@ -129,10 +128,10 @@ export function MergeManager() {
             onChange={(e) => handleEntityTypeChange(e.target.value)}
             className={FIELD_INPUT}
           >
-            <option value="">Select a type…</option>
+            <option value="">{t("merge.selectType")}</option>
             {MERGEABLE_ENTITY_TYPES.map((type) => (
               <option key={type} value={type}>
-                {ENTITY_TYPE_LABELS[type]}
+                {entityTypeLabels[type]}
               </option>
             ))}
           </select>
@@ -142,7 +141,7 @@ export function MergeManager() {
 
         <div>
           <label htmlFor="mergeSurvivor" className={FIELD_LABEL}>
-            2. Survivor — the record to keep
+            {t("merge.fieldSurvivor")}
           </label>
           <select
             id="mergeSurvivor"
@@ -151,7 +150,7 @@ export function MergeManager() {
             disabled={!entityType || isLoadingCandidates}
             className={FIELD_INPUT}
           >
-            <option value="">{isLoadingCandidates ? "Loading…" : "Select a record…"}</option>
+            <option value="">{isLoadingCandidates ? t("merge.loadingOption") : t("merge.selectRecordOption")}</option>
             {candidates
               .filter((c) => c.id !== loserId)
               .map((c) => (
@@ -164,7 +163,7 @@ export function MergeManager() {
 
         <div>
           <label htmlFor="mergeLoser" className={FIELD_LABEL}>
-            3. Loser — the record to merge away and archive
+            {t("merge.fieldLoser")}
           </label>
           <select
             id="mergeLoser"
@@ -173,7 +172,7 @@ export function MergeManager() {
             disabled={!entityType || isLoadingCandidates}
             className={FIELD_INPUT}
           >
-            <option value="">{isLoadingCandidates ? "Loading…" : "Select a record…"}</option>
+            <option value="">{isLoadingCandidates ? t("merge.loadingOption") : t("merge.selectRecordOption")}</option>
             {candidates
               .filter((c) => c.id !== survivorId)
               .map((c) => (
@@ -187,10 +186,9 @@ export function MergeManager() {
         {survivorLabel && loserLabel ? (
           <div className="rounded-2xl border-2 border-red-300 bg-red-50 px-5 py-4">
             <p className="m-0 text-sm font-bold text-red-700">
-              All records attached to &ldquo;{loserLabel}&rdquo; will be moved to &ldquo;{survivorLabel}&rdquo;. &ldquo;{loserLabel}
-              &rdquo; will be archived.
+              {t("merge.warning", { loser: loserLabel, survivor: survivorLabel })}
             </p>
-            <p className="mt-1.5 text-xs font-semibold text-red-600">This cannot be undone.</p>
+            <p className="mt-1.5 text-xs font-semibold text-red-600">{t("merge.warningSubtext")}</p>
           </div>
         ) : null}
 
@@ -198,7 +196,7 @@ export function MergeManager() {
         {successMessage ? <p className="text-xs font-semibold text-emerald-600">{successMessage}</p> : null}
 
         <button type="button" onClick={handleMerge} disabled={!canMerge || isPending} className={BUTTON_DANGER}>
-          {isPending ? "Merging…" : "Merge Records"}
+          {isPending ? t("merge.submittingButton") : t("merge.submitButton")}
         </button>
       </div>
     </div>

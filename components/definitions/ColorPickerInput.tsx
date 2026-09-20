@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 interface ColorPickerInputProps {
@@ -17,13 +19,14 @@ interface ColorPickerInputProps {
  * applied here too.
  */
 export function ColorPickerInput({ value, onChange, id, disabled }: ColorPickerInputProps) {
+  const t = useTranslations("Definitions");
   const swatchValue = HEX_COLOR_PATTERN.test(value) ? value : "#94A3B8";
 
   return (
     <div className="flex items-center gap-2">
       <input
         type="color"
-        aria-label="Pick a color"
+        aria-label={t("table.colorPickerAriaLabel")}
         value={swatchValue}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}

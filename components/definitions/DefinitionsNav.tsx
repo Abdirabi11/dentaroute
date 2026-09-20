@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 export interface DefinitionsNavLink {
   href: string;
@@ -9,13 +10,17 @@ export interface DefinitionsNavLink {
 }
 
 /** Vertical sidebar for /definitions/*, mirroring AppHeader.tsx's own
- * active-link convention (`pathname === href || pathname?.startsWith`). */
+ * active-link convention (`pathname === href || pathname?.startsWith`).
+ * `links` arrive already translated from `layout.tsx` (a Server
+ * Component); only this file's own "Definitions" heading needs its own
+ * `useTranslations` call, since it isn't part of that array. */
 export function DefinitionsNav({ links }: { links: DefinitionsNavLink[] }) {
   const pathname = usePathname();
+  const t = useTranslations("Definitions");
 
   return (
     <nav className="w-48 shrink-0">
-      <span className="mb-3 block px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Definitions</span>
+      <span className="mb-3 block px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">{t("navHeading")}</span>
       <ul className="flex flex-col gap-1">
         {links.map((link) => {
           const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);

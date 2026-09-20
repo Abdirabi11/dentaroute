@@ -64,6 +64,238 @@
   "OfferBuilder": {
     "pdfLanguageLabel": "Teklif dili"
   },
+  "Definitions": {
+    "eyebrow": "Tanımlar",
+    "navHeading": "Tanımlar",
+    "tabs": {
+      "stages": "Aşamalar",
+      "sources": "Kaynaklar",
+      "teams": "Ekipler",
+      "countries": "Ülkeler",
+      "hotels": "Oteller",
+      "medicalQuestions": "Tıbbi Sorular",
+      "services": "Hizmetler",
+      "tags": "Etiketler",
+      "doctors": "Doktorlar",
+      "hospitals": "Hastaneler",
+      "bankAccounts": "Banka Hesapları",
+      "apiKeys": "API Anahtarları",
+      "mergeTool": "Birleştirme Aracı"
+    },
+    "descriptions": {
+      "stages": "Her müşteri adayının geçtiği süreç — aşama türü, rengi ve bir aşamanın kaç günlük hareketsizlikten sonra “soğumaya” başladığı.",
+      "sources": "Bir müşteri adayının nereden geldiği — web sitesi, kampanya, referans veya manuel giriş.",
+      "teams": "Bir müşteri adayının yönlendirilebileceği, dile göre gruplanmış temsilci ekipleri.",
+      "countries": "Ülkeye özel varsayılanlar — o ülkeden bir hasta için yeni bir teklifin başlayacağı para birimi ve PDF dili.",
+      "hotels": "Bir tedavi planıyla birlikte sunulan anlaşmalı konaklama.",
+      "medicalQuestions": "Her hastaya sorulan ön değerlendirme anketi.",
+      "services": "Bir müşteri adayının ilgilenebileceği tedaviler — kontrol listesi olarak müşteri adayına eklenir.",
+      "tags": "Bir müşteri adayının taşıyabileceği serbest biçimli etiketler — kampanyalar, etkinlikler, yönlendirme ipuçları. Bunları bir müşteri adayının kendi sayfasından ekleyin.",
+      "doctors": "Bir tedavi planının atfedilebileceği hekimler.",
+      "hospitals": "Bir tedavi planının atfedilebileceği tesisler.",
+      "bankAccounts": "Bir tedavi planının bağlanabileceği ödeme hesapları.",
+      "apiKeys": "Harici entegrasyonlar için kimlik bilgileri. Bir anahtarın tam değeri yalnızca oluşturulduğu anda, bir kez gösterilir.",
+      "merge": "İki yinelenen tanımı tek bir tanımda birleştirin — birleştirip arşivlediğiniz kayda bağlı her müşteri adayı, plan veya yanıt, elde tuttuğunuz kayda taşınır."
+    },
+    "table": {
+      "columnUsedBy": "Kullanıldığı yer",
+      "columnActions": "İşlemler",
+      "addButton": "+ Ekle",
+      "addingButton": "Ekleniyor…",
+      "saveButton": "Kaydet",
+      "savingButton": "Kaydediliyor…",
+      "cancelButton": "İptal",
+      "emptyState": "Henüz burada bir şey yok — yukarıdan ekleyin.",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "editAction": "Düzenle",
+      "archiveAction": "Arşivle",
+      "alreadyArchived": "Zaten arşivlenmiş",
+      "cannotArchive": "Arşivlenemiyor — hâlâ {count} kayıt tarafından kullanılıyor",
+      "confirmSimilar": "“{value}” zaten mevcut. Emin misiniz?",
+      "confirmArchive": "“{label}” arşivlensin mi? Seçilebilecek bir seçenek olarak görünmeyi bırakır, ancak mevcut kayıtlar onu korur.",
+      "booleanYes": "Evet",
+      "booleanNo": "Hayır",
+      "rowCount": "{count} {title}",
+      "colorPickerAriaLabel": "Renk seç"
+    },
+    "titles": {
+      "stage": "aşama",
+      "source": "kaynak",
+      "team": "ekip",
+      "countrySetting": "ülke ayarı",
+      "hotel": "otel",
+      "medicalQuestion": "tıbbi soru",
+      "service": "hizmet",
+      "tag": "etiket",
+      "doctor": "doktor",
+      "hospital": "hastane",
+      "bankAccount": "banka hesabı",
+      "apiKey": "API anahtarı"
+    },
+    "columns": {
+      "name": "İsim",
+      "kind": "Tür",
+      "color": "Renk",
+      "staleAfterDays": "Kaç gün sonra soğusun",
+      "locale": "Dil kodu",
+      "country": "Ülke",
+      "defaultCurrency": "Varsayılan para birimi",
+      "defaultPdfLanguage": "Varsayılan PDF dili",
+      "stars": "Yıldız",
+      "city": "Şehir",
+      "nightlyRate": "Gecelik ücret (küçük birim)",
+      "currency": "Para birimi",
+      "questionEnglish": "Soru (İngilizce)",
+      "answerType": "Yanıt türü",
+      "critical": "Kritik mi?",
+      "nameEnglish": "İsim (İngilizce)",
+      "label": "Etiket",
+      "fullName": "Ad Soyad",
+      "title": "Unvan",
+      "specialty": "Uzmanlık alanı",
+      "address": "Adres"
+    },
+    "placeholders": {
+      "staleAfterDays": "örn. 3",
+      "locale": "örn. en, tr, de",
+      "stars": "1-5",
+      "currency": "örn. GBP",
+      "doctorTitle": "örn. DDS"
+    },
+    "options": {
+      "stageKind": { "new": "Yeni", "active": "Aktif", "won": "Kazanıldı", "lost": "Kaybedildi", "discarded": "İptal Edildi" },
+      "sourceKind": { "website": "Web Sitesi", "campaign": "Kampanya", "channel": "Kanal", "referral": "Referans", "manual": "Manuel" },
+      "pdfLanguage": { "english": "İngilizce", "turkish": "Türkçe", "arabic": "Arapça" },
+      "answerType": {
+        "yesNo": "Evet / Hayır",
+        "yesNoDetail": "Evet / Hayır + detay",
+        "freeText": "Serbest metin",
+        "number": "Sayı",
+        "date": "Tarih"
+      }
+    },
+    "bankAccounts": {
+      "addButton": "+ Banka Hesabı Ekle",
+      "modalTitleAdd": "Banka Hesabı Ekle",
+      "modalTitleEdit": "{label} Düzenle",
+      "closeModal": "Kapat",
+      "fieldLabel": "Etiket",
+      "fieldBankName": "Banka adı",
+      "fieldAccountHolder": "Hesap sahibi",
+      "fieldIban": "IBAN",
+      "fieldSwift": "SWIFT / BIC (opsiyonel)",
+      "fieldCurrency": "Para birimi",
+      "placeholderLabel": "örn. Ana GBP hesabı",
+      "placeholderIban": "örn. GB29 NWBK 6016 1331 9268 19",
+      "placeholderCurrency": "örn. GBP",
+      "savingButton": "Kaydediliyor…",
+      "saveChangesButton": "Değişiklikleri Kaydet",
+      "addSubmitButton": "Banka Hesabı Ekle",
+      "columnBank": "Banka",
+      "emptyState": "Henüz banka hesabı yok — yukarıdan ekleyin.",
+      "confirmArchive": "“{label}” arşivlensin mi? Yeni tekliflerde artık bir seçenek olarak görünmeyecek."
+    },
+    "apiKeys": {
+      "modalTitleCreated": "API Anahtarı Oluşturuldu",
+      "warning": "Bu anahtarı şimdi kopyalayın. Tekrar görüntüleyemeyeceksiniz.",
+      "copyButton": "Kopyala",
+      "copiedButton": "Kopyalandı!",
+      "closeButton": "Kopyaladım — kapat",
+      "statusRevoked": "İptal Edildi",
+      "statusActive": "Aktif",
+      "fieldName": "Anahtar adı",
+      "placeholderName": "örn. Web sitesi entegrasyonu",
+      "generatingButton": "Oluşturuluyor…",
+      "generateButton": "Yeni Anahtar Oluştur",
+      "columnKey": "Anahtar",
+      "columnCreated": "Oluşturulma",
+      "columnLastUsed": "Son kullanım",
+      "columnStatus": "Durum",
+      "emptyState": "Henüz API anahtarı yok — yukarıdan oluşturun.",
+      "revokeAction": "İptal Et",
+      "neverUsed": "Hiç",
+      "confirmRevoke": "“{name}” iptal edilsin mi? Bunu kullanan her entegrasyon anında çalışmayı durdurur."
+    },
+    "merge": {
+      "fieldEntityType": "1. Kayıt türü",
+      "selectType": "Bir tür seçin…",
+      "fieldSurvivor": "2. Kalan — korunacak kayıt",
+      "fieldLoser": "3. Kaybeden — birleştirilip arşivlenecek kayıt",
+      "loadingOption": "Yükleniyor…",
+      "selectRecordOption": "Bir kayıt seçin…",
+      "warning": "“{loser}” kaydına bağlı tüm kayıtlar “{survivor}” kaydına taşınacak. “{loser}” arşivlenecek.",
+      "warningSubtext": "Bu işlem geri alınamaz.",
+      "confirm": "Bu işlem geri alınamaz. “{loser}”, “{survivor}” ile birleştirilsin mi? “{loser}” kaydının tüm kayıtları “{survivor}” kaydına taşınacak ve “{loser}” arşivlenecek.",
+      "success": "Birleştirme başarılı — {count} kayıt “{survivor}” kaydına taşındı. “{loser}” artık arşivlendi.",
+      "submitButton": "Kayıtları Birleştir",
+      "submittingButton": "Birleştiriliyor…",
+      "loadError": "Kayıtlar yüklenemedi"
+    }
+  },
+  "Leads": {
+    "kicker": "CRM",
+    "title": "Müşteri Adayları",
+    "newLeadButton": "+ Yeni Aday",
+    "tabs": {
+      "needsAttention": "Dikkat Gerekiyor",
+      "allLeads": "Tüm Müşteri Adayları"
+    },
+    "viewAllLink": "Tümünü gör ({count}) →",
+    "priority": {
+      "badge": "Öncelikli",
+      "title": "Bugün Teklif Verilebilir",
+      "description": "Acil + röntgeni mevcut — en güçlü aynı gün dönüşüm sinyali.",
+      "emptyMessage": "Şu anda acil ve röntgeni hazır müşteri adayı yok.",
+      "dateLabel": "Kaydedilme"
+    },
+    "buckets": {
+      "neverContacted": {
+        "title": "Hiç İletişime Geçilmedi",
+        "description": "Henüz kimsenin takip etmediği yeni müşteri adayları.",
+        "emptyMessage": "Her yeni müşteri adayıyla iletişime geçildi.",
+        "dateLabel": "Kaydedilme"
+      },
+      "goingCold": {
+        "title": "Soğumaya Başlıyor",
+        "description": "Kendi aşamasının takip penceresini aşmış aktif müşteri adayları.",
+        "emptyMessage": "Şu anda soğuyan bir şey yok.",
+        "dateLabel": "Son hareket"
+      },
+      "awaitingDecision": {
+        "title": "Karar Bekleniyor",
+        "description": "Teklif gönderildi, bir haftadan fazla süredir yanıt yok.",
+        "emptyMessage": "Karar bekleyen teklif yok.",
+        "dateLabel": "Son hareket"
+      },
+      "upcomingOperations": {
+        "title": "Yaklaşan Operasyonlar",
+        "description": "Önümüzdeki 14 gün içinde planlanmış.",
+        "emptyMessage": "Önümüzdeki 14 gün içinde planlanmış bir şey yok.",
+        "dateLabel": "Operasyon tarihi"
+      },
+      "needsCleanup": {
+        "title": "Temizlik Gerekiyor",
+        "description": "Normalleştirilemeyen telefon numaraları.",
+        "emptyMessage": "Telefon verisiyle ilgili sorun yok.",
+        "dateLabel": "Kaydedilme"
+      }
+    },
+    "taskBuckets": {
+      "tasksDueToday": {
+        "title": "Bugün Vadesi Gelen Görevler",
+        "description": "Kliniğin günü bitmeden vadesi gelen açık takipler.",
+        "emptyMessage": "Bugün vadesi gelen bir şey yok.",
+        "dateLabel": "Vade"
+      },
+      "tasksOverdue": {
+        "title": "Vadesi Geçmiş Görevler",
+        "description": "Vadesi zaten geçmiş açık takipler.",
+        "emptyMessage": "Vadesi geçen bir şey yok.",
+        "dateLabel": "Vadesi geçmişti"
+      }
+    }
+  },
   "Pdf": {
     "patientDetails": "HASTA BİLGİLERİ",
     "age": "YAŞ",

@@ -1,30 +1,37 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { DefinitionTable, type DefinitionColumn } from "@/components/definitions/DefinitionTable";
 import { archiveSource, createSource, reorderSource, updateSource } from "@/app/actions/definitions";
 import { createSourceSchema, updateSourceSchema } from "@/lib/validation/crm";
 import type { Source } from "@prisma/client";
 
-const SOURCE_KIND_OPTIONS = [
-  { value: "WEBSITE", label: "Website" },
-  { value: "CAMPAIGN", label: "Campaign" },
-  { value: "CHANNEL", label: "Channel" },
-  { value: "REFERRAL", label: "Referral" },
-  { value: "MANUAL", label: "Manual" },
-];
-
 type SourceRow = Source & { usageCount: number };
 
-const columns: DefinitionColumn<SourceRow>[] = [
-  { key: "name", label: "Name" },
-  { key: "kind", label: "Kind", type: "select", options: SOURCE_KIND_OPTIONS },
-];
-
-/** See stages/StagesTable.tsx's own note on why this split exists. */
+/** See stages/StagesTable.tsx's own note on why this split exists, and why
+ * `columns` lives inside the component body. */
 export function SourcesTable({ data }: { data: SourceRow[] }) {
+  const t = useTranslations("Definitions");
+
+  const columns: DefinitionColumn<SourceRow>[] = [
+    { key: "name", label: t("columns.name") },
+    {
+      key: "kind",
+      label: t("columns.kind"),
+      type: "select",
+      options: [
+        { value: "WEBSITE", label: t("options.sourceKind.website") },
+        { value: "CAMPAIGN", label: t("options.sourceKind.campaign") },
+        { value: "CHANNEL", label: t("options.sourceKind.channel") },
+        { value: "REFERRAL", label: t("options.sourceKind.referral") },
+        { value: "MANUAL", label: t("options.sourceKind.manual") },
+      ],
+    },
+  ];
+
   return (
     <DefinitionTable
-      title="source"
+      title={t("titles.source")}
       data={data}
       columns={columns}
       createSchema={createSourceSchema}
