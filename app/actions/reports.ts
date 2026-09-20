@@ -2,9 +2,14 @@
 
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { requireAdminUser } from "@/lib/session";
+import { requireAdminUser, type SessionUser } from "@/lib/session";
 import { getClinicCurrentMonthBoundaries } from "@/lib/datetime";
-import { getClinicMetrics as getClinicMetricsService, type ClinicMetrics } from "@/lib/services/reports";
+import {
+  getClinicMetrics as getClinicMetricsService,
+  getAgentSpeedMetrics as getAgentSpeedMetricsService,
+  type ClinicMetrics,
+  type AgentSpeedMetricsRow,
+} from "@/lib/services/reports";
 
 /* -------------------------------------------------------------------------
  * Phase 2 Task 19 — Sales Reporting. *** CRITICAL: strictly ADMIN-only,
@@ -43,20 +48,22 @@ export interface ClinicMetricsDto extends ClinicMetrics {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * The Sales Reporting dashboard's one read. `getClinicMetrics` (the
- * service) treats `to` as an *exclusive* upper bound (its own doc
- * comment explains why) — an explicit `?dateTo=2026-03-31` from the
- * picker means "through the end of March 31st," so it's bumped forward
- * by one day here to become that exclusive bound, rather than cutting the
- * day off at its own midnight the way `listLeads`'s pre-existing
- * `dateTo` filter does (lib/services/leads.ts) — a small, deliberate
- * improvement scoped to this new feature, not a fix applied there.
- * `dateFrom` needs no such adjustment: `gte` on a calendar-date midnight
- * already includes that whole day correctly.
+ * Shared by every `/reports*` action below: resolves raw, possibly-empty
+ * `dateFrom`/`dateTo` search params into a real `[from, to)` window,
+ * defaulting to the current clinic-local calendar month when neither was
+ * given. `to` (the service's own *exclusive* upper bound — see
+ * `ReportDateRange`'s doc comment) is bumped forward one day from an
+ * explicit `?dateTo=2026-03-31`, which means "through the end of March
+ * 31st," rather than cutting the day off at its own midnight the way
+ * `listLeads`'s pre-existing `dateTo` filter does (lib/services/leads.ts) —
+ * a small, deliberate improvement scoped to this feature, not a fix
+ * applied there. `dateFrom` needs no such adjustment: `gte` on a
+ * calendar-date midnight already includes that whole day correctly.
  */
-export async function getClinicMetrics(rawSearchParams: Record<string, string | string[] | undefined>): Promise<ClinicMetricsDto> {
-  const sessionUser = await requireAdminUser();
-
+async function resolveReportDateRange(
+  sessionUser: Pick<SessionUser, "clinicId">,
+  rawSearchParams: Record<string, string | string[] | undefined>,
+): Promise<{ from: Date; to: Date }> {
   const flatParams = Object.fromEntries(
     Object.entries(rawSearchParams).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]),
   );
@@ -72,14 +79,53 @@ export async function getClinicMetrics(rawSearchParams: Record<string, string | 
     to = boundaries.end;
   }
 
+  return { from: from as Date, to: to as Date };
+}
+
+/** The *inclusive* last day to report back for display, not the exclusive
+ * internal bound — subtracting 1ms turns "start of the day after" back
+ * into "the very end of the last included day." */
+function inclusiveDateTo(to: Date): string {
+  return new Date(to.getTime() - 1).toISOString();
+}
+
+/**
+ * The Sales Reporting dashboard's one read.
+ */
+export async function getClinicMetrics(rawSearchParams: Record<string, string | string[] | undefined>): Promise<ClinicMetricsDto> {
+  const sessionUser = await requireAdminUser();
+  const { from, to } = await resolveReportDateRange(sessionUser, rawSearchParams);
+
   const metrics = await getClinicMetricsService(sessionUser.clinicId, { from, to });
 
   return {
     ...metrics,
-    dateFrom: (from as Date).toISOString(),
-    // Reported back as the *inclusive* last day shown, not the exclusive
-    // internal bound — subtracting 1ms turns "start of the day after" back
-    // into "the very end of the last included day" for display purposes.
-    dateTo: new Date((to as Date).getTime() - 1).toISOString(),
+    dateFrom: from.toISOString(),
+    dateTo: inclusiveDateTo(to),
+  };
+}
+
+export interface AgentSpeedMetricsDto {
+  agents: AgentSpeedMetricsRow[];
+  dateFrom: string;
+  dateTo: string;
+}
+
+/**
+ * Agent Speed & Performance Metrics — the leaderboard's one read.
+ * Strictly ADMIN-only, same posture as `getClinicMetrics` above (a clinic
+ * owner watching how fast each agent responds is exactly the kind of thing
+ * an AGENT shouldn't see about their peers).
+ */
+export async function getAgentSpeedMetrics(rawSearchParams: Record<string, string | string[] | undefined>): Promise<AgentSpeedMetricsDto> {
+  const sessionUser = await requireAdminUser();
+  const { from, to } = await resolveReportDateRange(sessionUser, rawSearchParams);
+
+  const agents = await getAgentSpeedMetricsService(sessionUser.clinicId, { from, to });
+
+  return {
+    agents,
+    dateFrom: from.toISOString(),
+    dateTo: inclusiveDateTo(to),
   };
 }

@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAgentMessageMetrics } from "@/app/actions/messages";
 import { ReportsDateRangePicker } from "@/components/reports/ReportsDateRangePicker";
+import { formatDuration } from "@/lib/format-duration";
 
 export const dynamic = "force-dynamic";
 
@@ -23,15 +24,6 @@ function MetricCard({ label, value, hint }: { label: string; value: string; hint
       {hint ? <span className="text-xs text-slate-400">{hint}</span> : null}
     </div>
   );
-}
-
-function formatDuration(ms: number | null): string {
-  if (ms === null) return "—";
-  const minutes = ms / 60_000;
-  if (minutes < 60) return `${Math.round(minutes)} min`;
-  const hours = minutes / 60;
-  if (hours < 24) return `${hours.toFixed(1)} hr`;
-  return `${(hours / 24).toFixed(1)} days`;
 }
 
 /**

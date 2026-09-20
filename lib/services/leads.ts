@@ -115,6 +115,14 @@ export async function createLead(clinicId: string, actorId: string, input: Creat
  * `STAGE_CHANGE` Activity, all in one transaction so the lead row and its
  * own history can never disagree about whether a stage change happened.
  */
+/** There's no stable slug/code column on `Stage` (same gap
+ * `AWAITING_DECISION_STAGE_NAME_HINT` below already works around), so
+ * "entering the offer-sent milestone" is matched by stage name too — the
+ * seed data's own "Offer sent — awaiting decision" stage (prisma/seed/
+ * crm.ts) contains both hints, which is exactly right: it's the one stage
+ * that milestone actually means. */
+const OFFER_SENT_STAGE_NAME_HINT = "offer sent";
+
 export async function updateLeadStage(
   clinicId: string,
   actorId: string,
@@ -124,12 +132,24 @@ export async function updateLeadStage(
   const { lead, becameWon } = await prisma.$transaction(async (tx) => {
     const existingLead = await tx.lead.findUnique({
       where: { id: leadId },
-      select: { clinicId: true, stageId: true, stage: { select: { kind: true } } },
+      select: {
+        clinicId: true,
+        stageId: true,
+        firstContactAt: true,
+        offerSentAt: true,
+        stage: { select: { kind: true } },
+      },
     });
     if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
 
-    const stage = await tx.stage.findUnique({ where: { id: stageId }, select: { clinicId: true, kind: true } });
+    const stage = await tx.stage.findUnique({ where: { id: stageId }, select: { clinicId: true, kind: true, name: true } });
     if (!stage || stage.clinicId !== clinicId) throw new Error("Stage not found");
+
+    // Agent Speed & Performance Metrics — both are performance-cache
+    // timestamps, set at most once (never overwritten once populated), the
+    // instant the underlying milestone is first reached.
+    const leavingNew = existingLead.stage.kind === "NEW" && stage.kind !== "NEW";
+    const enteringOfferSent = stage.name.toLowerCase().includes(OFFER_SENT_STAGE_NAME_HINT);
 
     const updatedLead = await tx.lead.update({
       where: { id: leadId },
@@ -137,6 +157,8 @@ export async function updateLeadStage(
         stageId,
         lastActivityAt: new Date(),
         touchCount: { increment: 1 },
+        firstContactAt: leavingNew && !existingLead.firstContactAt ? new Date() : undefined,
+        offerSentAt: enteringOfferSent && !existingLead.offerSentAt ? new Date() : undefined,
       },
     });
 
@@ -1171,9 +1193,18 @@ export async function convertLead(
   target: ConvertLeadTarget,
 ): Promise<{ patientId: string }> {
   const result = await prisma.$transaction(async (tx) => {
-    const lead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true, patientId: true } });
+    const lead = await tx.lead.findUnique({
+      where: { id: leadId },
+      select: { clinicId: true, patientId: true, firstContactAt: true, stage: { select: { kind: true } } },
+    });
     if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
     if (lead.patientId) throw new Error("This lead has already been converted");
+
+    // Agent Speed & Performance Metrics — this bypasses `updateLeadStage`
+    // (it moves the lead straight to WON, not through `updateLeadStage`'s
+    // own stageId param), so a lead converted directly out of NEW needs the
+    // same guarded `firstContactAt` backfill that function already does.
+    const leavingNew = lead.stage.kind === "NEW";
 
     // The clinic's "primary" WON-kind stage — a clinic can define more than
     // one (e.g. "Won – Implant", "Won – Ortho"), and nothing in this task's
@@ -1217,7 +1248,13 @@ export async function convertLead(
 
     await tx.lead.update({
       where: { id: leadId },
-      data: { patientId: patient.id, stageId: wonStage.id, lastActivityAt: new Date(), touchCount: { increment: 1 } },
+      data: {
+        patientId: patient.id,
+        stageId: wonStage.id,
+        lastActivityAt: new Date(),
+        touchCount: { increment: 1 },
+        firstContactAt: leavingNew && !lead.firstContactAt ? new Date() : undefined,
+      },
     });
 
     await tx.activity.create({

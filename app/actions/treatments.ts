@@ -96,11 +96,18 @@ export const saveTreatmentPlan = createSafeAction(
       // spoofed or cross-tenant id simply doesn't resolve (thrown below),
       // rather than silently attaching another clinic's doctor/hospital/
       // bank account to this plan.
-      const [doctorRow, hospitalRow, bankAccountRow] = await Promise.all([
+      const [doctorRow, hospitalRow, bankAccountRow, leadRow] = await Promise.all([
         offer.doctorId ? tx.doctor.findFirst({ where: { id: offer.doctorId, clinicId }, select: { id: true } }) : null,
         offer.hospitalId ? tx.hospital.findFirst({ where: { id: offer.hospitalId, clinicId }, select: { id: true } }) : null,
         offer.bankAccountId
           ? tx.bankAccount.findFirst({ where: { id: offer.bankAccountId, clinicId }, select: { id: true } })
+          : null,
+        // Agent Speed & Performance Metrics — ownership-checked the same
+        // way as doctor/hospital/bankAccount above: a spoofed or
+        // cross-tenant `leadId` simply doesn't resolve, so `planAssignedAt`
+        // is never stamped on a lead outside the caller's own clinic.
+        offer.leadId
+          ? tx.lead.findFirst({ where: { id: offer.leadId, clinicId }, select: { id: true, planAssignedAt: true } })
           : null,
       ]);
       if (offer.doctorId && !doctorRow) throw new Error("Doctor not found");
@@ -199,6 +206,15 @@ export const saveTreatmentPlan = createSafeAction(
 
       if (procedureRows.length > 0) {
         await tx.toothProcedure.createMany({ data: procedureRows });
+      }
+
+      // Agent Speed & Performance Metrics — set at most once, the first
+      // time a plan is ever assigned to this lead (guarded by
+      // `!leadRow.planAssignedAt`), matching `updateLeadStage`'s own
+      // "only if currently null" convention for the other two cache
+      // timestamps.
+      if (leadRow && !leadRow.planAssignedAt) {
+        await tx.lead.update({ where: { id: leadRow.id }, data: { planAssignedAt: new Date() } });
       }
 
       return { id: plan.id };

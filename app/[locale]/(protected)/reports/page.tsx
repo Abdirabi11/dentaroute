@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getClinicMetrics } from "@/app/actions/reports";
 import { ReportsDateRangePicker } from "@/components/reports/ReportsDateRangePicker";
 import { StageFunnelChart } from "@/components/reports/StageFunnelChart";
@@ -11,6 +12,11 @@ type SearchParams = Record<string, string | string[] | undefined>;
 interface ReportsPageProps {
   searchParams: Promise<SearchParams>;
 }
+
+const REPORTS_TABS = [
+  { href: "/reports", label: "Sales Reporting" },
+  { href: "/reports/performance", label: "Agent Speed Performance" },
+] as const;
 
 function MetricCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -41,6 +47,23 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
         <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
         <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Sales Reporting</h1>
       </div>
+
+      <nav className="mb-6 flex gap-1 border-b border-slate-100">
+        {REPORTS_TABS.map((tab) => {
+          const active = tab.href === "/reports";
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={`border-b-2 px-4 py-2.5 text-sm font-bold transition ${
+                active ? "border-gold-400 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
+              }`}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </nav>
 
       <ReportsDateRangePicker dateFrom={metrics.dateFrom} dateTo={metrics.dateTo} />
 

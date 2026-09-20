@@ -26,6 +26,14 @@ export const saveTreatmentPlanSchema = z.object({
   doctorId: z.string().nullable().optional(),
   hospitalId: z.string().nullable().optional(),
   bankAccountId: z.string().nullable().optional(),
+  // Agent Speed & Performance Metrics — the originating Lead's id, read
+  // straight off the `?leadId=` the Offer Builder was opened with
+  // (components/offer/OfferHeaderBanner.tsx), so `saveTreatmentPlan` can
+  // stamp that Lead's `planAssignedAt`. Optional: most saves have no
+  // originating lead (a walk-in patient, or a lead created before this
+  // feature existed), and ownership against the caller's clinic is
+  // re-checked server-side regardless of what's sent here.
+  leadId: z.string().optional(),
 });
 
 /** The same 4 values `EDITABLE_STATUSES` (app/actions/treatments.ts) always

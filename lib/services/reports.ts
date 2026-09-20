@@ -139,3 +139,108 @@ export async function getClinicMetrics(clinicId: string, dateRange: ReportDateRa
     revenueByCurrency,
   };
 }
+
+/* -------------------------------------------------------------------------
+ * Agent Speed & Performance Metrics — how fast each agent moves a lead
+ * through first contact, plan assignment, and offer sent. Unlike
+ * `getClinicMetrics` above, these are per-row computed diffs (a lead's own
+ * `firstContactAt`/`planAssignedAt`/`offerSentAt` minus its `createdAt`),
+ * not a plain count/sum `groupBy` can express — Postgres has no portable
+ * "average of a computed column diff" via Prisma's aggregation API without
+ * a raw query. Averaged in memory instead, over each clinic's own leads for
+ * one report period (small, bounded), matching `getAgentMessageMetrics`'s
+ * (lib/services/messages.ts) own median-over-raw-diffs convention for
+ * exactly this class of duration metric.
+ * ---------------------------------------------------------------------- */
+
+export interface AgentSpeedMetricsRow {
+  agentId: string;
+  /** `User.name`, falling back to `.email`, then "Unknown" — same fallback
+   * every other agent-display path in this app already uses. */
+  agentName: string;
+  totalLeads: number;
+  /** `null` when none of this agent's leads in range have reached that
+   * milestone yet — not `0`, which would misleadingly read as "instant." */
+  avgTimeToFirstContactMs: number | null;
+  avgTimeToPlanMs: number | null;
+  avgTimeToOfferMs: number | null;
+}
+
+function averageMs(diffsMs: number[]): number | null {
+  return diffsMs.length > 0 ? diffsMs.reduce((sum, diff) => sum + diff, 0) / diffsMs.length : null;
+}
+
+/**
+ * One row per agent with at least one lead assigned in `dateRange`, scoped
+ * by `Lead.createdAt` (the lead a stat is about, not whichever moment it
+ * later moved) — sorted by `totalLeads` descending so the busiest agents
+ * lead the table. Unassigned leads are excluded entirely: there's no agent
+ * to average their speed into.
+ */
+export async function getAgentSpeedMetrics(clinicId: string, dateRange: ReportDateRange): Promise<AgentSpeedMetricsRow[]> {
+  const dateFilter: Prisma.DateTimeFilter | undefined =
+    dateRange.from || dateRange.to
+      ? { ...(dateRange.from ? { gte: dateRange.from } : {}), ...(dateRange.to ? { lt: dateRange.to } : {}) }
+      : undefined;
+
+  const leads = await prisma.lead.findMany({
+    where: {
+      clinicId,
+      assignedToId: { not: null },
+      ...(dateFilter ? { createdAt: dateFilter } : {}),
+    },
+    select: {
+      assignedToId: true,
+      createdAt: true,
+      firstContactAt: true,
+      planAssignedAt: true,
+      offerSentAt: true,
+      assignedTo: { select: { name: true, email: true } },
+    },
+  });
+
+  interface AgentBucket {
+    agentName: string;
+    totalLeads: number;
+    firstContactDiffsMs: number[];
+    planDiffsMs: number[];
+    offerDiffsMs: number[];
+  }
+
+  const buckets = new Map<string, AgentBucket>();
+
+  for (const lead of leads) {
+    // Guaranteed non-null by the `assignedToId: { not: null }` filter above
+    // — Prisma's generated type just can't express that from a `where`
+    // clause alone.
+    const agentId = lead.assignedToId as string;
+
+    let bucket = buckets.get(agentId);
+    if (!bucket) {
+      bucket = {
+        agentName: lead.assignedTo?.name || lead.assignedTo?.email || "Unknown",
+        totalLeads: 0,
+        firstContactDiffsMs: [],
+        planDiffsMs: [],
+        offerDiffsMs: [],
+      };
+      buckets.set(agentId, bucket);
+    }
+
+    bucket.totalLeads++;
+    if (lead.firstContactAt) bucket.firstContactDiffsMs.push(lead.firstContactAt.getTime() - lead.createdAt.getTime());
+    if (lead.planAssignedAt) bucket.planDiffsMs.push(lead.planAssignedAt.getTime() - lead.createdAt.getTime());
+    if (lead.offerSentAt) bucket.offerDiffsMs.push(lead.offerSentAt.getTime() - lead.createdAt.getTime());
+  }
+
+  return Array.from(buckets.entries())
+    .map(([agentId, bucket]) => ({
+      agentId,
+      agentName: bucket.agentName,
+      totalLeads: bucket.totalLeads,
+      avgTimeToFirstContactMs: averageMs(bucket.firstContactDiffsMs),
+      avgTimeToPlanMs: averageMs(bucket.planDiffsMs),
+      avgTimeToOfferMs: averageMs(bucket.offerDiffsMs),
+    }))
+    .sort((a, b) => b.totalLeads - a.totalLeads);
+}

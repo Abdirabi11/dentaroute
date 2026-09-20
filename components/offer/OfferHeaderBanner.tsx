@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useOfferStore } from "@/lib/store/offer-store";
 import { saveTreatmentPlan } from "@/app/actions/treatments";
 import { exportOfferPdf } from "@/lib/pdf/export-client";
@@ -61,6 +62,14 @@ export function OfferHeaderBanner() {
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [exportState, setExportState] = useState<ExportState>("idle");
 
+  // Agent Speed & Performance Metrics — read straight off the URL rather
+  // than threading a new field through `offer-store.ts`: `/create?leadId=`
+  // (app/[locale]/(protected)/create/page.tsx) is the only place this ever
+  // arrives, and it never changes for the lifetime of one Offer Builder
+  // session, so there's nothing here that needs to be persisted state.
+  const searchParams = useSearchParams();
+  const leadId = searchParams.get("leadId") ?? undefined;
+
   const patientName = `${patient.firstName} ${patient.lastName}`.trim() || "—";
   const generatedDate = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
@@ -85,6 +94,7 @@ export function OfferHeaderBanner() {
       doctorId,
       hospitalId,
       bankAccountId,
+      leadId,
     });
     if ("error" in result) {
       setSaveState("error");

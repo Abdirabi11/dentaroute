@@ -744,6 +744,16 @@ model Lead {
   lastActivityAt DateTime?
   touchCount     Int       @default(0)
 
+  // Agent Speed & Performance Metrics — performance caches, each set at
+  // most once (guarded by "only if currently null" everywhere they're
+  // written: lib/services/leads.ts's `updateLeadStage`/`convertLead`,
+  // app/actions/treatments.ts's `saveTreatmentPlan`) so a lead's own speed
+  // stats always reflect its *first* time reaching each milestone, not the
+  // most recent.
+  firstContactAt DateTime?
+  planAssignedAt DateTime?
+  offerSentAt    DateTime?
+
   // Task 3.3d — qualifying answers promoted out of an ingested ad lead's
   // raw `field_data` (lib/ingestion/processor.ts's own `extractQualifyingAnswers`).
   // Free-text/nullable, not enums: only ever set by the ingestion pipeline
