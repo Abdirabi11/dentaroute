@@ -943,7 +943,9 @@
       "placeholder": "Bir yanıt yazın…",
       "send": "Gönder",
       "sending": "Gönderiliyor…",
-      "useTemplate": "Şablon kullan"
+      "useTemplate": "Şablon kullan",
+      "insertPortalLink": "Portal Bağlantısı Ekle",
+      "generatingLink": "Oluşturuluyor…"
     }
   },
   "TemplatesAdmin": {

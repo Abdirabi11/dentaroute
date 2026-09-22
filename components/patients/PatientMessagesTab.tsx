@@ -106,7 +106,7 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
                   `transcript` today; the assigned-agent branch is forward-
                   compatible for whenever that read gate widens. */}
               {isAdmin || transcript.agent?.id === session?.user?.id ? (
-                <ChatInput conversationId={transcript.id} onSent={() => fetchTranscript(transcript.id)} />
+                <ChatInput conversationId={transcript.id} patientId={transcript.patient?.id} onSent={() => fetchTranscript(transcript.id)} />
               ) : null}
             </>
           ) : null}

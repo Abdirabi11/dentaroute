@@ -943,7 +943,9 @@
       "placeholder": "Type a reply…",
       "send": "Send",
       "sending": "Sending…",
-      "useTemplate": "Use template"
+      "useTemplate": "Use template",
+      "insertPortalLink": "Insert Portal Link",
+      "generatingLink": "Generating…"
     }
   },
   "TemplatesAdmin": {
