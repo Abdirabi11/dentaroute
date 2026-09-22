@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { PDF_LOCALES, type PdfLocale } from "@/lib/pdf/resolve-locale";
 
 // Endonyms, same convention as components/offer/PdfLanguagePicker.tsx —
@@ -30,6 +31,7 @@ interface DownloadSplitButtonProps {
  * handling need interactivity.
  */
 export function DownloadSplitButton({ id, defaultLocale }: DownloadSplitButtonProps) {
+  const t = useTranslations("History");
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -60,15 +62,15 @@ export function DownloadSplitButton({ id, defaultLocale }: DownloadSplitButtonPr
           href={`/api/offer/pdf/${id}?locale=${defaultLocale}`}
           className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-white transition hover:text-gold-300"
         >
-          Download PDF
+          {t("downloadPdf")}
         </a>
         <button
           type="button"
           onClick={() => setIsOpen((v) => !v)}
           aria-haspopup="menu"
           aria-expanded={isOpen}
-          aria-label="Download in another language"
-          title="Download in another language"
+          aria-label={t("downloadAnotherLanguage")}
+          title={t("downloadAnotherLanguage")}
           className="flex items-center border-l border-white/15 px-2 text-white/70 transition hover:text-gold-300"
         >
           <CaretIcon />
@@ -90,7 +92,7 @@ export function DownloadSplitButton({ id, defaultLocale }: DownloadSplitButtonPr
             >
               {LANGUAGE_NAME[locale]}
               {locale === defaultLocale ? (
-                <span className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400 dark:text-white/40">Saved</span>
+                <span className="text-[9px] font-bold uppercase tracking-[.1em] text-slate-400 dark:text-white/40">{t("savedBadge")}</span>
               ) : null}
             </a>
           ))}

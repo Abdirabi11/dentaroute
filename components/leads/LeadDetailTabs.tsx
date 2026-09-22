@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 import type { LeadDetailDto } from "@/app/actions/leads";
 import type { TaskDto } from "@/app/actions/tasks";
 import { LeadActivityTab } from "./LeadActivityTab";
@@ -14,18 +15,12 @@ interface Option {
   label: string;
 }
 
-const TABS = [
-  { id: "activity", label: "Activity" },
-  { id: "info", label: "Info" },
-  { id: "services", label: "Services" },
-  { id: "tasks", label: "Tasks" },
-  { id: "offers", label: "Offers" },
-] as const;
+const TAB_IDS = ["activity", "info", "services", "tasks", "offers"] as const;
 
-type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof TAB_IDS)[number];
 
 function isTabId(value: string | null): value is TabId {
-  return TABS.some((tab) => tab.id === value);
+  return TAB_IDS.some((id) => id === value);
 }
 
 interface LeadDetailTabsProps {
@@ -57,6 +52,7 @@ export function LeadDetailTabs({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const t = useTranslations("Leads.detailTabs");
 
   const rawTab = searchParams.get("tab");
   const activeTab: TabId = isTabId(rawTab) ? rawTab : "activity";
@@ -71,16 +67,16 @@ export function LeadDetailTabs({
   return (
     <div>
       <div className="mb-6 flex gap-1 border-b border-slate-200">
-        {TABS.map((tab) => (
+        {TAB_IDS.map((id) => (
           <button
-            key={tab.id}
+            key={id}
             type="button"
-            onClick={() => setTab(tab.id)}
+            onClick={() => setTab(id)}
             className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-              activeTab === tab.id ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
+              activeTab === id ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
             }`}
           >
-            {tab.label}
+            {t(id)}
           </button>
         ))}
       </div>

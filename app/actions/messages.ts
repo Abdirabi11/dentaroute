@@ -1,8 +1,10 @@
 "use server";
 
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdminUser, requireSessionUser } from "@/lib/session";
+import { createSafeAction } from "@/lib/safe-action";
 import { getClinicCurrentMonthBoundaries } from "@/lib/datetime";
 import {
   getAgentMessageMetrics as getAgentMessageMetricsService,
@@ -12,6 +14,7 @@ import {
   type ConversationListRow,
   type ConversationTranscript,
 } from "@/lib/services/messages";
+import { sendWhatsAppMessage } from "@/lib/services/wazzup-client";
 
 /* -------------------------------------------------------------------------
  * Task 3.4c — WhatsApp Audit Archive Server Actions. Every action that
@@ -191,3 +194,27 @@ export async function getAgentMessageMetrics(
   const metrics = await getAgentMessageMetricsService(sessionUser.clinicId, agentId, { from, to });
   return { ...metrics, dateFrom: from.toISOString(), dateTo: to.toISOString() };
 }
+
+const sendOutboundMessageSchema = z.object({
+  conversationId: z.string().min(1),
+  text: z.string().trim().min(1).max(4096),
+});
+
+/**
+ * Phase 4.1 — lets a signed-in clinic member reply to a lead/patient's
+ * WhatsApp thread without leaving this app. `requireSessionUser` only (not
+ * `requireAdminUser`): replying is a day-to-day agent action, not an
+ * audited read of message content — same clinic-membership boundary
+ * `listPatientConversations` already uses for conversation metadata.
+ * `sendWhatsAppMessage` (lib/services/wazzup-client.ts) itself re-checks
+ * the conversation belongs to this caller's own clinic before sending
+ * anything. Returns only the new message's id — every UI that renders the
+ * result re-fetches the transcript afterward (`router.refresh()` for the
+ * Server-Component admin page, an explicit re-fetch for the Patient tab's
+ * client-held state), so there's nothing else a caller needs back here.
+ */
+export const sendOutboundMessage = createSafeAction(sendOutboundMessageSchema, requireSessionUser, async ({ conversationId, text }, user) => {
+  const message = await sendWhatsAppMessage(user.clinicId, user.id, conversationId, text);
+  revalidatePath(`/admin/messages/conversations/${conversationId}`);
+  return { id: message.id };
+});

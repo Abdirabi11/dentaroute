@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { findPatientMatches, getLeadById } from "@/app/actions/leads";
 import { ConvertManager } from "@/components/leads/ConvertManager";
 
@@ -13,6 +14,7 @@ const BACK_LINK = "text-xs font-bold uppercase tracking-[.12em] text-slate-400 t
 
 export default async function ConvertLeadPage({ params }: ConvertLeadPageProps) {
   const { id } = await params;
+  const t = await getTranslations("Leads");
   const lead = await getLeadById(id);
   if (!lead) notFound();
 
@@ -24,19 +26,22 @@ export default async function ConvertLeadPage({ params }: ConvertLeadPageProps) 
     return (
       <main className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
         <Link href={`/leads/${id}`} className={BACK_LINK}>
-          &larr; Back to Lead
+          {t("convert.backToLead")}
         </Link>
         <div className="mt-6 rounded-3xl bg-white p-8 shadow-card">
-          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-          <h1 className="m-0 mt-1 text-2xl font-extrabold text-navy-800">Already converted</h1>
+          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+          <h1 className="m-0 mt-1 text-2xl font-extrabold text-navy-800">{t("convert.alreadyConvertedTitle")}</h1>
           <p className="mt-2 text-sm text-slate-500">
-            This lead is already linked to <span className="font-semibold text-navy-800">{lead.patient.fullName}</span>.
+            {t.rich("convert.alreadyConvertedMessage", {
+              name: lead.patient.fullName,
+              b: (chunks) => <span className="font-semibold text-navy-800">{chunks}</span>,
+            })}
           </p>
           <Link
             href={`/patients/${lead.patient.id}`}
             className="mt-4 inline-block rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
           >
-            Go to Patient Record
+            {t("convert.goToPatientRecord")}
           </Link>
         </div>
       </main>
@@ -48,14 +53,14 @@ export default async function ConvertLeadPage({ params }: ConvertLeadPageProps) 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
       <Link href={`/leads/${id}`} className={BACK_LINK}>
-        &larr; Back to Lead
+        {t("convert.backToLead")}
       </Link>
 
       <div className="mt-4 mb-6 flex flex-col gap-1">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Convert Lead</h1>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("convert.pageTitle")}</h1>
         <p className="m-0 text-sm font-semibold text-slate-500">
-          {lead.fullName || "Unnamed lead"} &middot; {lead.phoneRaw}
+          {lead.fullName || t("detail.unnamedLead")} &middot; {lead.phoneRaw}
         </p>
       </div>
 

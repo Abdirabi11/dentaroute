@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, type ChangeEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.14em] text-slate-400";
 const FIELD_INPUT =
@@ -34,6 +35,7 @@ export interface LeadFiltersBarProps {
 }
 
 export function LeadFiltersBar({ stages, teams, sources, services, tags, agents, canFilterByAgent }: LeadFiltersBarProps) {
+  const t = useTranslations("Leads.filters");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -79,7 +81,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <label htmlFor="leadSearch" className={FIELD_LABEL}>
-            Search
+            {t("search")}
           </label>
           <input
             // Uncontrolled, keyed to the URL's own `search` value: typing
@@ -94,17 +96,17 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
             id="leadSearch"
             defaultValue={searchParamValue}
             onChange={handleSearchChange}
-            placeholder="Name, phone, email…"
+            placeholder={t("searchPlaceholder")}
             className={FIELD_INPUT}
           />
         </div>
 
         <div>
           <label htmlFor="leadStage" className={FIELD_LABEL}>
-            Stage
+            {t("stage")}
           </label>
           <select id="leadStage" value={searchParams.get("stageId") ?? ""} onChange={handleSelectChange("stageId")} className={FIELD_INPUT}>
-            <option value="">All stages</option>
+            <option value="">{t("allStages")}</option>
             {stages.map((stage) => (
               <option key={stage.id} value={stage.id}>
                 {stage.label}
@@ -115,10 +117,10 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadSource" className={FIELD_LABEL}>
-            Source
+            {t("source")}
           </label>
           <select id="leadSource" value={searchParams.get("sourceId") ?? ""} onChange={handleSelectChange("sourceId")} className={FIELD_INPUT}>
-            <option value="">All sources</option>
+            <option value="">{t("allSources")}</option>
             {sources.map((source) => (
               <option key={source.id} value={source.id}>
                 {source.label}
@@ -129,10 +131,10 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadTeam" className={FIELD_LABEL}>
-            Team
+            {t("team")}
           </label>
           <select id="leadTeam" value={searchParams.get("teamId") ?? ""} onChange={handleSelectChange("teamId")} className={FIELD_INPUT}>
-            <option value="">All teams</option>
+            <option value="">{t("allTeams")}</option>
             {teams.map((team) => (
               <option key={team.id} value={team.id}>
                 {team.label}
@@ -143,10 +145,10 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadService" className={FIELD_LABEL}>
-            Service
+            {t("service")}
           </label>
           <select id="leadService" value={searchParams.get("serviceId") ?? ""} onChange={handleSelectChange("serviceId")} className={FIELD_INPUT}>
-            <option value="">All services</option>
+            <option value="">{t("allServices")}</option>
             {services.map((service) => (
               <option key={service.id} value={service.id}>
                 {service.label}
@@ -157,10 +159,10 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadTag" className={FIELD_LABEL}>
-            Tag
+            {t("tag")}
           </label>
           <select id="leadTag" value={searchParams.get("tagId") ?? ""} onChange={handleSelectChange("tagId")} className={FIELD_INPUT}>
-            <option value="">All tags</option>
+            <option value="">{t("allTags")}</option>
             {tags.map((tag) => (
               <option key={tag.id} value={tag.id}>
                 {tag.label}
@@ -172,10 +174,10 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
         {canFilterByAgent ? (
           <div>
             <label htmlFor="leadAgent" className={FIELD_LABEL}>
-              Assigned agent
+              {t("assignedAgent")}
             </label>
             <select id="leadAgent" value={searchParams.get("agentId") ?? ""} onChange={handleSelectChange("agentId")} className={FIELD_INPUT}>
-              <option value="">All agents</option>
+              <option value="">{t("allAgents")}</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.label}
@@ -187,7 +189,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadDateFrom" className={FIELD_LABEL}>
-            Created from
+            {t("createdFrom")}
           </label>
           <input
             id="leadDateFrom"
@@ -200,7 +202,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadDateTo" className={FIELD_LABEL}>
-            Created to
+            {t("createdTo")}
           </label>
           <input
             id="leadDateTo"
@@ -213,7 +215,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadOpDateFrom" className={FIELD_LABEL}>
-            Operation from
+            {t("operationFrom")}
           </label>
           <input
             id="leadOpDateFrom"
@@ -226,7 +228,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
 
         <div>
           <label htmlFor="leadOpDateTo" className={FIELD_LABEL}>
-            Operation to
+            {t("operationTo")}
           </label>
           <input
             id="leadOpDateTo"
@@ -241,7 +243,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
           <input type="checkbox" checked={searchParams.get("needsCleanup") === "true"} onChange={handleCleanupToggle} />
-          Needs cleanup (invalid phone)
+          {t("needsCleanup")}
         </label>
         {hasActiveFilters ? (
           <button
@@ -249,7 +251,7 @@ export function LeadFiltersBar({ stages, teams, sources, services, tags, agents,
             onClick={handleClearAll}
             className="text-xs font-bold uppercase tracking-[.1em] text-slate-400 transition hover:text-navy-800"
           >
-            Clear filters
+            {t("clearFilters")}
           </button>
         ) : null}
       </div>

@@ -213,6 +213,9 @@ model Clinic {
   conversations Conversation[]
   messages      Message[]
 
+  // Phase 4: WhatsApp Template Management (Task 4.2).
+  messageTemplates MessageTemplate[]
+
   @@map("clinics")
 }
 
@@ -321,6 +324,8 @@ model Patient {
   duplicateCandidatesAsB DuplicateCandidate[] @relation("DuplicateCandidateB")
   // Phase 3: WhatsApp Audit Archive (Task 3.4a) back-relation.
   conversations          Conversation[]
+  // Phase 4: Patient Portal (Task 4.3) back-relation.
+  portalTokens           PortalToken[]
 
   @@index([clinicId])
   @@index([clinicId, phoneE164])
@@ -1682,4 +1687,55 @@ model Message {
   @@index([conversationId, sentAt])
   @@index([clinicId, authorAgentId, sentAt])
   @@map("messages")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Task 4.2 — WhatsApp Template Management: pre-approved reply text an agent
+ * can drop into `ChatInput` (components/messages/ChatInput.tsx) instead of
+ * typing from scratch inside Meta's 24-hour conversational window.
+ * `locale` is a plain String ("en" | "tr"), matching `routing.locales`
+ * (lib/i18n.ts) — not the existing `Locale` enum, which is the PDF offer's
+ * own EN/TR/AR vocabulary for an entirely different document.
+ * ----------------------------------------------------------------------
+ */
+model MessageTemplate {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  name   String
+  body   String
+  locale String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicId, locale])
+  @@map("message_templates")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Task 4.3 — Patient Portal: passwordless, expiring-link access. Possessing
+ * the raw `token` string (mailed/texted to the patient) IS the credential —
+ * there is no patient password to check it against, so `token` itself must
+ * be long and unguessable (`lib/services/portal-auth.ts`'s own
+ * `crypto.randomBytes(32).toString('hex')`), and every read of it is a
+ * direct unique lookup, never a prefix/partial match.
+ * ----------------------------------------------------------------------
+ */
+model PortalToken {
+  id String @id @default(cuid())
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  token     String   @unique
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([patientId])
+  @@map("portal_tokens")
 }

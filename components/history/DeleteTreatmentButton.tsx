@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { deleteTreatmentPlan } from "@/app/actions/treatments";
 
 function TrashIcon() {
@@ -31,13 +32,12 @@ interface DeleteTreatmentButtonProps {
  * delete completes, no manual refetch or local state needed.
  */
 export function DeleteTreatmentButton({ id, patientName }: DeleteTreatmentButtonProps) {
+  const t = useTranslations("History");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
   const handleDelete = () => {
-    const confirmed = window.confirm(
-      `Remove the treatment plan for ${patientName || "this patient"}? It will no longer appear in history or be editable.`,
-    );
+    const confirmed = window.confirm(t("deleteConfirm", { name: patientName || t("thisPatient") }));
     if (!confirmed) return;
 
     setError(null);
@@ -55,7 +55,7 @@ export function DeleteTreatmentButton({ id, patientName }: DeleteTreatmentButton
         type="button"
         onClick={handleDelete}
         disabled={isPending}
-        title="Delete treatment plan"
+        title={t("deleteTooltip")}
         className="inline-flex items-center justify-center rounded-full border border-red-200 p-2 text-red-500 transition hover:border-red-300 hover:bg-red-50 disabled:opacity-50"
       >
         <TrashIcon />

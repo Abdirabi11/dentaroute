@@ -1,38 +1,37 @@
 import crypto from "node:crypto";
 import type { PatientMedia } from "@prisma/client";
-import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import sharp from "sharp";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { prisma } from "@/lib/db";
 import { s3Client } from "@/lib/s3";
 import type { SavePatientMediaRecordInput } from "@/lib/validation/media-schema";
 
 /* -------------------------------------------------------------------------
- * Task 3.1e — Patient media: direct-to-storage presigned upload/read.
+ * Task 3.1e / Phase 3 follow-up — Patient media: direct-to-storage presigned
+ * upload/read, plus the `sharp` conversion plan-phase3.md §3.1 calls for
+ * ("BMP/PNG X-rays to JPEG, plus a 400px thumbnail").
  *
  * ARCHITECTURAL NOTE — where `sharp` actually runs:
- * plan-phase3.md §3.1 calls for `sharp` to convert BMP/PNG X-rays to JPEG
- * and generate a 400px thumbnail on upload, and separately for uploads to
- * go "direct to R2 via presigned PUT... files never transit the Next.js
- * server." Those two requirements are in tension: once a file goes
- * client -> storage directly over a presigned PUT, this Next.js server
- * never sees its bytes at all, so it has nothing to hand `sharp` — running
- * it synchronously here would mean the file transited this server after
- * all, undoing the entire point of presigning.
- *
- * This file therefore only builds the presigned PUT/GET flow and writes
- * the resulting `PatientMedia` row (`thumbnailKey: null`, `mimeType`/
- * `bytes` as uploaded, unconverted). The `sharp` conversion itself belongs
- * in an asynchronous bucket-event handler outside this Next.js
- * deployment — a Cloudflare Worker bound to the bucket's event
- * notifications, or an S3 `ObjectCreated` -> Lambda trigger — which
- * downloads the object the presigned PUT just landed, runs `sharp` to
- * produce a JPEG + thumbnail, uploads those back under a derived key, and
- * `PATCH`es this row's `thumbnailKey` (and, for a converted X-ray,
- * `mimeType`/`bytes`) via an internal API route this task does not build.
- * Until that worker exists, `thumbnailKey` stays null and the grid falls
- * back to the original upload (see `presignMediaRead`'s own note) — a
- * known interim gap, not a bug in this task's own scope.
+ * the raw file itself still goes client -> storage directly over a
+ * presigned PUT (`presignMediaUpload` below) — this server never receives
+ * those bytes in-flight, so the "files never transit the Next.js server"
+ * upload path is unchanged. `sharp` instead runs a moment later, inside
+ * `savePatientMediaRecord` — the one call the client already makes *after*
+ * its PUT succeeds, to tell this app the upload happened. That handler
+ * downloads the object the client just landed (one authenticated GET, not
+ * a client-supplied buffer), converts it, and uploads the JPEG + thumbnail
+ * back under derived keys before writing the `PatientMedia` row — so the
+ * row is created already pointing at the converted files, never a
+ * transient unconverted state a reader could observe. Only image/* uploads
+ * go through this; `video/*` (the plan's other allowed kind) is stored as
+ * uploaded, same as before — sharp doesn't handle video, and thumbnailing
+ * it is out of this task's scope.
  * ---------------------------------------------------------------------- */
+
+const THUMBNAIL_WIDTH_PX = 400;
+const JPEG_QUALITY = 82;
+const THUMBNAIL_JPEG_QUALITY = 80;
 
 const UPLOAD_URL_EXPIRY_SECONDS = 300;
 const READ_URL_EXPIRY_SECONDS = 300; // plan's own "5-minute TTL, minted per request"
@@ -125,10 +124,9 @@ export interface PresignMediaReadResult {
  * investigative value — contrast §3.4's WhatsApp transcript view, which
  * *does* require one, because opening a full conversation is a single,
  * meaningful, sensitive action, not a grid re-render. Resolves
- * `thumbnailKey ?? storageKey` — until the deferred sharp worker (see this
- * file's top-of-file note) populates `thumbnailKey`, this necessarily
- * serves the original upload; once it does, callers get the small
- * converted thumbnail automatically, with no change needed here.
+ * `thumbnailKey ?? storageKey` — every image row has a real `thumbnailKey`
+ * as of `convertImageForStorage`, so this only ever falls back to
+ * `storageKey` for a `video/*` row, which has none.
  */
 export async function presignMediaRead(clinicId: string, mediaId: string): Promise<PresignMediaReadResult> {
   const media = await prisma.patientMedia.findUnique({ where: { id: mediaId }, select: { clinicId: true, storageKey: true, thumbnailKey: true } });
@@ -140,6 +138,74 @@ export async function presignMediaRead(clinicId: string, mediaId: string): Promi
   return { url, expiresAt: new Date(Date.now() + READ_URL_EXPIRY_SECONDS * 1000) };
 }
 
+interface ConvertedImage {
+  storageKey: string;
+  thumbnailKey: string;
+  mimeType: string;
+  bytes: number;
+  width: number | null;
+  height: number | null;
+}
+
+/**
+ * Downloads the object the client's presigned PUT just landed, converts it
+ * to a compressed JPEG plus a `THUMBNAIL_WIDTH_PX`-wide JPEG thumbnail, and
+ * uploads both back to the same bucket. Returns the derived keys/metadata
+ * for the caller to write onto the `PatientMedia` row — never touches the
+ * row itself.
+ *
+ * When the derived "converted" key differs from `rawStorageKey` (true
+ * whenever the raw upload wasn't already a `.jpg`), the raw original is
+ * deleted once both converted objects are safely written — otherwise every
+ * non-JPEG upload would leave three copies (raw + compressed + thumbnail)
+ * in storage forever instead of the two the `PatientMedia` row actually
+ * references. Best-effort only: a failed cleanup leaves an orphaned raw
+ * object (wasted storage), not a correctness problem — nothing ever reads
+ * `rawStorageKey` again once this returns.
+ */
+async function convertImageForStorage(rawStorageKey: string): Promise<ConvertedImage> {
+  const bucket = mediaBucket();
+
+  const raw = await s3Client.send(new GetObjectCommand({ Bucket: bucket, Key: rawStorageKey }));
+  const bytes = await raw.Body?.transformToByteArray();
+  if (!bytes) throw new Error("Uploaded file could not be read back from storage");
+  const buffer = Buffer.from(bytes);
+
+  const metadata = await sharp(buffer).metadata();
+  const [optimized, thumbnail] = await Promise.all([
+    sharp(buffer).jpeg({ quality: JPEG_QUALITY }).toBuffer(),
+    sharp(buffer).resize({ width: THUMBNAIL_WIDTH_PX, withoutEnlargement: true }).jpeg({ quality: THUMBNAIL_JPEG_QUALITY }).toBuffer(),
+  ]);
+
+  const baseKey = rawStorageKey.replace(/\.[a-zA-Z0-9]+$/, "");
+  const storageKey = `${baseKey}.jpg`;
+  const thumbnailKey = `${baseKey}-thumb.jpg`;
+
+  await Promise.all([
+    s3Client.send(
+      new PutObjectCommand({ Bucket: bucket, Key: storageKey, Body: optimized, ContentType: "image/jpeg", ServerSideEncryption: "AES256" }),
+    ),
+    s3Client.send(
+      new PutObjectCommand({ Bucket: bucket, Key: thumbnailKey, Body: thumbnail, ContentType: "image/jpeg", ServerSideEncryption: "AES256" }),
+    ),
+  ]);
+
+  if (storageKey !== rawStorageKey) {
+    await s3Client.send(new DeleteObjectCommand({ Bucket: bucket, Key: rawStorageKey })).catch(() => {
+      // See this function's own doc comment — best-effort only.
+    });
+  }
+
+  return {
+    storageKey,
+    thumbnailKey,
+    mimeType: "image/jpeg",
+    bytes: optimized.length,
+    width: metadata.width ?? null,
+    height: metadata.height ?? null,
+  };
+}
+
 /**
  * Writes the `PatientMedia` row *after* the client's presigned PUT has
  * already succeeded — this is the only step where the upload becomes
@@ -149,6 +215,12 @@ export async function presignMediaRead(clinicId: string, mediaId: string): Promi
  * `presignMediaUpload`'s own check — the two calls are separated by a
  * client-side PUT this server has no visibility into, so nothing carries
  * forward from one call to the other.
+ *
+ * Every `image/*` upload is converted via `convertImageForStorage` before
+ * the row is written, so the row is only ever visible already pointing at
+ * the compressed JPEG + thumbnail — never a transient unconverted state. A
+ * `video/*` upload (the plan's other allowed kind) skips conversion
+ * entirely and is stored exactly as uploaded, same as before this task.
  */
 export async function savePatientMediaRecord(
   clinicId: string,
@@ -164,6 +236,8 @@ export async function savePatientMediaRecord(
     }
   }
 
+  const converted = input.mimeType.startsWith("image/") ? await convertImageForStorage(input.storageKey) : null;
+
   return prisma.patientMedia.create({
     data: {
       clinicId,
@@ -171,9 +245,12 @@ export async function savePatientMediaRecord(
       planId: input.planId,
       kind: input.kind,
       view: input.view,
-      storageKey: input.storageKey,
-      mimeType: input.mimeType,
-      bytes: input.bytes,
+      storageKey: converted?.storageKey ?? input.storageKey,
+      thumbnailKey: converted?.thumbnailKey ?? null,
+      mimeType: converted?.mimeType ?? input.mimeType,
+      bytes: converted?.bytes ?? input.bytes,
+      width: converted?.width ?? null,
+      height: converted?.height ?? null,
       caption: input.caption,
       uploadedById: actorId,
     },

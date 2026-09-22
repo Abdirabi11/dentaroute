@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { updateTreatmentStatus } from "@/app/actions/treatments";
 import { EDITABLE_STATUS_VALUES } from "@/lib/validation/treatment-schema";
 
@@ -28,6 +29,14 @@ interface StatusSelectProps {
  * badge styling updates as soon as the transition resolves — no local
  * state or manual refetch needed. */
 export function StatusSelect({ id, status }: StatusSelectProps) {
+  const tStatus = useTranslations("PlanStatus");
+  const statusLabel: Record<string, string> = {
+    DRAFT: tStatus("DRAFT"),
+    SENT: tStatus("SENT"),
+    ACCEPTED: tStatus("ACCEPTED"),
+    DECLINED: tStatus("DECLINED"),
+    EXPIRED: tStatus("EXPIRED"),
+  };
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -71,7 +80,7 @@ export function StatusSelect({ id, status }: StatusSelectProps) {
       >
         {options.map((s) => (
           <option key={s} value={s}>
-            {s}
+            {statusLabel[s] ?? s}
           </option>
         ))}
       </select>

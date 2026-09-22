@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, type ChangeEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.14em] text-slate-400";
 const FIELD_INPUT =
@@ -23,6 +24,7 @@ export interface ConversationFiltersBarProps {
  * agent. Same URL-driven (`?search=`/`?agentId=`), debounced-search-only
  * convention `LeadFiltersBar.tsx` already establishes. */
 export function ConversationFiltersBar({ agents }: ConversationFiltersBarProps) {
+  const t = useTranslations("MessagesAdmin.filters");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -51,12 +53,12 @@ export function ConversationFiltersBar({ agents }: ConversationFiltersBarProps) 
     <div className="mb-6 grid grid-cols-1 gap-4 rounded-3xl bg-white p-5 shadow-card sm:grid-cols-[2fr_1fr]">
       <div>
         <label htmlFor="conversationSearch" className={FIELD_LABEL}>
-          Search by phone
+          {t("searchByPhone")}
         </label>
         <input
           id="conversationSearch"
           type="text"
-          placeholder="+44 7700 900123"
+          placeholder={t("searchPlaceholder")}
           defaultValue={searchParams.get("search") ?? ""}
           onChange={handleSearchChange}
           className={FIELD_INPUT}
@@ -64,7 +66,7 @@ export function ConversationFiltersBar({ agents }: ConversationFiltersBarProps) 
       </div>
       <div>
         <label htmlFor="conversationAgent" className={FIELD_LABEL}>
-          Assigned agent
+          {t("assignedAgent")}
         </label>
         <select
           id="conversationAgent"
@@ -72,7 +74,7 @@ export function ConversationFiltersBar({ agents }: ConversationFiltersBarProps) 
           onChange={(e) => updateParams({ agentId: e.target.value || null })}
           className={FIELD_INPUT}
         >
-          <option value="">All agents</option>
+          <option value="">{t("allAgents")}</option>
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
               {agent.name}

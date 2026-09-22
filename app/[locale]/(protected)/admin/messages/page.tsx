@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
+import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/lib/auth";
 import { listConversations } from "@/app/actions/messages";
 import { getAssignableAgents } from "@/app/actions/leads";
 import { ConversationFiltersBar } from "@/components/messages/ConversationFiltersBar";
 import { ConversationListTable } from "@/components/messages/ConversationListTable";
+import { MessagesAdminTabs } from "@/components/messages/MessagesAdminTabs";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +33,7 @@ export default async function AdminMessagesPage({ searchParams }: AdminMessagesP
     redirect("/dashboard");
   }
 
+  const t = await getTranslations("MessagesAdmin");
   const resolvedSearchParams = await searchParams;
   const [{ rows, total }, agents] = await Promise.all([listConversations(resolvedSearchParams), getAssignableAgents()]);
 
@@ -40,17 +43,16 @@ export default async function AdminMessagesPage({ searchParams }: AdminMessagesP
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
       <div className="mb-8 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Clinic Administration</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">WhatsApp Audit</h1>
-        <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">
-          Every WhatsApp conversation this clinic has archived. Opening a transcript records who read it and when — reading someone
-          else&apos;s conversation is itself an auditable action.
-        </p>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
+        <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">{t("description")}</p>
       </div>
+
+      <MessagesAdminTabs />
 
       {agents.length > 0 ? (
         <div className="mb-6 flex flex-wrap items-center gap-2 rounded-3xl bg-white p-5 shadow-card">
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">Agent metrics:</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-slate-400">{t("agentMetricsLabel")}</span>
           {agents.map((agent) => (
             <Link
               key={agent.id}

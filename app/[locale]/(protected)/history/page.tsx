@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getFormatter } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { getTreatmentPlans } from "@/app/actions/treatments";
 import { HISTORY_PAGE_SIZE } from "@/lib/pagination";
 import { formatMinor } from "@/lib/pricing";
@@ -22,6 +22,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, Number(pageParam) || 1);
   const format = await getFormatter();
+  const t = await getTranslations("History");
 
   const { items: plans, totalCount } = await getTreatmentPlans(page);
   const totalPages = Math.max(1, Math.ceil(totalCount / HISTORY_PAGE_SIZE));
@@ -31,29 +32,27 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
   return (
     <main className="mx-auto w-full max-w-[1160px] px-4 py-12 sm:px-6">
       <div className="mb-8 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Clinic Records</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">Saved Treatments</h1>
-        <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">
-          Every treatment plan saved from the builder, newest first. Open one to resume editing.
-        </p>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{t("title")}</h1>
+        <p className="m-0 max-w-[60ch] text-sm text-slate-500 [text-wrap:pretty]">{t("description")}</p>
       </div>
 
       {totalCount === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-          <span className="text-sm font-semibold text-slate-500">No treatment plans saved yet</span>
-          <span className="text-xs text-slate-400">Use &ldquo;Save Treatment&rdquo; on the Create Offer page to store one here.</span>
+          <span className="text-sm font-semibold text-slate-500">{t("emptyTitle")}</span>
+          <span className="text-xs text-slate-400">{t("emptyHint")}</span>
         </div>
       ) : (
         <>
           <div className="rounded-4xl bg-white shadow-card">
             <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Patient</span>
-              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Agent</span>
-              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Case ID</span>
-              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Date</span>
-              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Status</span>
-              <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Total</span>
-              <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Actions</span>
+              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnPatient")}</span>
+              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnAgent")}</span>
+              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnCaseId")}</span>
+              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnDate")}</span>
+              <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnStatus")}</span>
+              <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnTotal")}</span>
+              <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnActions")}</span>
             </div>
             <ul>
               {plans.map((plan, i) => {
@@ -79,7 +78,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                       href={`/create/${plan.id}`}
                       className="truncate text-sm font-bold text-navy-800 transition hover:text-[#1B4A93] hover:underline"
                     >
-                      {plan.patientName || "Unnamed patient"}
+                      {plan.patientName || t("unnamedPatient")}
                     </Link>
                     <span className="truncate text-[13px] font-semibold text-slate-500">{plan.agentName}</span>
                     <span className="truncate text-[13px] font-semibold text-slate-500 tabular-nums">
@@ -92,7 +91,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                       <StatusSelect id={plan.id} status={plan.status} />
                       {isExpired ? (
                         <span className="inline-flex items-center rounded-full border border-red-200 bg-red-100 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-[.1em] text-red-600">
-                          Expired
+                          {t("expiredBadge")}
                         </span>
                       ) : null}
                     </span>
@@ -104,7 +103,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                         href={`/create/${plan.id}`}
                         className="rounded-full border border-navy-800/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50"
                       >
-                        Open
+                        {t("open")}
                       </Link>
                       <DownloadSplitButton id={plan.id} defaultLocale={plan.pdfLocale} />
                       <DeleteTreatmentButton id={plan.id} patientName={plan.patientName} />
@@ -116,9 +115,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-            <span className="text-xs font-semibold text-slate-400">
-              Page {page} of {totalPages} · {totalCount} treatment plan{totalCount === 1 ? "" : "s"}
-            </span>
+            <span className="text-xs font-semibold text-slate-400">{t("pagination", { page, totalPages, count: totalCount })}</span>
             <div className="flex items-center gap-2">
               <Link
                 href={`/history?page=${page - 1}`}
@@ -130,7 +127,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                     : "pointer-events-none border-slate-100 text-slate-300"
                 }`}
               >
-                ← Previous
+                {t("previous")}
               </Link>
               <Link
                 href={`/history?page=${page + 1}`}
@@ -142,7 +139,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
                     : "pointer-events-none border-slate-100 text-slate-300"
                 }`}
               >
-                Next →
+                {t("next")}
               </Link>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
+import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getAgentMessageMetrics } from "@/app/actions/messages";
@@ -42,6 +43,7 @@ export default async function AgentMessageMetricsPage({ params, searchParams }: 
     redirect("/dashboard");
   }
 
+  const t = await getTranslations("MessagesAdmin.agentMetrics");
   const { agentId } = await params;
   const resolvedSearchParams = await searchParams;
 
@@ -53,25 +55,21 @@ export default async function AgentMessageMetricsPage({ params, searchParams }: 
   return (
     <main className="mx-auto w-full max-w-[1160px] px-4 py-12 sm:px-6">
       <Link href="/admin/messages" className="text-xs font-bold uppercase tracking-[.12em] text-slate-400 transition hover:text-navy-800">
-        &larr; Back to WhatsApp Audit
+        {t("backToAudit")}
       </Link>
 
       <div className="mt-4 mb-6 flex flex-col gap-2">
-        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">Clinic Administration</span>
-        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{agent?.name || agent?.email || "Agent"}</h1>
-        <p className="m-0 text-sm text-slate-500">WhatsApp responsiveness</p>
+        <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+        <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{agent?.name || agent?.email || t("defaultAgentName")}</h1>
+        <p className="m-0 text-sm text-slate-500">{t("subtitle")}</p>
       </div>
 
       <ReportsDateRangePicker dateFrom={metrics.dateFrom} dateTo={metrics.dateTo} />
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-        <MetricCard label="Outbound Volume" value={String(metrics.totalOutboundVolume)} hint="Messages this agent sent" />
-        <MetricCard
-          label="No Reply in 24h"
-          value={String(metrics.conversationsNoReply24h)}
-          hint="Assigned conversations awaiting a reply right now"
-        />
-        <MetricCard label="Median First Response" value={formatDuration(metrics.medianFirstResponseMs)} />
+        <MetricCard label={t("outboundVolume")} value={String(metrics.totalOutboundVolume)} hint={t("outboundVolumeHint")} />
+        <MetricCard label={t("noReply24h")} value={String(metrics.conversationsNoReply24h)} hint={t("noReply24hHint")} />
+        <MetricCard label={t("medianFirstResponse")} value={formatDuration(metrics.medianFirstResponseMs)} />
       </div>
     </main>
   );

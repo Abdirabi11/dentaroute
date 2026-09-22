@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { addLeadNote, type LeadDetailDto } from "@/app/actions/leads";
 
 interface Option {
@@ -17,24 +17,6 @@ interface LeadActivityTabProps {
   services: Option[];
 }
 
-const ACTIVITY_TYPE_LABEL: Record<string, string> = {
-  NOTE: "Note",
-  STAGE_CHANGE: "Stage change",
-  ASSIGNED: "Assignment",
-  TEAM_CHANGED: "Team change",
-  SERVICES_CHANGED: "Services",
-  CALL: "Call",
-  WHATSAPP: "WhatsApp",
-  EMAIL: "Email",
-  OFFER_SENT: "Offer sent",
-  CONVERTED: "Converted",
-  LINKED_EXISTING_PATIENT: "Linked to existing patient",
-  // Phase 2: Lead Tags — fills a gap Task 14 left behind: with no entry
-  // here, TAG_ADDED/TAG_REMOVED fell through `describe()`'s own default
-  // case and rendered as the raw enum string instead of a label.
-  TAG_ADDED: "Tag added",
-  TAG_REMOVED: "Tag removed",
-};
 
 /**
  * Resolves an `Activity.meta` id (stageId/teamId/agentId/serviceId) into a
@@ -46,13 +28,14 @@ const ACTIVITY_TYPE_LABEL: Record<string, string> = {
  * onto the `Activity` row itself at write time, which none of Task 3/7/10's
  * `Activity.meta` shapes do today.
  */
-function resolveName(options: Option[], id: unknown, fallback: string): string {
+function resolveName(options: Option[], id: unknown, fallback: string, notFoundLabel: string): string {
   if (typeof id !== "string" || !id) return fallback;
-  return options.find((option) => option.id === id)?.label ?? "Unknown";
+  return options.find((option) => option.id === id)?.label ?? notFoundLabel;
 }
 
 export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadActivityTabProps) {
   const format = useFormatter();
+  const t = useTranslations("Leads.activityTab");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -61,22 +44,27 @@ export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadA
     if (activity.type === "NOTE") return activity.body ?? "";
     if (activity.body) return activity.body;
 
+    const unknown = t("describe.unknown");
     const meta = (activity.meta ?? {}) as Record<string, unknown>;
     switch (activity.type) {
       case "STAGE_CHANGE": {
         const from = meta.fromStageId;
         const to = meta.toStageId;
-        if (from) return `Stage changed from ${resolveName(stages, from, "Unknown")} to ${resolveName(stages, to, "Unknown")}`;
-        if (to) return `Stage set to ${resolveName(stages, to, "Unknown")}`;
-        return "Stage changed";
+        if (from)
+          return t("describe.stageChangedFromTo", {
+            from: resolveName(stages, from, unknown, unknown),
+            to: resolveName(stages, to, unknown, unknown),
+          });
+        if (to) return t("describe.stageSetTo", { to: resolveName(stages, to, unknown, unknown) });
+        return t("describe.stageChanged");
       }
       case "ASSIGNED":
-        return `Assigned to ${resolveName(agents, meta.toAssignedToId, "Unassigned")}`;
+        return t("describe.assignedTo", { agent: resolveName(agents, meta.toAssignedToId, t("describe.unassigned"), unknown) });
       case "TEAM_CHANGED":
-        return `Team changed to ${resolveName(teams, meta.toTeamId, "No team")}`;
+        return t("describe.teamChangedTo", { team: resolveName(teams, meta.toTeamId, t("describe.noTeam"), unknown) });
       case "SERVICES_CHANGED": {
-        const action = meta.action === "removed" ? "removed" : "added";
-        return `Service ${action}: ${resolveName(services, meta.serviceId, "Unknown service")}`;
+        const service = resolveName(services, meta.serviceId, t("describe.unknownService"), unknown);
+        return meta.action === "removed" ? t("describe.serviceRemoved", { service }) : t("describe.serviceAdded", { service });
       }
       // Phase 2: Follow-up Tasks — `meta.title` is a snapshot of the task's
       // title at the time of this event (not a live lookup), same
@@ -84,13 +72,32 @@ export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadA
       // function's own doc comment already accepts for stage/team/agent
       // names.
       case "TASK_CREATED":
-        return `Task created: ${typeof meta.title === "string" ? meta.title : "Untitled task"}`;
+        return t("describe.taskCreated", { title: typeof meta.title === "string" ? meta.title : t("describe.untitledTask") });
       case "TASK_COMPLETED":
-        return `Task completed: ${typeof meta.title === "string" ? meta.title : "Untitled task"}`;
+        return t("describe.taskCompleted", { title: typeof meta.title === "string" ? meta.title : t("describe.untitledTask") });
       case "TASK_CANCELLED":
-        return `Task cancelled: ${typeof meta.title === "string" ? meta.title : "Untitled task"}`;
-      default:
-        return ACTIVITY_TYPE_LABEL[activity.type] ?? activity.type;
+        return t("describe.taskCancelled", { title: typeof meta.title === "string" ? meta.title : t("describe.untitledTask") });
+      default: {
+        const activityTypeLabel: Record<string, string> = {
+          NOTE: t("types.note"),
+          STAGE_CHANGE: t("types.stageChange"),
+          ASSIGNED: t("types.assignment"),
+          TEAM_CHANGED: t("types.teamChange"),
+          SERVICES_CHANGED: t("types.services"),
+          CALL: t("types.call"),
+          WHATSAPP: t("types.whatsapp"),
+          EMAIL: t("types.email"),
+          OFFER_SENT: t("types.offerSent"),
+          CONVERTED: t("types.converted"),
+          LINKED_EXISTING_PATIENT: t("types.linkedExistingPatient"),
+          // Phase 2: Lead Tags — fills a gap Task 14 left behind: with no entry
+          // here, TAG_ADDED/TAG_REMOVED fell through `describe()`'s own default
+          // case and rendered as the raw enum string instead of a label.
+          TAG_ADDED: t("types.tagAdded"),
+          TAG_REMOVED: t("types.tagRemoved"),
+        };
+        return activityTypeLabel[activity.type] ?? activity.type;
+      }
     }
   }
 
@@ -113,7 +120,7 @@ export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadA
     <div className="flex flex-col gap-6">
       <form onSubmit={handleAddNote} className="flex flex-col gap-3 rounded-3xl bg-white p-5 shadow-card">
         <label htmlFor="leadNote" className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
-          Add a note
+          {t("addNote")}
         </label>
         <textarea
           id="leadNote"
@@ -121,7 +128,7 @@ export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadA
           onChange={(e) => setNote(e.target.value)}
           rows={3}
           disabled={isPending}
-          placeholder="Type a note about this lead…"
+          placeholder={t("notePlaceholder")}
           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-800 shadow-sm transition focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25 disabled:cursor-not-allowed disabled:bg-slate-50"
         />
         {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
@@ -130,12 +137,12 @@ export function LeadActivityTab({ lead, stages, teams, agents, services }: LeadA
           disabled={isPending || !note.trim()}
           className="w-fit rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isPending ? "Adding…" : "Add Note"}
+          {isPending ? t("adding") : t("addNoteButton")}
         </button>
       </form>
 
       {lead.activities.length === 0 ? (
-        <p className="text-sm text-slate-400">No activity yet.</p>
+        <p className="text-sm text-slate-400">{t("noActivity")}</p>
       ) : (
         <ol className="flex flex-col gap-5 border-l-2 border-slate-100 pl-5">
           {lead.activities.map((activity) => (

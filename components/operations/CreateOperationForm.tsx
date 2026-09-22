@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import { createOperation } from "@/app/actions/operations";
 import {
   createOperationSchema,
@@ -23,19 +24,9 @@ const BUTTON_GHOST =
 const BUTTON_REMOVE =
   "shrink-0 rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.08em] text-red-500 transition hover:border-red-300 hover:bg-red-50";
 
-const FLIGHT_DIRECTION_OPTIONS = [
-  { value: "ARRIVAL", label: "Arrival" },
-  { value: "DEPARTURE", label: "Departure" },
-  { value: "CONNECTION", label: "Connection" },
-];
+const FLIGHT_DIRECTION_VALUES = ["ARRIVAL", "DEPARTURE", "CONNECTION"] as const;
 
-const TRANSFER_TYPE_OPTIONS = [
-  { value: "AIRPORT_PICKUP", label: "Airport Pickup" },
-  { value: "AIRPORT_DROPOFF", label: "Airport Dropoff" },
-  { value: "HOTEL_TO_CLINIC", label: "Hotel → Clinic" },
-  { value: "CLINIC_TO_HOTEL", label: "Clinic → Hotel" },
-  { value: "OTHER", label: "Other" },
-];
+const TRANSFER_TYPE_VALUES = ["AIRPORT_PICKUP", "AIRPORT_DROPOFF", "HOTEL_TO_CLINIC", "CLINIC_TO_HOTEL", "OTHER"] as const;
 
 interface Option {
   id: string;
@@ -65,6 +56,7 @@ interface CreateOperationFormProps {
  * would fail looking for a flight/transfer that was never actually saved.
  */
 export function CreateOperationForm({ patientId, hotels }: CreateOperationFormProps) {
+  const t = useTranslations("Operations.form");
   const router = useRouter();
   const [timezones] = useState(getIanaTimezones);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -107,14 +99,14 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
       <input type="hidden" {...register("patientId")} />
 
       <section className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-card">
-        <span className={FIELD_LABEL}>Trip Details</span>
+        <span className={FIELD_LABEL}>{t("tripDetails")}</span>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="hotelId" className={FIELD_LABEL}>
-              Hotel
+              {t("hotel")}
             </label>
             <select id="hotelId" disabled={isSubmitting} className={FIELD_INPUT} {...register("hotelId")}>
-              <option value="">Not specified</option>
+              <option value="">{t("notSpecified")}</option>
               {hotels.map((hotel) => (
                 <option key={hotel.id} value={hotel.id}>
                   {hotel.label}
@@ -124,14 +116,20 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
           </div>
           <div>
             <label htmlFor="roomType" className={FIELD_LABEL}>
-              Room Type
+              {t("roomType")}
             </label>
-            <input id="roomType" disabled={isSubmitting} placeholder="e.g. Double, Suite" className={FIELD_INPUT} {...register("roomType")} />
+            <input
+              id="roomType"
+              disabled={isSubmitting}
+              placeholder={t("roomTypePlaceholder")}
+              className={FIELD_INPUT}
+              {...register("roomType")}
+            />
           </div>
         </div>
         <div>
           <label htmlFor="notes" className={FIELD_LABEL}>
-            Notes
+            {t("notes")}
           </label>
           <textarea id="notes" rows={3} disabled={isSubmitting} className={FIELD_INPUT} {...register("notes")} />
         </div>
@@ -139,7 +137,7 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
 
       <section className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-card">
         <div className="flex items-center justify-between">
-          <span className={FIELD_LABEL}>Flight Legs</span>
+          <span className={FIELD_LABEL}>{t("flightLegs")}</span>
           <button
             type="button"
             onClick={() =>
@@ -154,35 +152,35 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
             }
             className={BUTTON_GHOST}
           >
-            + Add Flight
+            {t("addFlight")}
           </button>
         </div>
 
-        {flightArray.fields.length === 0 ? <p className="text-sm text-slate-400">No flights added yet.</p> : null}
+        {flightArray.fields.length === 0 ? <p className="text-sm text-slate-400">{t("noFlights")}</p> : null}
 
         {flightArray.fields.map((field, index) => (
           <div key={field.fieldArrayKey} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 p-4 sm:grid-cols-3">
             <div>
-              <label className={FIELD_LABEL}>Direction</label>
+              <label className={FIELD_LABEL}>{t("direction")}</label>
               <select disabled={isSubmitting} className={FIELD_INPUT} {...register(`flights.${index}.direction`)}>
-                {FLIGHT_DIRECTION_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
+                {FLIGHT_DIRECTION_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`flightDirectionFull.${value}`)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className={FIELD_LABEL}>Flight Number</label>
+              <label className={FIELD_LABEL}>{t("flightNumber")}</label>
               <input disabled={isSubmitting} className={FIELD_INPUT} {...register(`flights.${index}.flightNumber`)} />
               {errors.flights?.[index]?.flightNumber ? <p className={FIELD_ERROR}>{errors.flights[index]?.flightNumber?.message}</p> : null}
             </div>
             <div>
-              <label className={FIELD_LABEL}>Airline</label>
+              <label className={FIELD_LABEL}>{t("airline")}</label>
               <input disabled={isSubmitting} className={FIELD_INPUT} {...register(`flights.${index}.airline`)} />
             </div>
             <div>
-              <label className={FIELD_LABEL}>Scheduled (local airport time)</label>
+              <label className={FIELD_LABEL}>{t("scheduledAirportTime")}</label>
               <input type="datetime-local" disabled={isSubmitting} className={FIELD_INPUT} {...register(`flights.${index}.scheduledAt`)} />
               {errors.flights?.[index]?.scheduledAt ? <p className={FIELD_ERROR}>{errors.flights[index]?.scheduledAt?.message}</p> : null}
             </div>
@@ -190,9 +188,9 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
               {/* Timezone-critical (Task 17 Step 1.2/3.4): an explicit,
                   always-visible dropdown — never defaulted to the
                   clinic's own timezone. */}
-              <label className={FIELD_LABEL}>Airport Timezone</label>
+              <label className={FIELD_LABEL}>{t("airportTimezone")}</label>
               <select disabled={isSubmitting} className={FIELD_INPUT} {...register(`flights.${index}.airportTz`)}>
-                <option value="">Select a timezone…</option>
+                <option value="">{t("selectTimezone")}</option>
                 {timezones.map((tz) => (
                   <option key={tz} value={tz}>
                     {tz}
@@ -202,13 +200,18 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
               {errors.flights?.[index]?.airportTz ? <p className={FIELD_ERROR}>{errors.flights[index]?.airportTz?.message}</p> : null}
             </div>
             <div>
-              <label className={FIELD_LABEL}>Airport Code</label>
-              <input disabled={isSubmitting} placeholder="e.g. IST" className={FIELD_INPUT} {...register(`flights.${index}.airportCode`)} />
+              <label className={FIELD_LABEL}>{t("airportCode")}</label>
+              <input
+                disabled={isSubmitting}
+                placeholder={t("airportCodePlaceholder")}
+                className={FIELD_INPUT}
+                {...register(`flights.${index}.airportCode`)}
+              />
               {errors.flights?.[index]?.airportCode ? <p className={FIELD_ERROR}>{errors.flights[index]?.airportCode?.message}</p> : null}
             </div>
             <div className="flex items-end sm:col-span-3">
               <button type="button" onClick={() => flightArray.remove(index)} disabled={isSubmitting} className={BUTTON_REMOVE}>
-                Remove Flight
+                {t("removeFlight")}
               </button>
             </div>
           </div>
@@ -217,7 +220,7 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
 
       <section className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-card">
         <div className="flex items-center justify-between">
-          <span className={FIELD_LABEL}>Transfer Legs</span>
+          <span className={FIELD_LABEL}>{t("transferLegs")}</span>
           <button
             type="button"
             onClick={() =>
@@ -233,34 +236,34 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
             }
             className={BUTTON_GHOST}
           >
-            + Add Transfer
+            {t("addTransfer")}
           </button>
         </div>
 
-        {transferArray.fields.length === 0 ? <p className="text-sm text-slate-400">No transfers added yet.</p> : null}
+        {transferArray.fields.length === 0 ? <p className="text-sm text-slate-400">{t("noTransfers")}</p> : null}
 
         {transferArray.fields.map((field, index) => (
           <div key={field.fieldArrayKey} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 p-4 sm:grid-cols-3">
             <div>
-              <label className={FIELD_LABEL}>Type</label>
+              <label className={FIELD_LABEL}>{t("type")}</label>
               <select disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.type`)}>
-                {TRANSFER_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
+                {TRANSFER_TYPE_VALUES.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`transferType.${value}`)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className={FIELD_LABEL}>Scheduled (local time)</label>
+              <label className={FIELD_LABEL}>{t("scheduledLocalTime")}</label>
               <input type="datetime-local" disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.scheduledAt`)} />
               {errors.transfers?.[index]?.scheduledAt ? <p className={FIELD_ERROR}>{errors.transfers[index]?.scheduledAt?.message}</p> : null}
             </div>
             <div>
               {/* Timezone-critical, same reasoning as flights' airportTz above. */}
-              <label className={FIELD_LABEL}>Timezone</label>
+              <label className={FIELD_LABEL}>{t("timezone")}</label>
               <select disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.timezone`)}>
-                <option value="">Select a timezone…</option>
+                <option value="">{t("selectTimezone")}</option>
                 {timezones.map((tz) => (
                   <option key={tz} value={tz}>
                     {tz}
@@ -270,24 +273,24 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
               {errors.transfers?.[index]?.timezone ? <p className={FIELD_ERROR}>{errors.transfers[index]?.timezone?.message}</p> : null}
             </div>
             <div>
-              <label className={FIELD_LABEL}>Driver Name</label>
+              <label className={FIELD_LABEL}>{t("driverName")}</label>
               <input disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.driverName`)} />
             </div>
             <div>
-              <label className={FIELD_LABEL}>Driver Phone</label>
+              <label className={FIELD_LABEL}>{t("driverPhone")}</label>
               <input disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.driverPhone`)} />
             </div>
             <div>
-              <label className={FIELD_LABEL}>Vehicle</label>
+              <label className={FIELD_LABEL}>{t("vehicle")}</label>
               <input disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.vehicleDetail`)} />
             </div>
             <div className="sm:col-span-2">
-              <label className={FIELD_LABEL}>Notes</label>
+              <label className={FIELD_LABEL}>{t("notes")}</label>
               <input disabled={isSubmitting} className={FIELD_INPUT} {...register(`transfers.${index}.notes`)} />
             </div>
             <div className="flex items-end">
               <button type="button" onClick={() => transferArray.remove(index)} disabled={isSubmitting} className={BUTTON_REMOVE}>
-                Remove Transfer
+                {t("removeTransfer")}
               </button>
             </div>
           </div>
@@ -297,7 +300,7 @@ export function CreateOperationForm({ patientId, hotels }: CreateOperationFormPr
       {serverError ? <p className={FIELD_ERROR}>{serverError}</p> : null}
 
       <button type="submit" disabled={isSubmitting} className={BUTTON_PRIMARY}>
-        {isSubmitting ? "Scheduling…" : "Schedule Trip"}
+        {isSubmitting ? t("scheduling") : t("scheduleTrip")}
       </button>
     </form>
   );

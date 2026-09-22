@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ConversationTranscriptDto } from "@/app/actions/messages";
 
 /**
@@ -17,11 +17,12 @@ import type { ConversationTranscriptDto } from "@/app/actions/messages";
  */
 export function TranscriptView({ transcript }: { transcript: ConversationTranscriptDto }) {
   const format = useFormatter();
+  const t = useTranslations("MessagesAdmin.transcript");
 
   if (transcript.messages.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No messages recorded in this conversation.</span>
+        <span className="text-sm font-semibold text-slate-500">{t("noMessages")}</span>
       </div>
     );
   }
@@ -40,11 +41,12 @@ export function TranscriptView({ transcript }: { transcript: ConversationTranscr
               {message.body ? (
                 <p className="m-0 whitespace-pre-wrap [text-wrap:pretty]">{message.body}</p>
               ) : (
-                <p className={`m-0 italic ${isOutbound ? "text-white/70" : "text-slate-400"}`}>(no text)</p>
+                <p className={`m-0 italic ${isOutbound ? "text-white/70" : "text-slate-400"}`}>{t("noText")}</p>
               )}
               {message.mediaKey ? (
                 <p className={`m-0 mt-1.5 text-xs font-semibold ${isOutbound ? "text-white/70" : "text-slate-400"}`}>
-                  📎 Attachment{message.mediaMime ? ` (${message.mediaMime})` : ""}
+                  {t("attachment")}
+                  {message.mediaMime ? ` (${message.mediaMime})` : ""}
                 </p>
               ) : null}
             </div>

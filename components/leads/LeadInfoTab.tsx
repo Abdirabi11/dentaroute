@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useTranslations } from "next-intl";
 import { getData as getCountryData } from "country-list";
 import { updateLeadInfo, type LeadDetailDto } from "@/app/actions/leads";
 import { updateLeadInfoSchema, type UpdateLeadInfoFormInput, type UpdateLeadInfoInput } from "@/lib/validation/crm";
@@ -12,13 +13,13 @@ const FIELD_INPUT =
   "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-navy-800 shadow-sm transition focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
 const FIELD_ERROR = "mt-1 text-xs font-medium text-red-600";
 
-const GENDER_OPTIONS = [
-  { value: "", label: "Prefer not to say" },
-  { value: "MALE", label: "Male" },
-  { value: "FEMALE", label: "Female" },
-  { value: "OTHER", label: "Other" },
-  { value: "UNDISCLOSED", label: "Undisclosed" },
-];
+const GENDER_VALUES = [
+  { value: "", key: "preferNotToSay" },
+  { value: "MALE", key: "male" },
+  { value: "FEMALE", key: "female" },
+  { value: "OTHER", key: "other" },
+  { value: "UNDISCLOSED", key: "undisclosed" },
+] as const;
 
 // Same free-text country *name* convention as LeadCreateForm.tsx and
 // components/offer/PatientForm.tsx (guarded — not imported from there).
@@ -27,6 +28,7 @@ const COUNTRY_OPTIONS = getCountryData()
   .sort((a, b) => a.localeCompare(b));
 
 export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
+  const t = useTranslations("Leads.infoTab");
   const {
     register,
     handleSubmit,
@@ -66,7 +68,7 @@ export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
     <form onSubmit={onSubmit} className="grid grid-cols-1 gap-5 rounded-3xl bg-white p-6 shadow-card sm:grid-cols-2">
       <div>
         <label htmlFor="infoFullName" className={FIELD_LABEL}>
-          Full name
+          {t("fullName")}
         </label>
         <input id="infoFullName" {...register("fullName")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.fullName ? <p className={FIELD_ERROR}>{errors.fullName.message}</p> : null}
@@ -74,7 +76,7 @@ export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
 
       <div>
         <label htmlFor="infoEmail" className={FIELD_LABEL}>
-          Email
+          {t("email")}
         </label>
         <input id="infoEmail" type="email" {...register("email")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.email ? <p className={FIELD_ERROR}>{errors.email.message}</p> : null}
@@ -82,12 +84,12 @@ export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
 
       <div>
         <label htmlFor="infoGender" className={FIELD_LABEL}>
-          Gender
+          {t("gender")}
         </label>
         <select id="infoGender" {...register("gender")} disabled={isSubmitting} className={FIELD_INPUT}>
-          {GENDER_OPTIONS.map((option) => (
+          {GENDER_VALUES.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {t(`genderOptions.${option.key}`)}
             </option>
           ))}
         </select>
@@ -95,17 +97,23 @@ export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
 
       <div>
         <label htmlFor="infoContactLang" className={FIELD_LABEL}>
-          Contact language
+          {t("contactLanguage")}
         </label>
-        <input id="infoContactLang" {...register("contactLang")} placeholder="e.g. en, tr, de" disabled={isSubmitting} className={FIELD_INPUT} />
+        <input
+          id="infoContactLang"
+          {...register("contactLang")}
+          placeholder={t("contactLanguagePlaceholder")}
+          disabled={isSubmitting}
+          className={FIELD_INPUT}
+        />
       </div>
 
       <div>
         <label htmlFor="infoCountry" className={FIELD_LABEL}>
-          Country
+          {t("country")}
         </label>
         <select id="infoCountry" {...register("country")} disabled={isSubmitting} className={FIELD_INPUT}>
-          <option value="">Select a country…</option>
+          <option value="">{t("selectCountry")}</option>
           {COUNTRY_OPTIONS.map((name) => (
             <option key={name} value={name}>
               {name}
@@ -116,7 +124,7 @@ export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
 
       <div>
         <label htmlFor="infoOperationDate" className={FIELD_LABEL}>
-          Operation date
+          {t("operationDate")}
         </label>
         <input id="infoOperationDate" type="date" {...register("operationDate")} disabled={isSubmitting} className={FIELD_INPUT} />
         {errors.operationDate ? <p className={FIELD_ERROR}>{errors.operationDate.message}</p> : null}
@@ -128,9 +136,9 @@ export function LeadInfoTab({ lead }: { lead: LeadDetailDto }) {
           disabled={isSubmitting}
           className="rounded-full bg-navy-800 px-6 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {isSubmitting ? "Saving…" : "Save"}
+          {isSubmitting ? t("saving") : t("save")}
         </button>
-        {saved ? <span className="text-xs font-semibold text-emerald-600">Saved</span> : null}
+        {saved ? <span className="text-xs font-semibold text-emerald-600">{t("saved")}</span> : null}
         {serverError ? <span className="text-xs font-medium text-red-600">{serverError}</span> : null}
       </div>
     </form>

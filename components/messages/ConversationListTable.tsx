@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { ConversationListRowDto } from "@/app/actions/messages";
 
 const ROW_COLS = "grid-cols-[1.2fr_1.2fr_1fr_100px_120px]";
@@ -14,19 +14,20 @@ export interface ConversationListTableProps {
   perPage: number;
 }
 
-function matchBadge(row: ConversationListRowDto): { label: string; className: string } {
-  if (row.patientId) return { label: "Patient", className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
-  if (row.leadId) return { label: "Lead", className: "border-gold-400/60 bg-[#FBF4E4] text-[#7A5A1E]" };
-  return { label: "Unmatched", className: "border-slate-200 bg-slate-50 text-slate-500" };
-}
-
 /** Task 3.4c, Step 2.1 — the admin global conversation list. Same
  * paginated-table shape `LeadListTable.tsx` already establishes
  * (page/perPage/total, `?page=` navigation via plain `<Link>`s). */
 export function ConversationListTable({ rows, total, page, perPage }: ConversationListTableProps) {
+  const t = useTranslations("MessagesAdmin.list");
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const format = useFormatter();
+
+  function matchBadge(row: ConversationListRowDto): { label: string; className: string } {
+    if (row.patientId) return { label: t("matchPatient"), className: "border-emerald-200 bg-emerald-50 text-emerald-700" };
+    if (row.leadId) return { label: t("matchLead"), className: "border-gold-400/60 bg-[#FBF4E4] text-[#7A5A1E]" };
+    return { label: t("matchUnmatched"), className: "border-slate-200 bg-slate-50 text-slate-500" };
+  }
 
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const hasPrev = page > 1;
@@ -41,7 +42,7 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
   if (rows.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No conversations match these filters</span>
+        <span className="text-sm font-semibold text-slate-500">{t("noMatch")}</span>
       </div>
     );
   }
@@ -50,11 +51,11 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
     <div>
       <div className="overflow-hidden rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Contact</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Assigned Agent</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Last Message</span>
-          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Messages</span>
-          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Match</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("contact")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("assignedAgent")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("lastMessage")}</span>
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("messages")}</span>
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("match")}</span>
         </div>
         <ul>
           {rows.map((row, i) => {
@@ -72,7 +73,7 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
                   </span>
                 </Link>
                 <span className="truncate text-[13px] font-semibold text-slate-600">
-                  {row.agent ? row.agent.name || row.agent.email : "Unassigned"}
+                  {row.agent ? row.agent.name || row.agent.email : t("unassigned")}
                 </span>
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">
                   {row.lastMessageAt ? format.dateTime(new Date(row.lastMessageAt), { dateStyle: "medium", timeStyle: "short" }) : "—"}
@@ -90,9 +91,7 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <span className="text-xs font-semibold text-slate-400">
-          Page {page} of {totalPages} · {total} conversation{total === 1 ? "" : "s"}
-        </span>
+        <span className="text-xs font-semibold text-slate-400">{t("pagination", { page, totalPages, count: total })}</span>
         <div className="flex items-center gap-2">
           <Link
             href={pageHref(page - 1)}
@@ -102,7 +101,7 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
               hasPrev ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
             }`}
           >
-            ← Previous
+            {t("previous")}
           </Link>
           <Link
             href={pageHref(page + 1)}
@@ -112,7 +111,7 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
               hasNext ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
             }`}
           >
-            Next →
+            {t("next")}
           </Link>
         </div>
       </div>

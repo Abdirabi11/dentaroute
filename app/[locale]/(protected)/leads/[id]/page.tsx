@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
 import { getActiveServices, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
 import { getAssignableAgents, getClinicTimezone, getLeadById } from "@/app/actions/leads";
@@ -16,6 +17,7 @@ interface LeadDetailPageProps {
 
 export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
   const { id } = await params;
+  const t = await getTranslations("Leads");
   const sessionUser = await requireSessionUser();
 
   const lead = await getLeadById(id);
@@ -40,16 +42,16 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
       <Link href="/leads" className="text-xs font-bold uppercase tracking-[.12em] text-slate-400 transition hover:text-navy-800">
-        &larr; Back to Leads
+        {t("detail.backLink")}
       </Link>
 
       <div className="mt-4 mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">CRM</span>
-          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{lead.fullName || "Unnamed lead"}</h1>
+          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
+          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{lead.fullName || t("detail.unnamedLead")}</h1>
           <p className="m-0 text-sm font-semibold text-slate-500 tabular-nums">
             {lead.phoneRaw}
-            {lead.phoneInvalid ? <span className="ml-2 text-xs font-bold uppercase text-red-500">Invalid</span> : null}
+            {lead.phoneInvalid ? <span className="ml-2 text-xs font-bold uppercase text-red-500">{t("detail.invalid")}</span> : null}
             {lead.country ? ` · ${lead.country}` : ""}
           </p>
           {lead.email ? <p className="m-0 text-sm text-slate-500">{lead.email}</p> : null}
@@ -61,14 +63,14 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
               href={`/patients/${lead.patient.id}`}
               className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
             >
-              View Patient Record
+              {t("detail.viewPatientRecord")}
             </Link>
           ) : (
             <Link
               href={`/leads/${id}/convert`}
               className="w-fit shrink-0 rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
             >
-              Convert to Patient
+              {t("detail.convertToPatient")}
             </Link>
           )}
 
@@ -82,14 +84,14 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
                 href={`/operations/new?patientId=${lead.patient.id}`}
                 className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
               >
-                Schedule Trip
+                {t("detail.scheduleTrip")}
               </Link>
             ) : (
               <span
-                title="Convert this lead to a patient first"
+                title={t("detail.scheduleTripTooltip")}
                 className="w-fit shrink-0 cursor-not-allowed rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-slate-400"
               >
-                Schedule Trip
+                {t("detail.scheduleTrip")}
               </span>
             )
           ) : null}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition, type ChangeEvent } from "react";
+import { useTranslations } from "next-intl";
 import { addLeadTag, removeLeadTag, type LeadDetailDto } from "@/app/actions/leads";
 
 const FIELD_LABEL = "text-[10px] font-bold uppercase tracking-[.12em] text-slate-400";
@@ -32,6 +33,7 @@ function TagChip({
   onRemove: () => void;
   disabled: boolean;
 }) {
+  const t = useTranslations("Leads.tagPicker");
   return (
     <span
       className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold"
@@ -43,7 +45,7 @@ function TagChip({
         type="button"
         onClick={onRemove}
         disabled={disabled}
-        aria-label={`Remove ${label} tag`}
+        aria-label={t("removeTag", { label })}
         className="ml-0.5 text-current opacity-60 transition hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
       >
         ×
@@ -61,6 +63,7 @@ function TagChip({
  * already-picked options a second time.
  */
 export function TagPicker({ lead, activeTags }: TagPickerProps) {
+  const t = useTranslations("Leads.tagPicker");
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -89,9 +92,9 @@ export function TagPicker({ lead, activeTags }: TagPickerProps) {
   return (
     <div className="mb-6 flex flex-wrap items-end gap-5 rounded-3xl bg-white p-4 shadow-card">
       <div className="flex flex-col">
-        <span className={FIELD_LABEL}>Tags</span>
+        <span className={FIELD_LABEL}>{t("tags")}</span>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          {lead.tags.length === 0 ? <span className="text-sm text-slate-400">No tags yet</span> : null}
+          {lead.tags.length === 0 ? <span className="text-sm text-slate-400">{t("noTags")}</span> : null}
           {lead.tags.map((tag) => (
             <TagChip key={tag.tagId} label={tag.label} color={tag.color} onRemove={() => handleRemove(tag.tagId)} disabled={isPending} />
           ))}
@@ -100,10 +103,10 @@ export function TagPicker({ lead, activeTags }: TagPickerProps) {
 
       <div className="flex flex-col">
         <label htmlFor="addTag" className={FIELD_LABEL}>
-          Add tag
+          {t("addTag")}
         </label>
         <select id="addTag" defaultValue="" onChange={handleAdd} disabled={isPending || availableTags.length === 0} className={FIELD_INPUT}>
-          <option value="">{availableTags.length === 0 ? "No tags left to add" : "Select a tag…"}</option>
+          <option value="">{availableTags.length === 0 ? t("noTagsLeft") : t("selectTag")}</option>
           {availableTags.map((tag) => (
             <option key={tag.id} value={tag.id}>
               {tag.label}

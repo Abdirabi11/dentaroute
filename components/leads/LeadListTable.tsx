@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { clinicFormatter } from "@/lib/datetime";
 import type { LeadListRowDto } from "@/app/actions/leads";
 
@@ -23,6 +23,7 @@ export interface LeadListTableProps {
  * comfortably at this width.
  */
 export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: LeadListTableProps) {
+  const t = useTranslations("Leads.list");
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const locale = useLocale();
@@ -41,7 +42,7 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
   if (rows.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">No leads match these filters</span>
+        <span className="text-sm font-semibold text-slate-500">{t("noMatch")}</span>
       </div>
     );
   }
@@ -50,11 +51,11 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
     <div>
       <div className="overflow-hidden rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Name</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Contact</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Source / Agent</span>
-          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Stage</span>
-          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">Activity</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("name")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("contact")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("sourceAgent")}</span>
+          <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("stage")}</span>
+          <span className="text-right text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("activity")}</span>
         </div>
         <ul>
           {rows.map((lead, i) => (
@@ -66,7 +67,7 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
             >
               <Link href={`/leads/${lead.id}`} className="flex min-w-0 flex-col">
                 <span className="truncate text-sm font-bold text-navy-800 transition hover:text-[#1B4A93] hover:underline">
-                  {lead.fullName || "Unnamed lead"}
+                  {lead.fullName || t("unnamedLead")}
                 </span>
                 <span className="truncate text-xs text-slate-400">{lead.country || "—"}</span>
               </Link>
@@ -74,14 +75,14 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px] font-semibold text-slate-600 tabular-nums">
                   {lead.phoneRaw}
-                  {lead.phoneInvalid ? <span className="ml-1.5 text-[10px] font-bold uppercase text-red-500">Invalid</span> : null}
+                  {lead.phoneInvalid ? <span className="ml-1.5 text-[10px] font-bold uppercase text-red-500">{t("invalid")}</span> : null}
                 </span>
                 <span className="truncate text-xs text-slate-400">{lead.email || "—"}</span>
               </div>
 
               <div className="flex min-w-0 flex-col">
                 <span className="truncate text-[13px] font-semibold text-slate-600">{lead.source.name}</span>
-                <span className="truncate text-xs text-slate-400">{lead.assignedTo?.name || lead.assignedTo?.email || "Unassigned"}</span>
+                <span className="truncate text-xs text-slate-400">{lead.assignedTo?.name || lead.assignedTo?.email || t("unassigned")}</span>
               </div>
 
               <span className="flex items-center gap-1.5">
@@ -91,9 +92,11 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
 
               <div className="flex flex-col items-end text-right">
                 <span className="text-xs font-semibold text-slate-500 tabular-nums">
-                  {lead.lastActivityAt ? formatter.format(new Date(lead.lastActivityAt)) : "Never contacted"}
+                  {lead.lastActivityAt ? formatter.format(new Date(lead.lastActivityAt)) : t("neverContacted")}
                 </span>
-                <span className="text-[11px] text-slate-400 tabular-nums">Created {formatter.format(new Date(lead.createdAt))}</span>
+                <span className="text-[11px] text-slate-400 tabular-nums">
+                  {t("created", { date: formatter.format(new Date(lead.createdAt)) })}
+                </span>
               </div>
             </li>
           ))}
@@ -101,9 +104,7 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
       </div>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <span className="text-xs font-semibold text-slate-400">
-          Page {page} of {totalPages} · {total} lead{total === 1 ? "" : "s"}
-        </span>
+        <span className="text-xs font-semibold text-slate-400">{t("pagination", { page, totalPages, count: total })}</span>
         <div className="flex items-center gap-2">
           <Link
             href={pageHref(page - 1)}
@@ -113,7 +114,7 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
               hasPrev ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
             }`}
           >
-            ← Previous
+            {t("previous")}
           </Link>
           <Link
             href={pageHref(page + 1)}
@@ -123,7 +124,7 @@ export function LeadListTable({ rows, total, page, perPage, clinicTimezone }: Le
               hasNext ? "border-navy-800/20 text-navy-800 hover:bg-navy-50" : "pointer-events-none border-slate-100 text-slate-300"
             }`}
           >
-            Next →
+            {t("next")}
           </Link>
         </div>
       </div>

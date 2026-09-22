@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { getData as getCountryData } from "country-list";
 import type { Service, Source, Stage, Team } from "@prisma/client";
 import { checkPhoneDuplicate, createLead } from "@/app/actions/leads";
@@ -17,13 +18,13 @@ const FIELD_INPUT =
   "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-navy-800 shadow-sm transition focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400";
 const FIELD_ERROR = "mt-1 text-xs font-medium text-red-600";
 
-const GENDER_OPTIONS = [
-  { value: "", label: "Prefer not to say" },
-  { value: "MALE", label: "Male" },
-  { value: "FEMALE", label: "Female" },
-  { value: "OTHER", label: "Other" },
-  { value: "UNDISCLOSED", label: "Undisclosed" },
-];
+const GENDER_VALUES = [
+  { value: "", key: "preferNotToSay" },
+  { value: "MALE", key: "male" },
+  { value: "FEMALE", key: "female" },
+  { value: "OTHER", key: "other" },
+  { value: "UNDISCLOSED", key: "undisclosed" },
+] as const;
 
 // Same ISO source used by components/offer/PatientForm.tsx (guarded — not
 // imported from there) and definitions/countries/CountriesTable.tsx: free-
@@ -43,6 +44,7 @@ interface LeadCreateFormProps {
 }
 
 export function LeadCreateForm({ stages, sources, teams, services, agents, currentUserId }: LeadCreateFormProps) {
+  const t = useTranslations("Leads.create");
   const router = useRouter();
 
   // Smart defaults (Task 8 Step 3): Stage -> first NEW-kind stage, Source
@@ -128,7 +130,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="fullName" className={FIELD_LABEL}>
-            Full name
+            {t("fullName")}
           </label>
           <input id="fullName" {...register("fullName")} disabled={isSubmitting} className={FIELD_INPUT} />
           {errors.fullName ? <p className={FIELD_ERROR}>{errors.fullName.message}</p> : null}
@@ -136,7 +138,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="phone" className={FIELD_LABEL}>
-            Phone *
+            {t("phone")}
           </label>
           <input
             id="phone"
@@ -146,17 +148,17 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
             {...register("phone", { onBlur: handlePhoneBlur })}
           />
           {errors.phone ? <p className={FIELD_ERROR}>{errors.phone.message}</p> : null}
-          {isCheckingDuplicate ? <p className="mt-1 text-xs text-slate-400">Checking for duplicates…</p> : null}
+          {isCheckingDuplicate ? <p className="mt-1 text-xs text-slate-400">{t("checkingDuplicates")}</p> : null}
           {duplicateSummary ? (
             <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5">
-              <p className="m-0 text-xs font-bold text-amber-700">Matches found:</p>
+              <p className="m-0 text-xs font-bold text-amber-700">{t("matchesFound")}</p>
               <ul className="mt-1 flex flex-col gap-1">
                 {duplicateSummary.leads.map((lead) => (
                   <li key={`lead-${lead.id}`} className="text-xs text-amber-700">
                     <Link href={`/leads/${lead.id}`} className="font-semibold underline hover:text-amber-900">
                       {lead.fullName}
                     </Link>{" "}
-                    is already a Lead.
+                    {t("alreadyLead")}
                   </li>
                 ))}
                 {duplicateSummary.patients.map((patient) => (
@@ -164,7 +166,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
                     <Link href="/history" className="font-semibold underline hover:text-amber-900">
                       {patient.fullName}
                     </Link>{" "}
-                    is already a Patient.
+                    {t("alreadyPatient")}
                   </li>
                 ))}
               </ul>
@@ -174,7 +176,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="email" className={FIELD_LABEL}>
-            Email
+            {t("email")}
           </label>
           <input id="email" type="email" disabled={isSubmitting} className={FIELD_INPUT} {...register("email")} />
           {errors.email ? <p className={FIELD_ERROR}>{errors.email.message}</p> : null}
@@ -182,10 +184,10 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="country" className={FIELD_LABEL}>
-            Country
+            {t("country")}
           </label>
           <select id="country" disabled={isSubmitting} className={FIELD_INPUT} {...register("country")}>
-            <option value="">Select a country…</option>
+            <option value="">{t("selectCountry")}</option>
             {COUNTRY_OPTIONS.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -196,12 +198,12 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="gender" className={FIELD_LABEL}>
-            Gender
+            {t("gender")}
           </label>
           <select id="gender" disabled={isSubmitting} className={FIELD_INPUT} {...register("gender")}>
-            {GENDER_OPTIONS.map((option) => (
+            {GENDER_VALUES.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(`genderOptions.${option.key}`)}
               </option>
             ))}
           </select>
@@ -209,10 +211,10 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="assignedToId" className={FIELD_LABEL}>
-            Assigned agent
+            {t("assignedAgent")}
           </label>
           <select id="assignedToId" disabled={isSubmitting} className={FIELD_INPUT} {...register("assignedToId")}>
-            <option value="">Unassigned</option>
+            <option value="">{t("unassigned")}</option>
             {agents.map((agent) => (
               <option key={agent.id} value={agent.id}>
                 {agent.name}
@@ -223,10 +225,10 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="teamId" className={FIELD_LABEL}>
-            Team
+            {t("team")}
           </label>
           <select id="teamId" disabled={isSubmitting} className={FIELD_INPUT} {...register("teamId")}>
-            <option value="">No team</option>
+            <option value="">{t("noTeam")}</option>
             {teams.map((team) => (
               <option key={team.id} value={team.id}>
                 {team.name}
@@ -237,10 +239,10 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="sourceId" className={FIELD_LABEL}>
-            Source *
+            {t("source")}
           </label>
           <select id="sourceId" required disabled={isSubmitting} className={FIELD_INPUT} {...register("sourceId")}>
-            <option value="">Select a source…</option>
+            <option value="">{t("selectSource")}</option>
             {sources.map((source) => (
               <option key={source.id} value={source.id}>
                 {source.name}
@@ -252,10 +254,10 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
         <div>
           <label htmlFor="stageId" className={FIELD_LABEL}>
-            Stage *
+            {t("stage")}
           </label>
           <select id="stageId" required disabled={isSubmitting} className={FIELD_INPUT} {...register("stageId")}>
-            <option value="">Select a stage…</option>
+            <option value="">{t("selectStage")}</option>
             {stages.map((stage) => (
               <option key={stage.id} value={stage.id}>
                 {stage.name}
@@ -267,9 +269,9 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
       </div>
 
       <div>
-        <span className={FIELD_LABEL}>Services</span>
+        <span className={FIELD_LABEL}>{t("services")}</span>
         {services.length === 0 ? (
-          <p className="mt-1.5 text-xs text-slate-400">No services configured yet.</p>
+          <p className="mt-1.5 text-xs text-slate-400">{t("noServices")}</p>
         ) : (
           <div className="mt-1.5 flex flex-wrap gap-2">
             {services.map((service) => {
@@ -303,7 +305,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
         disabled={isSubmitting}
         className="mt-2 w-fit rounded-full bg-navy-800 px-6 py-3 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isSubmitting ? "Saving…" : "Create Lead"}
+        {isSubmitting ? t("saving") : t("createButton")}
       </button>
     </form>
   );

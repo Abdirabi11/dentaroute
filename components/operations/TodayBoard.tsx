@@ -1,22 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { TodayLegDto } from "@/app/actions/operations";
-
-const FLIGHT_DIRECTION_LABEL: Record<string, string> = {
-  ARRIVAL: "Arrival",
-  DEPARTURE: "Departure",
-  CONNECTION: "Connection",
-};
-
-const TRANSFER_TYPE_LABEL: Record<string, string> = {
-  AIRPORT_PICKUP: "Airport Pickup",
-  AIRPORT_DROPOFF: "Airport Dropoff",
-  HOTEL_TO_CLINIC: "Hotel → Clinic",
-  CLINIC_TO_HOTEL: "Clinic → Hotel",
-  OTHER: "Transfer",
-};
 
 function FlightIcon() {
   return (
@@ -52,7 +38,21 @@ function formatLegTime(iso: string, timeZone: string, locale: string): string {
 }
 
 function LegCard({ leg, locale }: { leg: TodayLegDto; locale: string }) {
+  const t = useTranslations("Operations");
   const isFlight = leg.kind === "flight";
+
+  const flightDirectionLabel: Record<string, string> = {
+    ARRIVAL: t("form.flightDirectionFull.ARRIVAL"),
+    DEPARTURE: t("form.flightDirectionFull.DEPARTURE"),
+    CONNECTION: t("form.flightDirectionFull.CONNECTION"),
+  };
+  const transferTypeLabel: Record<string, string> = {
+    AIRPORT_PICKUP: t("form.transferType.AIRPORT_PICKUP"),
+    AIRPORT_DROPOFF: t("form.transferType.AIRPORT_DROPOFF"),
+    HOTEL_TO_CLINIC: t("form.transferType.HOTEL_TO_CLINIC"),
+    CLINIC_TO_HOTEL: t("form.transferType.CLINIC_TO_HOTEL"),
+    OTHER: t("todayBoard.transferTypeOther"),
+  };
 
   return (
     <Link
@@ -74,15 +74,15 @@ function LegCard({ leg, locale }: { leg: TodayLegDto; locale: string }) {
 
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm font-bold text-navy-800">{leg.patient.fullName}</span>
-        {isFlight ? (
+        {leg.kind === "flight" ? (
           <span className="truncate text-xs text-slate-500">
-            {FLIGHT_DIRECTION_LABEL[leg.direction] ?? leg.direction} · {leg.flightNumber}
+            {flightDirectionLabel[leg.direction] ?? leg.direction} · {leg.flightNumber}
             {leg.airline ? ` (${leg.airline})` : ""} · {leg.airportCode}
           </span>
         ) : (
           <span className="truncate text-xs text-slate-500">
-            {TRANSFER_TYPE_LABEL[leg.type] ?? leg.type}
-            {leg.driverName ? ` · Driver: ${leg.driverName}` : ""}
+            {transferTypeLabel[leg.type] ?? leg.type}
+            {leg.driverName ? ` · ${t("todayBoard.driver", { name: leg.driverName })}` : ""}
             {leg.driverPhone ? ` (${leg.driverPhone})` : ""}
             {leg.vehicleDetail ? ` · ${leg.vehicleDetail}` : ""}
           </span>
@@ -95,19 +95,20 @@ function LegCard({ leg, locale }: { leg: TodayLegDto; locale: string }) {
           isFlight ? "bg-navy-50 text-navy-800" : "bg-mint-50 text-mint-700"
         }`}
       >
-        {isFlight ? "Flight" : "Transfer"}
+        {isFlight ? t("todayBoard.flightBadge") : t("todayBoard.transferBadge")}
       </span>
     </Link>
   );
 }
 
 export function TodayBoard({ legs }: { legs: TodayLegDto[] }) {
+  const t = useTranslations("Operations.todayBoard");
   const locale = useLocale();
 
   if (legs.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">Nothing scheduled for today</span>
+        <span className="text-sm font-semibold text-slate-500">{t("nothingScheduled")}</span>
       </div>
     );
   }

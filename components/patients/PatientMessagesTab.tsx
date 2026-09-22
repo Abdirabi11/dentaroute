@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useFormatter, useTranslations } from "next-intl";
 import { getConversationTranscript, type ConversationListRowDto, type ConversationTranscriptDto } from "@/app/actions/messages";
 import { TranscriptView } from "@/components/messages/TranscriptView";
+import { ChatInput } from "@/components/messages/ChatInput";
 
 /**
  * Task 3.4c, Step 3 — the Patient detail page's "Messages" tab.
@@ -30,10 +31,7 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const handleViewTranscript = (conversationId: string) => {
-    setOpenConversationId(conversationId);
-    setTranscript(null);
-    setError(null);
+  const fetchTranscript = (conversationId: string) => {
     startTransition(async () => {
       const result = await getConversationTranscript(conversationId);
       if (!result) {
@@ -42,6 +40,13 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
       }
       setTranscript(result);
     });
+  };
+
+  const handleViewTranscript = (conversationId: string) => {
+    setOpenConversationId(conversationId);
+    setTranscript(null);
+    setError(null);
+    fetchTranscript(conversationId);
   };
 
   if (conversations.length === 0) {
@@ -91,7 +96,20 @@ export function PatientMessagesTab({ conversations }: { conversations: Conversat
         <div>
           {isPending ? <p className="text-sm font-semibold text-slate-400">{t("messagesTab.loadingTranscript")}</p> : null}
           {error ? <p className="text-sm font-semibold text-red-600">{error}</p> : null}
-          {transcript ? <TranscriptView transcript={transcript} /> : null}
+          {transcript ? (
+            <>
+              <TranscriptView transcript={transcript} />
+              {/* Phase 4.1, Step 5 — only an admin or the conversation's own
+                  assigned agent may reply from here. `getConversationTranscript`
+                  is already `requireAdminUser`-gated (this tab's own doc
+                  comment above), so only an admin can reach a loaded
+                  `transcript` today; the assigned-agent branch is forward-
+                  compatible for whenever that read gate widens. */}
+              {isAdmin || transcript.agent?.id === session?.user?.id ? (
+                <ChatInput conversationId={transcript.id} onSent={() => fetchTranscript(transcript.id)} />
+              ) : null}
+            </>
+          ) : null}
         </div>
       ) : null}
     </div>
