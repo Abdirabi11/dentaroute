@@ -38,7 +38,16 @@
     "plansEmptyState": "No treatment plans yet.",
     "medicalHistoryHeading": "Medical History",
     "medicalHistoryOnFile": "{count, plural, one {# answer on file} other {# answers on file}} from your intake questionnaire.",
-    "medicalHistoryEmptyState": "No medical questionnaire on file yet."
+    "medicalHistoryEmptyState": "No medical questionnaire on file yet.",
+    "acceptOffer": "Accept Offer",
+    "declineOffer": "Decline Offer",
+    "confirmDecline": "Are you sure you want to decline this offer?",
+    "submitMedicalHistory": "Submit Medical History",
+    "submittingMedicalHistory": "Submitting…",
+    "medicalFormEmptyError": "Please answer at least one question before submitting.",
+    "yes": "Yes",
+    "no": "No",
+    "detailsPlaceholder": "Please give details"
   },
   "Dashboard": {
     "kicker": "{clinicName} Overview",
@@ -595,6 +604,7 @@
         "enquiries": "Enquiry History",
         "plans": "Treatment Plans",
         "medical": "Medical",
+        "documents": "Documents",
         "messages": "Messages",
         "media": "Media"
       },
@@ -644,6 +654,24 @@
       "uploadFailed": "Upload to storage failed. Please try again.",
       "emptyState": "No media uploaded yet.",
       "unavailable": "Unavailable"
+    },
+    "documents": {
+      "kindLabel": "What kind of document is this?",
+      "kindOptions": {
+        "PASSPORT": "Passport",
+        "CONSENT": "Consent form",
+        "INVOICE": "Invoice",
+        "OTHER": "Other"
+      },
+      "dropzoneLabel": "Drop a file here, or click to browse",
+      "dropzoneHint": "Passports, consent forms, invoices (PDF or image)",
+      "uploading": "Uploading…",
+      "unsupportedFileType": "Unsupported file type.",
+      "uploadFailed": "Upload to storage failed. Please try again.",
+      "emptyState": "No documents uploaded yet.",
+      "downloadAction": "Download",
+      "deleteAction": "Delete",
+      "confirmDelete": "Delete “{name}”? This can't be undone."
     },
     "enquiries": {
       "emptyState": "No enquiries linked to this patient yet.",

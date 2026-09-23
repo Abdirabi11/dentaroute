@@ -2,6 +2,7 @@ import type { ImportEntityType, ImportRecordStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
 import { createLead, findPatientMatchesForAttributes } from "@/lib/services/leads";
+import { calculateCompleteness, type CompletenessInput } from "@/lib/services/patients";
 import { MedicalCrmClient, type MedicalCrmLead, type MedicalCrmPatient } from "@/lib/services/import/medicalcrm-client";
 
 /** Records per page fetched from MedicalCRM in one `processImportBatch`
@@ -182,6 +183,23 @@ async function importPatientRecord(clinicId: string, payload: MedicalCrmPatient)
     return { status: "SKIPPED_DUPLICATE", internalId: match.id, errorMessage: null };
   }
 
+  // Task 3.1's own completeness score — MedicalCRM's own export carries
+  // no birthDate/countryCode/passportNo/questionnaire data this importer
+  // maps onto those columns (see this function's own field list above),
+  // so those simply score 0 here, same as any patient scores 0 for a
+  // field nobody has ever filled in — not a bug specific to import, just
+  // this batch's own starting point for an agent to complete later.
+  const completenessInput: CompletenessInput = {
+    firstName,
+    lastName,
+    email,
+    phoneE164: parsedPhone?.e164 ?? null,
+    phoneInvalid: parsedPhone ? !parsedPhone.valid : false,
+    birthDate: null,
+    countryCode: null,
+    passportNo: null,
+  };
+
   try {
     const patient = await prisma.patient.create({
       data: {
@@ -193,6 +211,7 @@ async function importPatientRecord(clinicId: string, payload: MedicalCrmPatient)
         phoneRaw: phoneRaw ?? "",
         phoneE164: parsedPhone?.e164 ?? undefined,
         phoneInvalid: parsedPhone ? !parsedPhone.valid : false,
+        completeness: calculateCompleteness(completenessInput, false),
       },
     });
     return { status: "CREATED", internalId: patient.id, errorMessage: null };

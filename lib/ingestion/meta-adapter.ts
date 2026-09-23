@@ -82,16 +82,53 @@ interface GraphFormResponse {
   name?: string;
 }
 
+// Task 3.3b follow-up — Graph API calls run inside `after()` (see
+// app/api/ingest/meta/route.ts's own note), well past the point this
+// server has already ack'd the webhook, so there's no request-latency
+// budget this retry loop needs to respect — a transient failure (a
+// dropped connection, Meta's own rate limiting) gets a real chance to
+// clear before this hydration is given up on and marked `FAILED`.
+const MAX_GRAPH_API_ATTEMPTS = 5;
+const GRAPH_API_BACKOFF_BASE_MS = 500;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Every Graph API call in this file (lead, ad, form lookups — `hydrate`
+ * below calls this three times) goes through here, so the retry applies
+ * uniformly to all of them. Retries *every* failure the same way, not
+ * just ones that look transient (rate limiting vs. a genuinely invalid
+ * access token) — Meta's own error payload shape isn't parsed for a
+ * retryable/non-retryable distinction here, so a permanently broken
+ * token still costs the full backoff before landing on `FAILED`, same
+ * tradeoff `sendToMetaCapi`'s own "log, don't parse Meta's error format"
+ * stance already accepts elsewhere in this app.
+ */
 async function graphGet<T>(path: string, accessToken: string): Promise<T> {
   const url = new URL(`${GRAPH_API_BASE}/${path}`);
   url.searchParams.set("access_token", accessToken);
 
-  const response = await fetch(url.toString());
-  if (!response.ok) {
-    const body = await response.text();
-    throw new Error(`Meta Graph API request failed (${response.status}): ${body}`);
+  let lastError: Error = new Error("Meta Graph API request failed for an unknown reason");
+
+  for (let attempt = 1; attempt <= MAX_GRAPH_API_ATTEMPTS; attempt++) {
+    try {
+      const response = await fetch(url.toString());
+      if (!response.ok) {
+        const body = await response.text();
+        throw new Error(`Meta Graph API request failed (${response.status}): ${body}`);
+      }
+      return (await response.json()) as T;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      if (attempt === MAX_GRAPH_API_ATTEMPTS) break;
+      // 500ms, 1s, 2s, 4s.
+      await sleep(GRAPH_API_BACKOFF_BASE_MS * 2 ** (attempt - 1));
+    }
   }
-  return response.json() as Promise<T>;
+
+  throw lastError;
 }
 
 // Meta's own "standard" Lead Ads question keys — a clinic's custom

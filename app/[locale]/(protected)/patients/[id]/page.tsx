@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getPatientById, listPatientEnquiries, listPatientMedicalAnswers, listPatientTreatmentPlans } from "@/app/actions/patients";
 import { listPatientConversations } from "@/app/actions/messages";
+import { listPatientDocuments } from "@/app/actions/documents";
 import { PatientDetailTabs } from "@/components/patients/PatientDetailTabs";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +26,12 @@ export default async function PatientDetailPage({ params }: PatientDetailPagePro
   if ("error" in patientResult) notFound();
   const patient = patientResult.data;
 
-  const [enquiries, plans, medicalAnswers, conversations, t] = await Promise.all([
+  const [enquiries, plans, medicalAnswers, conversations, documents, t] = await Promise.all([
     listPatientEnquiries(id),
     listPatientTreatmentPlans(id),
     listPatientMedicalAnswers(id),
     listPatientConversations(id),
+    listPatientDocuments(id),
     getTranslations("Patients"),
   ]);
 
@@ -52,7 +54,14 @@ export default async function PatientDetailPage({ params }: PatientDetailPagePro
         {patient.email ? <p className="m-0 text-sm text-slate-500">{patient.email}</p> : null}
       </div>
 
-      <PatientDetailTabs patient={patient} enquiries={enquiries} plans={plans} medicalAnswers={medicalAnswers} conversations={conversations} />
+      <PatientDetailTabs
+        patient={patient}
+        enquiries={enquiries}
+        plans={plans}
+        medicalAnswers={medicalAnswers}
+        conversations={conversations}
+        documents={documents}
+      />
     </main>
   );
 }

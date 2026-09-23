@@ -38,7 +38,16 @@
     "plansEmptyState": "Henüz tedavi planı yok.",
     "medicalHistoryHeading": "Tıbbi Geçmiş",
     "medicalHistoryOnFile": "Giriş anketinizden {count, plural, one {# yanıt kayıtlı} other {# yanıt kayıtlı}}.",
-    "medicalHistoryEmptyState": "Henüz kayıtlı tıbbi anket yok."
+    "medicalHistoryEmptyState": "Henüz kayıtlı tıbbi anket yok.",
+    "acceptOffer": "Teklifi Kabul Et",
+    "declineOffer": "Teklifi Reddet",
+    "confirmDecline": "Bu teklifi reddetmek istediğinizden emin misiniz?",
+    "submitMedicalHistory": "Tıbbi Geçmişi Gönder",
+    "submittingMedicalHistory": "Gönderiliyor…",
+    "medicalFormEmptyError": "Göndermeden önce lütfen en az bir soruyu yanıtlayın.",
+    "yes": "Evet",
+    "no": "Hayır",
+    "detailsPlaceholder": "Lütfen ayrıntı verin"
   },
   "Dashboard": {
     "kicker": "{clinicName} Genel Bakış",
@@ -595,6 +604,7 @@
         "enquiries": "Talep Geçmişi",
         "plans": "Tedavi Planları",
         "medical": "Tıbbi",
+        "documents": "Belgeler",
         "messages": "Mesajlar",
         "media": "Medya"
       },
@@ -644,6 +654,24 @@
       "uploadFailed": "Depolamaya yükleme başarısız oldu. Lütfen tekrar deneyin.",
       "emptyState": "Henüz medya yüklenmedi.",
       "unavailable": "Kullanılamıyor"
+    },
+    "documents": {
+      "kindLabel": "Bu ne tür bir belge?",
+      "kindOptions": {
+        "PASSPORT": "Pasaport",
+        "CONSENT": "Onam formu",
+        "INVOICE": "Fatura",
+        "OTHER": "Diğer"
+      },
+      "dropzoneLabel": "Dosyayı buraya bırakın veya seçmek için tıklayın",
+      "dropzoneHint": "Pasaportlar, onam formları, faturalar (PDF veya görsel)",
+      "uploading": "Yükleniyor…",
+      "unsupportedFileType": "Desteklenmeyen dosya türü.",
+      "uploadFailed": "Depolamaya yükleme başarısız oldu. Lütfen tekrar deneyin.",
+      "emptyState": "Henüz belge yüklenmedi.",
+      "downloadAction": "İndir",
+      "deleteAction": "Sil",
+      "confirmDelete": "“{name}” silinsin mi? Bu işlem geri alınamaz."
     },
     "enquiries": {
       "emptyState": "Bu hastaya bağlı henüz bir talep yok.",

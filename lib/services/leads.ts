@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
 import { getClinicTodayBoundaries } from "@/lib/datetime";
 import { triggerCapiForWonLead } from "@/lib/ingestion/meta-capi";
+import { calculateCompleteness, type CompletenessInput } from "@/lib/services/patients";
 import type { CreateLeadInput, PatientConversionInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
 
 /** Fires the Meta Conversions API trigger (Task 3.3f) without letting a
@@ -1220,6 +1221,22 @@ export async function convertLead(
     let patient: Patient;
     if (target.mode === "CREATE") {
       const parsedPhone = target.patientInput.phone ? parsePhone(target.patientInput.phone) : null;
+      // Task 3.1's own completeness score. Fields this conversion form
+      // never collects (birthDate/countryCode/passportNo) simply score 0
+      // here, same as any freshly-created patient scores 0 for a field
+      // nobody has filled in yet; `hasMedicalAnswers` is always `false` —
+      // a `MedicalAnswer` can't reference a `Patient` row that didn't
+      // exist a moment ago.
+      const completenessInput: CompletenessInput = {
+        firstName: target.patientInput.firstName,
+        lastName: target.patientInput.lastName,
+        email: target.patientInput.email || null,
+        phoneE164: parsedPhone?.e164 ?? null,
+        phoneInvalid: parsedPhone ? !parsedPhone.valid : false,
+        birthDate: null,
+        countryCode: null,
+        passportNo: null,
+      };
       patient = await tx.patient.create({
         data: {
           clinicId,
@@ -1234,6 +1251,7 @@ export async function convertLead(
           age: target.patientInput.age,
           gender: target.patientInput.gender as Gender | undefined,
           countryOfResidence: target.patientInput.countryOfResidence || undefined,
+          completeness: calculateCompleteness(completenessInput, false),
         },
       });
     } else {
@@ -1241,9 +1259,35 @@ export async function convertLead(
       if (!existingPatient || existingPatient.clinicId !== clinicId || existingPatient.deletedAt) {
         throw new Error("Patient not found");
       }
-      patient = target.applyUpdates
-        ? await tx.patient.update({ where: { id: target.patientId }, data: patientUpdateData(target.applyUpdates) })
-        : existingPatient;
+
+      if (target.applyUpdates) {
+        // Same "merged existing+incoming view, not a stale pre-update
+        // snapshot" discipline `updatePatient` (lib/services/patients.ts)
+        // already establishes — a field `applyUpdates` doesn't touch
+        // (birthDate/countryCode/passportNo aren't collected by this
+        // conversion form at all) falls back to whatever the matched
+        // patient already had, not to empty.
+        const parsedPhone = target.applyUpdates.phone ? parsePhone(target.applyUpdates.phone) : null;
+        const nextEmail = target.applyUpdates.email || undefined;
+        const merged: CompletenessInput = {
+          firstName: target.applyUpdates.firstName ?? existingPatient.firstName,
+          lastName: target.applyUpdates.lastName ?? existingPatient.lastName,
+          email: nextEmail ?? existingPatient.email,
+          phoneE164: target.applyUpdates.phone ? (parsedPhone?.e164 ?? null) : existingPatient.phoneE164,
+          phoneInvalid: target.applyUpdates.phone ? (parsedPhone ? !parsedPhone.valid : true) : existingPatient.phoneInvalid,
+          birthDate: existingPatient.birthDate,
+          countryCode: existingPatient.countryCode,
+          passportNo: existingPatient.passportNo,
+        };
+        const hasMedicalAnswers = (await tx.medicalAnswer.count({ where: { patientId: target.patientId } })) > 0;
+
+        patient = await tx.patient.update({
+          where: { id: target.patientId },
+          data: { ...patientUpdateData(target.applyUpdates), completeness: calculateCompleteness(merged, hasMedicalAnswers) },
+        });
+      } else {
+        patient = existingPatient;
+      }
     }
 
     await tx.lead.update({

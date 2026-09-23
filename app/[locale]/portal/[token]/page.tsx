@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { verifyPortalToken } from "@/lib/services/portal-auth";
 import { getPortalPatientView } from "@/lib/services/portal";
-import { formatMinor } from "@/lib/pricing";
-import type { Currency } from "@/lib/types";
+import { PortalMedicalForm, type PortalMedicalQuestion } from "@/components/portal/PortalMedicalForm";
+import { PortalOfferList } from "@/components/portal/PortalOfferList";
 
 export const dynamic = "force-dynamic";
 
@@ -22,14 +22,25 @@ interface PortalPageProps {
  */
 export default async function PortalPage({ params }: PortalPageProps) {
   const { token } = await params;
-  const t = await getTranslations("Portal");
-  const planStatus = await getTranslations("PlanStatus");
+  const [t, locale] = await Promise.all([getTranslations("Portal"), getLocale()]);
 
   const patientId = await verifyPortalToken(token);
   if (!patientId) notFound();
 
   const patient = await getPortalPatientView(patientId);
   if (!patient) notFound();
+
+  // Once submitted at all, the questionnaire is considered complete —
+  // this app has no concept yet of a patient revising individual answers,
+  // and a patient legitimately leaving an optional (non-critical) question
+  // blank must not re-show the form forever waiting for every single one.
+  const hasCompletedMedicalHistory = patient.answers.length > 0;
+  const medicalQuestions: PortalMedicalQuestion[] = patient.medicalQuestions.map((question) => ({
+    id: question.id,
+    text: locale === "tr" && question.textTr ? question.textTr : question.textEn,
+    answerType: question.answerType,
+    isCritical: question.isCritical,
+  }));
 
   return (
     <main className="min-h-screen bg-[radial-gradient(ellipse_at_60%_20%,#1B3B63,#071427)] px-4 py-12 sm:py-16">
@@ -44,31 +55,32 @@ export default async function PortalPage({ params }: PortalPageProps) {
 
         <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
           <h2 className="text-sm font-bold uppercase tracking-[.14em] text-navy-800">{t("plansHeading")}</h2>
-
-          {patient.treatmentPlans.length === 0 ? (
-            <p className="mt-3 text-sm text-slate-400">{t("plansEmptyState")}</p>
-          ) : (
-            <ul className="mt-4 flex flex-col gap-2">
-              {patient.treatmentPlans.map((plan) => (
-                <li key={plan.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
-                  <div className="flex flex-col">
-                    <span className="text-sm font-bold text-navy-800">{plan.title}</span>
-                    <span className="text-xs text-slate-400">{planStatus(plan.status)}</span>
-                  </div>
-                  <span className="shrink-0 text-sm font-extrabold text-navy-800 tabular-nums">
-                    {formatMinor(plan.totalMinor, plan.currency as Currency)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="mt-4">
+            <PortalOfferList
+              token={token}
+              plans={patient.treatmentPlans.map((plan) => ({
+                id: plan.id,
+                title: plan.title,
+                status: plan.status,
+                currency: plan.currency,
+                totalMinor: plan.totalMinor,
+              }))}
+            />
+          </div>
         </div>
 
         <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
           <h2 className="text-sm font-bold uppercase tracking-[.14em] text-navy-800">{t("medicalHistoryHeading")}</h2>
-          <p className="mt-3 text-sm text-slate-500">
-            {patient.answers.length > 0 ? t("medicalHistoryOnFile", { count: patient.answers.length }) : t("medicalHistoryEmptyState")}
-          </p>
+
+          {hasCompletedMedicalHistory ? (
+            <p className="mt-3 text-sm text-slate-500">{t("medicalHistoryOnFile", { count: patient.answers.length })}</p>
+          ) : medicalQuestions.length > 0 ? (
+            <div className="mt-4">
+              <PortalMedicalForm token={token} questions={medicalQuestions} />
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-slate-500">{t("medicalHistoryEmptyState")}</p>
+          )}
         </div>
       </div>
     </main>

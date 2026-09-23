@@ -395,3 +395,71 @@ export function listPatientMedicalAnswers(clinicId: string, patientId: string): 
     orderBy: { question: { sortOrder: "asc" } },
   });
 }
+
+export interface PortalMedicalAnswerInput {
+  questionId: string;
+  value?: string;
+  detail?: string;
+}
+
+/**
+ * Task 4.4, Step 2 — the Patient Portal's own medical-history submission.
+ * Takes a bare `patientId` (a verified `PortalToken` already establishes
+ * that grant — see app/actions/portal.ts's own token-gated action) rather
+ * than a `clinicId`/`actorId` pair, unlike every other write in this file.
+ *
+ * Every `questionId` is checked against this patient's own clinic's
+ * *active* `MedicalQuestion` set before being trusted — `MedicalAnswer`
+ * carries no `clinicId` of its own (same note `listPatientMedicalAnswers`
+ * already gives), so without this check a crafted request could attach an
+ * answer to a question belonging to a different clinic entirely. Recomputes
+ * `completeness` in the same transaction, same "merged view, not a stale
+ * pre-update snapshot" discipline `updatePatient` already establishes —
+ * this is the first write path to `MedicalAnswer` this app has, and a
+ * patient completing their own questionnaire through the portal must move
+ * the needle the same way an agent recording it in the CRM would.
+ */
+export async function submitPortalMedicalAnswers(patientId: string, answers: PortalMedicalAnswerInput[]): Promise<void> {
+  if (answers.length === 0) return;
+
+  await prisma.$transaction(async (tx) => {
+    const patient = await tx.patient.findUnique({
+      where: { id: patientId },
+      select: {
+        clinicId: true,
+        deletedAt: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phoneE164: true,
+        phoneInvalid: true,
+        birthDate: true,
+        countryCode: true,
+        passportNo: true,
+      },
+    });
+    if (!patient || patient.deletedAt) throw new Error("Patient not found");
+
+    const activeQuestions = await tx.medicalQuestion.findMany({
+      where: { clinicId: patient.clinicId, isActive: true },
+      select: { id: true },
+    });
+    const validQuestionIds = new Set(activeQuestions.map((question) => question.id));
+
+    for (const answer of answers) {
+      if (!validQuestionIds.has(answer.questionId)) {
+        throw new Error("One or more questions could not be found");
+      }
+      await tx.medicalAnswer.upsert({
+        where: { patientId_questionId: { patientId, questionId: answer.questionId } },
+        create: { patientId, questionId: answer.questionId, value: answer.value, detail: answer.detail },
+        update: { value: answer.value, detail: answer.detail },
+      });
+    }
+
+    await tx.patient.update({
+      where: { id: patientId },
+      data: { completeness: calculateCompleteness(patient, true) },
+    });
+  });
+}

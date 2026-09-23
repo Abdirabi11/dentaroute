@@ -60,7 +60,7 @@ export default async function ConversationTranscriptPage({ params }: Conversatio
       </div>
 
       <TranscriptView transcript={transcript} />
-      <ChatInput conversationId={transcript.id} />
+      <ChatInput conversationId={transcript.id} patientId={transcript.patient?.id} />
     </main>
   );
 }

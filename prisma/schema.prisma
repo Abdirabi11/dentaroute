@@ -819,6 +819,11 @@ enum ActivityType {
   TAG_REMOVED
   OPERATION_SCHEDULED
   OPERATION_UPDATED
+  // Phase 4: Patient Portal (Task 4.4) — a patient's own self-service
+  // response to a `SENT` treatment plan, made through `/portal/[token]`,
+  // not a CRM agent action.
+  OFFER_ACCEPTED
+  OFFER_DECLINED
 }
 
 model Activity {
