@@ -1,4 +1,4 @@
-import type { Appointment } from "@prisma/client";
+import type { Appointment, AppointmentStatus, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 /* -------------------------------------------------------------------------
@@ -123,4 +123,82 @@ export async function createAppointment(clinicId: string, actorId: string, input
     }
     throw err;
   }
+}
+
+/* -------------------------------------------------------------------------
+ * Task 4.3b/4.3c — the board's own reads and the remaining writes
+ * (`updateAppointmentStatus`, `deleteAppointment`).
+ * ---------------------------------------------------------------------- */
+
+const APPOINTMENT_LIST_SELECT = {
+  id: true,
+  title: true,
+  notes: true,
+  startsAt: true,
+  endsAt: true,
+  status: true,
+  cancelledReason: true,
+  patient: { select: { id: true, firstName: true, lastName: true } },
+  resources: { select: { resourceId: true } },
+} as const;
+
+export type AppointmentListRow = Prisma.AppointmentGetPayload<{ select: typeof APPOINTMENT_LIST_SELECT }>;
+
+/** Every appointment starting in `[range.start, range.end)` — the board's
+ * own day view passes one clinic-local calendar day's worth of UTC
+ * boundaries (`getClinicDayBoundaries`, lib/datetime.ts), but this
+ * function itself takes plain UTC instants and knows nothing about
+ * timezones — same separation of concerns `listOperations`
+ * (lib/services/operations.ts) already keeps between boundary math and
+ * the query itself. */
+export function listAppointments(clinicId: string, range: { start: Date; end: Date }): Promise<AppointmentListRow[]> {
+  return prisma.appointment.findMany({
+    where: { clinicId, startsAt: { gte: range.start, lt: range.end } },
+    select: APPOINTMENT_LIST_SELECT,
+    orderBy: { startsAt: "asc" },
+  });
+}
+
+export type ResourceRow = Prisma.ResourceGetPayload<{ select: { id: true; kind: true; name: true; capacity: true } }>;
+
+export function listResources(clinicId: string): Promise<ResourceRow[]> {
+  return prisma.resource.findMany({
+    where: { clinicId, isActive: true },
+    select: { id: true, kind: true, name: true, capacity: true },
+    orderBy: [{ kind: "asc" }, { name: "asc" }],
+  });
+}
+
+/** `cancelledReason` is only ever written alongside a transition *into*
+ * `CANCELLED` — set to `null` for every other status, so a previously
+ * cancelled-then-reinstated appointment doesn't keep a stale reason
+ * attached to a row that's no longer cancelled. */
+export async function updateAppointmentStatus(
+  clinicId: string,
+  appointmentId: string,
+  status: AppointmentStatus,
+  cancelledReason?: string,
+): Promise<Appointment> {
+  const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { clinicId: true } });
+  if (!appointment || appointment.clinicId !== clinicId) throw new Error("Appointment not found");
+
+  return prisma.appointment.update({
+    where: { id: appointmentId },
+    data: { status, cancelledReason: status === "CANCELLED" ? (cancelledReason ?? null) : null },
+  });
+}
+
+/**
+ * A real `DELETE`, not a status transition — distinct from `CANCELLED`
+ * (which stays a visible, business-meaningful record on the board: the
+ * slot was booked and then called off). This is for a booking that should
+ * never have existed at all (wrong patient, a duplicate entry) — cascades
+ * to its `AppointmentResource` rows, which is also what frees the
+ * resource/time slot back up for the exclusion constraint to allow again.
+ */
+export async function deleteAppointment(clinicId: string, appointmentId: string): Promise<void> {
+  const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { clinicId: true } });
+  if (!appointment || appointment.clinicId !== clinicId) throw new Error("Appointment not found");
+
+  await prisma.appointment.delete({ where: { id: appointmentId } });
 }

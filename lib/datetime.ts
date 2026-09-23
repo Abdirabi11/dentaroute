@@ -138,6 +138,29 @@ export function zonedDateTimeToUtc(wallClockDateTime: string, timeZone: string):
 }
 
 /**
+ * Task 4.3 (Appointment Scheduling) — [start, end) of an *arbitrary*
+ * calendar date, in the clinic's own timezone, as real UTC instants.
+ * `getClinicTodayBoundaries` above only ever answers "what day is it right
+ * now" — the scheduling board needs the same boundary math for whichever
+ * date a coordinator has navigated to (prev/next day), which may be years
+ * away from `now`, so it's built directly on the already-verified
+ * `zonedDateTimeToUtc` rather than that function's own "offset at now"
+ * shortcut. `dateStr` is a plain `YYYY-MM-DD` calendar date — advancing to
+ * the next day is pure calendar arithmetic (`Date.UTC`, no real timezone
+ * involved), not a real-instant computation, so it can't itself drift
+ * across a DST boundary the way an instant-based add could.
+ */
+export function getClinicDayBoundaries(timezone: string, dateStr: string): { start: Date; end: Date } {
+  const start = zonedDateTimeToUtc(`${dateStr}T00:00`, timezone);
+
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const nextDateStr = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+  const end = zonedDateTimeToUtc(`${nextDateStr}T00:00`, timezone);
+
+  return { start, end };
+}
+
+/**
  * The inverse of `zonedDateTimeToUtc` above — renders a real UTC instant
  * back into a "YYYY-MM-DDTHH:mm" wall-clock string *as it reads in
  * `timeZone`*, matching a native `<input type="datetime-local">`'s own

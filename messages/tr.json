@@ -1019,6 +1019,39 @@
       "rowCount": "{count, plural, one {# şablon} other {# şablon}}"
     }
   },
+  "Scheduling": {
+    "kicker": "Klinik Yönetimi",
+    "title": "Randevu Takvimi",
+    "description": "Gerçek doktor ve koltuk uygunluğuna göre tedavi randevularını planlayın ve yönetin.",
+    "previousDay": "← Önceki gün",
+    "nextDay": "Sonraki gün →",
+    "newAppointment": "Yeni Randevu",
+    "resource": "Kaynak",
+    "patient": "Hasta",
+    "titleLabel": "Başlık",
+    "titlePlaceholder": "örn. Cerrahi konsültasyon",
+    "startTime": "Başlangıç Saati",
+    "endTime": "Bitiş Saati",
+    "notes": "Notlar",
+    "cancelAction": "İptal",
+    "bookAppointment": "Randevu Oluştur",
+    "booking": "Oluşturuluyor…",
+    "deleteAction": "Sil",
+    "noResources": "Henüz kaynak tanımlanmadı.",
+    "listHeading": "Bugünün randevuları",
+    "emptyState": "Bu gün için planlanmış randevu yok.",
+    "confirmCancel": "Bu randevu iptal edilsin mi?",
+    "confirmDelete": "“{title}” silinsin mi? Bu işlem geri alınamaz.",
+    "status": {
+      "SCHEDULED": "Planlandı",
+      "CONFIRMED": "Onaylandı",
+      "ARRIVED": "Geldi",
+      "IN_PROGRESS": "Devam Ediyor",
+      "COMPLETED": "Tamamlandı",
+      "NO_SHOW": "Gelmedi",
+      "CANCELLED": "İptal Edildi"
+    }
+  },
   "Reports": {
     "kicker": "CRM",
     "title": "Satış Raporlaması",

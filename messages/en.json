@@ -1019,6 +1019,39 @@
       "rowCount": "{count, plural, one {# template} other {# templates}}"
     }
   },
+  "Scheduling": {
+    "kicker": "Clinic Administration",
+    "title": "Schedule",
+    "description": "Book and manage treatment appointments against real doctor and chair availability.",
+    "previousDay": "← Previous day",
+    "nextDay": "Next day →",
+    "newAppointment": "New Appointment",
+    "resource": "Resource",
+    "patient": "Patient",
+    "titleLabel": "Title",
+    "titlePlaceholder": "e.g. Surgical consultation",
+    "startTime": "Start Time",
+    "endTime": "End Time",
+    "notes": "Notes",
+    "cancelAction": "Cancel",
+    "bookAppointment": "Book Appointment",
+    "booking": "Booking…",
+    "deleteAction": "Delete",
+    "noResources": "No resources configured yet.",
+    "listHeading": "Today's appointments",
+    "emptyState": "No appointments scheduled for this day.",
+    "confirmCancel": "Cancel this appointment?",
+    "confirmDelete": "Delete “{title}”? This can't be undone.",
+    "status": {
+      "SCHEDULED": "Scheduled",
+      "CONFIRMED": "Confirmed",
+      "ARRIVED": "Arrived",
+      "IN_PROGRESS": "In Progress",
+      "COMPLETED": "Completed",
+      "NO_SHOW": "No Show",
+      "CANCELLED": "Cancelled"
+    }
+  },
   "Reports": {
     "kicker": "CRM",
     "title": "Sales Reporting",
