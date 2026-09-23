@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { createUser, deleteUser, updateUserPassword, type AdminUserSummary } from "@/app/actions/users";
 import type { UserRole } from "@prisma/client";
 
@@ -183,6 +183,7 @@ interface UsersTableProps {
  */
 export function UsersTable({ users, currentUserId }: UsersTableProps) {
   const t = useTranslations("Users");
+  const format = useFormatter();
   const [showAddModal, setShowAddModal] = useState(false);
   const [passwordTarget, setPasswordTarget] = useState<AdminUserSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -251,7 +252,7 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
                   {roleLabel[user.role] ?? user.role}
                 </span>
                 <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
-                  {new Date(user.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                  {format.dateTime(new Date(user.createdAt), { day: "numeric", month: "short", year: "numeric" })}
                 </span>
                 <span className="flex items-center justify-end gap-2">
                   <button

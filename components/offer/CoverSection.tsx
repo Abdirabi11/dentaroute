@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormatter } from "next-intl";
 import { useOfferStore } from "@/lib/store/offer-store";
 
 const CLINIC_NAME = "EUROPE DENTAL CLINIC";
@@ -20,6 +21,7 @@ function Diamond() {
  * cover (lib/pdf/OfferDocument.tsx) uses solid navy + a gold rule instead.
  */
 export function CoverSection() {
+  const format = useFormatter();
   const patient = useOfferStore((s) => s.patient);
   const agentName = useOfferStore((s) => s.agentName);
   const doctorName = useOfferStore((s) => s.doctorName);
@@ -29,7 +31,7 @@ export function CoverSection() {
   // avoid rendering "for Dr. Dr. Nilgun".
   const docPrefix = trimmedDoctorName.startsWith("Dr.") ? "" : "Dr. ";
   const preparedByName = trimmedDoctorName ? `for ${docPrefix}${trimmedDoctorName}` : "";
-  const generatedDate = new Date().toLocaleDateString("en-GB", {
+  const generatedDate = format.dateTime(new Date(), {
     day: "numeric",
     month: "long",
     year: "numeric",

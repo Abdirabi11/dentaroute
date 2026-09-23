@@ -1,12 +1,20 @@
 "use server";
 
+import crypto from "node:crypto";
 import { z, type ZodType } from "zod";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction, type SafeActionResult } from "@/lib/safe-action";
-import { createPortalToken, verifyPortalToken } from "@/lib/services/portal-auth";
+import {
+  createPortalToken,
+  verifyPortalToken,
+  verifyPortalChallengeAnswer,
+  getValidPortalSession,
+  type VerifiedPortalToken,
+} from "@/lib/services/portal-auth";
 import { submitPortalMedicalAnswers, type PortalMedicalAnswerInput } from "@/lib/services/patients";
-import { updatePortalOfferStatus as updatePortalOfferStatusService } from "@/lib/services/portal";
+import { submitPlanDecision as submitPlanDecisionService } from "@/lib/services/portal";
 
 /* -------------------------------------------------------------------------
  * Task 4.4 — lets a signed-in clinic member generate a Patient Portal link
@@ -18,6 +26,14 @@ import { updatePortalOfferStatus as updatePortalOfferStatusService } from "@/lib
  * `clinicId` of its own to check against — it documents that the caller
  * must verify ownership first, which is exactly this action's own job
  * before it ever mints a token.
+ *
+ * Deliberately still mints a `purpose: "BOTH"`, `challenge: "NONE"` token
+ * (the function's own defaults) — this task adds full challenge/session
+ * support to the schema and service layer, but no agent-facing UI to
+ * *choose* a challenge exists yet (out of this task's own Step 3 scope,
+ * which only names portal-side components), so wiring one up here would
+ * silently change this already-shipped button's behavior without being
+ * asked to. Everything downstream is ready for that UI whenever it's built.
  * ---------------------------------------------------------------------- */
 
 const generatePortalLinkSchema = z.object({ patientId: z.string().min(1) });
@@ -50,7 +66,7 @@ export const generatePortalLink = createSafeAction(generatePortalLinkSchema, req
 });
 
 /* -------------------------------------------------------------------------
- * Task 4.4, Step 2 — the two actions the portal page itself calls, from
+ * Task 4.3/4.4 — the actions the portal page itself calls, from
  * `/portal/[token]` with no CRM session at all. Deliberately NOT built on
  * `createSafeAction` (lib/safe-action.ts) despite every other action in
  * this app using it: that wrapper's `authFn` slot is typed
@@ -64,13 +80,13 @@ export const generatePortalLink = createSafeAction(generatePortalLinkSchema, req
  * closely as that difference allows: same `SafeActionResult<TOutput>`
  * return shape, same "never throw, always resolve to a discriminated
  * result" guarantee, so every call site (`PortalMedicalForm`,
- * `PortalOfferList`) uses the identical `"error" in result` pattern the
- * rest of this app's client code already relies on.
+ * `PortalChallengeAuth`, `PortalOfferList`) uses the identical `"error" in
+ * result` pattern the rest of this app's client code already relies on.
  * ---------------------------------------------------------------------- */
 
 function createPortalSafeAction<TInput extends { token: string }, TOutput>(
   schema: ZodType<TInput>,
-  handler: (input: TInput, patientId: string) => Promise<TOutput>,
+  handler: (input: TInput, verified: VerifiedPortalToken) => Promise<TOutput>,
 ) {
   return async (rawInput: TInput): Promise<SafeActionResult<TOutput>> => {
     try {
@@ -79,18 +95,32 @@ function createPortalSafeAction<TInput extends { token: string }, TOutput>(
         return { error: "Invalid input", fieldErrors: parsed.error.flatten().fieldErrors };
       }
 
-      const patientId = await verifyPortalToken(parsed.data.token);
-      if (!patientId) {
+      const verified = await verifyPortalToken(parsed.data.token);
+      if (!verified) {
         return { error: "This link has expired or is no longer valid." };
       }
 
-      const data = await handler(parsed.data, patientId);
+      const data = await handler(parsed.data, verified);
       return { data };
     } catch (err) {
       return { error: err instanceof Error ? err.message : "Something went wrong" };
     }
   };
 }
+
+/** `x-forwarded-for` (Vercel's own documented header for the originating
+ * client), same fallback chain `proxy.ts`'s own login rate-limiter already
+ * uses — hashed, never stored raw, matching `PortalSession.ipHash`/
+ * `PlanDecision.ipHash`'s own schema comment on why. */
+async function getPortalRequestContext(): Promise<{ ipHash: string; userAgent: string | null }> {
+  const headerList = await headers();
+  const forwardedFor = headerList.get("x-forwarded-for");
+  const ip = forwardedFor?.split(",")[0]?.trim() || "127.0.0.1";
+  const ipHash = crypto.createHash("sha256").update(ip).digest("hex");
+  return { ipHash, userAgent: headerList.get("user-agent") };
+}
+
+const PORTAL_SESSION_COOKIE = "portal_session";
 
 const portalMedicalAnswerSchema = z.object({
   questionId: z.string().min(1),
@@ -103,26 +133,81 @@ const submitPortalMedicalHistorySchema = z.object({
   answers: z.array(portalMedicalAnswerSchema).min(1).max(200),
 });
 
-/** Called by `PortalMedicalForm` on submit. `submitPortalMedicalAnswers`
+/** Called by `PortalMedicalForm` on submit. Never challenge/session-gated
+ * — `PortalTokenPurpose`'s own schema comment explains why: a challenge
+ * protects *plan review*, not the questionnaire. `submitPortalMedicalAnswers`
  * (lib/services/patients.ts) does the actual write, including validating
- * every `questionId` against this patient's own clinic before trusting it. */
-export const submitPortalMedicalHistory = createPortalSafeAction(submitPortalMedicalHistorySchema, async ({ answers }, patientId) => {
-  await submitPortalMedicalAnswers(patientId, answers);
+ * every `questionId` against this patient's own clinic and the
+ * clinician-answer conflict/revision handling. */
+export const submitPortalMedicalHistory = createPortalSafeAction(submitPortalMedicalHistorySchema, async ({ answers }, verified) => {
+  await submitPortalMedicalAnswers(verified.patientId, answers);
   return { success: true as const };
 });
 
-const updatePortalOfferStatusSchema = z.object({
+const verifyPortalChallengeSchema = z.object({
   token: z.string().min(1),
-  planId: z.string().min(1),
-  status: z.enum(["ACCEPTED", "DECLINED"]),
+  answer: z.string().trim().min(1).max(50),
 });
 
-/** Called by `PortalOfferList` when the patient clicks Accept/Decline.
- * `updatePortalOfferStatus` (lib/services/portal.ts) re-verifies the plan
- * actually belongs to this patient and is still `SENT` before writing
- * anything — this action's own job is just token verification + input
- * shape, same division of labor `createSafeAction`'s own doc comment
- * establishes for every other action in this app. */
-export const updatePortalOfferStatus = createPortalSafeAction(updatePortalOfferStatusSchema, async ({ planId, status }, patientId) =>
-  updatePortalOfferStatusService(patientId, planId, status),
-);
+/**
+ * Called by `PortalChallengeAuth` before any plan is ever shown. On a
+ * correct answer, opens a `PortalSession` and sets it as an HttpOnly
+ * cookie scoped to `/portal` — never returns the raw session id to the
+ * client as page data, only as a cookie the browser can't read via script,
+ * matching the "possessing the token is the auth" discipline this whole
+ * module already applies to `PortalToken.token` itself.
+ */
+export const verifyPortalChallenge = createPortalSafeAction(verifyPortalChallengeSchema, async ({ answer }, verified) => {
+  const { ipHash, userAgent } = await getPortalRequestContext();
+  const session = await verifyPortalChallengeAnswer(verified.tokenId, answer, { ipHash, userAgent });
+
+  const cookieStore = await cookies();
+  cookieStore.set(PORTAL_SESSION_COOKIE, session.sessionId, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/portal",
+    expires: session.expiresAt,
+  });
+
+  return { verified: true as const };
+});
+
+const submitPlanDecisionSchema = z.object({
+  token: z.string().min(1),
+  planId: z.string().min(1),
+  decision: z.enum(["ACCEPTED", "DECLINED"]),
+  declineReason: z.string().trim().max(500).optional(),
+});
+
+/**
+ * Called by `PortalOfferList` when the patient clicks Accept/Decline. If
+ * this token's own `challenge` isn't `"NONE"`, requires a `PortalSession`
+ * matching *this* token and *this* patient (read from the HttpOnly cookie
+ * `verifyPortalChallenge` set) — a stale session cookie from a different
+ * patient's portal link browsed earlier on the same device is rejected by
+ * `getValidPortalSession`'s own token/patient check, not just its expiry
+ * check. `submitPlanDecision` (lib/services/portal.ts) re-verifies the
+ * plan actually belongs to this patient and is still `SENT` before writing
+ * anything.
+ */
+export const submitPlanDecision = createPortalSafeAction(submitPlanDecisionSchema, async ({ planId, decision, declineReason }, verified) => {
+  if (verified.challenge !== "NONE") {
+    const cookieStore = await cookies();
+    const sessionId = cookieStore.get(PORTAL_SESSION_COOKIE)?.value;
+    const hasValidSession = sessionId ? await getValidPortalSession(sessionId, verified.tokenId, verified.patientId) : false;
+    if (!hasValidSession) {
+      throw new Error("Please verify your identity before responding to this offer.");
+    }
+  }
+
+  const { ipHash, userAgent } = await getPortalRequestContext();
+  return submitPlanDecisionService(verified.patientId, {
+    planId,
+    decision,
+    declineReason,
+    ipHash,
+    userAgent,
+    tokenId: verified.tokenId,
+  });
+});

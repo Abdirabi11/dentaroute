@@ -256,12 +256,26 @@ export async function listPatients(params: ListPatientsParams): Promise<ListPati
 
   if (filters.search) {
     const search = filters.search;
+    // Phone search must tolerate however the agent typed it — fully
+    // international with spaces ("+90 531 660 88 41"), local trunk-prefixed
+    // ("05316608841"), or the country code without a leading "+"
+    // ("905316608841") — none of which match the canonical `phoneE164`
+    // string a row actually stores (e.g. "+905316608841") via the plain
+    // equality check below on their own. `parsePhone`'s own `hintCountry`
+    // param (lib/phone.ts) is what closes that gap: without a hint,
+    // libphonenumber-js can't resolve a number with no leading "+" at all
+    // (confirmed empirically — "05316608841"/"905316608841" both fail to
+    // parse unhinted, every format parses correctly once hinted "TR"). "TR"
+    // is this app's own single-clinic deployment region (`Clinic.timezone`'s
+    // own "Europe/Istanbul" default) — the one hint worth trying.
+    const normalizedSearchPhone = parsePhone(search, "TR");
     andConditions.push({
       OR: [
         { firstName: { contains: search, mode: "insensitive" } },
         { lastName: { contains: search, mode: "insensitive" } },
         { email: { contains: search, mode: "insensitive" } },
         { phoneE164: search },
+        ...(normalizedSearchPhone.valid && normalizedSearchPhone.e164 ? [{ phoneE164: normalizedSearchPhone.e164 }] : []),
         { passportNo: search },
         { externalId: search },
       ],
@@ -403,21 +417,31 @@ export interface PortalMedicalAnswerInput {
 }
 
 /**
- * Task 4.4, Step 2 — the Patient Portal's own medical-history submission.
- * Takes a bare `patientId` (a verified `PortalToken` already establishes
- * that grant — see app/actions/portal.ts's own token-gated action) rather
- * than a `clinicId`/`actorId` pair, unlike every other write in this file.
+ * Task 4.3/4.4, Step 2 — the Patient Portal's own medical-history
+ * submission. Takes a bare `patientId` (a verified `PortalToken` already
+ * establishes that grant — see app/actions/portal.ts's own token-gated
+ * action) rather than a `clinicId`/`actorId` pair, unlike every other
+ * write in this file.
  *
  * Every `questionId` is checked against this patient's own clinic's
  * *active* `MedicalQuestion` set before being trusted — `MedicalAnswer`
  * carries no `clinicId` of its own (same note `listPatientMedicalAnswers`
  * already gives), so without this check a crafted request could attach an
- * answer to a question belonging to a different clinic entirely. Recomputes
- * `completeness` in the same transaction, same "merged view, not a stale
- * pre-update snapshot" discipline `updatePatient` already establishes —
- * this is the first write path to `MedicalAnswer` this app has, and a
- * patient completing their own questionnaire through the portal must move
- * the needle the same way an agent recording it in the CRM would.
+ * answer to a question belonging to a different clinic entirely.
+ *
+ * Task 4.4 — a patient's submission never silently overwrites a
+ * `CLINICIAN`-sourced answer that actually differs from it: the prior
+ * value is preserved in `previousValue`, `hasConflict` is set so staff can
+ * find it, and an `AuditLog` entry records the collision (nothing today
+ * reads `hasConflict` in a UI of its own yet — this is the data + audit
+ * trail a future review screen builds on, not that screen itself, which
+ * this task's own scope doesn't ask for). A patient revising their own
+ * earlier answer (`source: "PATIENT"` already) is never a conflict — that
+ * is exactly what "revise your questionnaire" ought to mean, freely.
+ *
+ * Recomputes `completeness` in the same transaction, same "merged view,
+ * not a stale pre-update snapshot" discipline `updatePatient` already
+ * establishes.
  */
 export async function submitPortalMedicalAnswers(patientId: string, answers: PortalMedicalAnswerInput[]): Promise<void> {
   if (answers.length === 0) return;
@@ -446,15 +470,48 @@ export async function submitPortalMedicalAnswers(patientId: string, answers: Por
     });
     const validQuestionIds = new Set(activeQuestions.map((question) => question.id));
 
+    const existingAnswers = await tx.medicalAnswer.findMany({
+      where: { patientId, questionId: { in: answers.map((answer) => answer.questionId) } },
+      select: { id: true, questionId: true, value: true, source: true },
+    });
+    const existingByQuestionId = new Map(existingAnswers.map((answer) => [answer.questionId, answer]));
+
     for (const answer of answers) {
       if (!validQuestionIds.has(answer.questionId)) {
         throw new Error("One or more questions could not be found");
       }
+
+      const existing = existingByQuestionId.get(answer.questionId);
+      const isConflict = existing?.source === "CLINICIAN" && (existing.value ?? "") !== (answer.value ?? "");
+
       await tx.medicalAnswer.upsert({
         where: { patientId_questionId: { patientId, questionId: answer.questionId } },
-        create: { patientId, questionId: answer.questionId, value: answer.value, detail: answer.detail },
-        update: { value: answer.value, detail: answer.detail },
+        create: { patientId, questionId: answer.questionId, value: answer.value, detail: answer.detail, source: "PATIENT" },
+        update: {
+          value: answer.value,
+          detail: answer.detail,
+          source: "PATIENT",
+          hasConflict: isConflict,
+          previousValue: isConflict ? existing.value : undefined,
+        },
       });
+
+      if (isConflict) {
+        await tx.auditLog.create({
+          data: {
+            // No CRM `User` acted here — the patient did, through the
+            // portal. Same unconstrained sentinel `updatePortalOfferStatus`
+            // (lib/services/portal.ts) already uses for `Activity.userId`
+            // — neither column carries a foreign key.
+            userId: "portal",
+            clinicId: patient.clinicId,
+            action: "PORTAL_ANSWER_CONFLICT",
+            entityType: "MedicalAnswer",
+            entityId: existing!.id,
+            details: { questionId: answer.questionId, clinicianValue: existing!.value, patientValue: answer.value ?? null },
+          },
+        });
+      }
     }
 
     await tx.patient.update({

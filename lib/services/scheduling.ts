@@ -1,0 +1,126 @@
+import type { Appointment } from "@prisma/client";
+import { prisma } from "@/lib/db";
+
+/* -------------------------------------------------------------------------
+ * Task 4.3 — Appointment Scheduling (plan-phase4.md §4.3). Double-booking
+ * is prevented at the database level (a Postgres exclusion constraint on
+ * `appointment_resources`, applied via prisma/sql/add_scheduling_exclusion_constraint.sql
+ * — see that file's own note on why `prisma migrate dev` isn't used in this
+ * project), not by a check-then-insert race in application code. This
+ * service's job is everything the database constraint *can't* do on its
+ * own: clinic-scoping, ownership validation, and turning the raw
+ * constraint-violation error into something a caller can show a human.
+ * ---------------------------------------------------------------------- */
+
+export interface CreateAppointmentInput {
+  patientId: string;
+  planId?: string;
+  visitId?: string;
+  hospitalId?: string;
+  title: string;
+  notes?: string;
+  startsAt: Date;
+  endsAt: Date;
+  /** At least one — the resource(s) this appointment occupies (e.g. a
+   * doctor AND a chair at once). Each is checked against the exclusion
+   * constraint independently; a conflict on any one of them fails the
+   * whole booking (see this function's own transaction). */
+  resourceIds: string[];
+}
+
+/**
+ * Discovered empirically (see this task's own investigation, not assumed
+ * from the spec's "usually P2010" guess): a raw Postgres exclusion
+ * constraint violation surfaces from Prisma as a `PrismaClientUnknownRequestError`
+ * with no structured `.code`/`.meta` at all — Prisma has no specific
+ * "known error" mapping for SQLSTATE `23P01` the way it does for a unique
+ * constraint (`P2002`). The only place the failure reason lives is the raw
+ * message string, so that's what this matches on: the SQLSTATE code first
+ * (stable across a constraint rename), the constraint's own name as a
+ * secondary signal.
+ */
+function isSchedulingConflict(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return err.message.includes("23P01") || err.message.includes("overlapping_resource");
+}
+
+/**
+ * Creates an `Appointment` plus its `AppointmentResource` join rows in one
+ * transaction, copying `startsAt`/`endsAt` onto each join row exactly as
+ * the parent `Appointment` has them — the exclusion constraint has nothing
+ * to range over without its own copy (see `model AppointmentResource`'s
+ * own schema comment). A conflict on *any* requested resource fails the
+ * whole booking: the transaction aborts, so neither the `Appointment` row
+ * nor any of its `AppointmentResource` rows persist — never a half-booked
+ * appointment holding only the resources that happened not to collide.
+ */
+export async function createAppointment(clinicId: string, actorId: string, input: CreateAppointmentInput): Promise<Appointment> {
+  if (input.resourceIds.length === 0) throw new Error("An appointment needs at least one resource");
+  if (input.startsAt >= input.endsAt) throw new Error("End time must be after start time");
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const patient = await tx.patient.findUnique({ where: { id: input.patientId }, select: { clinicId: true, deletedAt: true } });
+      if (!patient || patient.clinicId !== clinicId || patient.deletedAt) throw new Error("Patient not found");
+
+      const resources = await tx.resource.findMany({
+        where: { id: { in: input.resourceIds }, clinicId, isActive: true },
+        select: { id: true },
+      });
+      if (resources.length !== input.resourceIds.length) throw new Error("One or more resources could not be found");
+
+      if (input.planId) {
+        const plan = await tx.treatmentPlan.findUnique({ where: { id: input.planId }, select: { clinicId: true, patientId: true, deletedAt: true } });
+        if (!plan || plan.clinicId !== clinicId || plan.patientId !== input.patientId || plan.deletedAt) {
+          throw new Error("Treatment plan not found");
+        }
+      }
+
+      if (input.visitId) {
+        const visit = await tx.treatmentVisit.findUnique({ where: { id: input.visitId }, select: { treatmentPlanId: true } });
+        if (!visit || (input.planId && visit.treatmentPlanId !== input.planId)) {
+          throw new Error("Treatment visit not found");
+        }
+      }
+
+      if (input.hospitalId) {
+        const hospital = await tx.hospital.findUnique({ where: { id: input.hospitalId }, select: { clinicId: true } });
+        if (!hospital || hospital.clinicId !== clinicId) throw new Error("Hospital not found");
+      }
+
+      const appointment = await tx.appointment.create({
+        data: {
+          clinicId,
+          patientId: input.patientId,
+          planId: input.planId,
+          visitId: input.visitId,
+          hospitalId: input.hospitalId,
+          title: input.title,
+          notes: input.notes,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          createdById: actorId,
+        },
+      });
+
+      // One `create` per resource, not `createMany` — `createMany` on this
+      // driver doesn't surface a per-row failure distinctly from any other
+      // batch error, and a scheduling conflict is exactly the one failure
+      // mode this function needs to recognize precisely (see
+      // `isSchedulingConflict`'s own note on how little structure that
+      // error actually carries already).
+      for (const resourceId of input.resourceIds) {
+        await tx.appointmentResource.create({
+          data: { appointmentId: appointment.id, resourceId, startsAt: appointment.startsAt, endsAt: appointment.endsAt },
+        });
+      }
+
+      return appointment;
+    });
+  } catch (err) {
+    if (isSchedulingConflict(err)) {
+      throw new Error("Resource is already booked for this time");
+    }
+    throw err;
+  }
+}

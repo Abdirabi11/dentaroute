@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { useFormatter } from "next-intl";
 import { useOfferStore } from "@/lib/store/offer-store";
 import { saveTreatmentPlan } from "@/app/actions/treatments";
 import { exportOfferPdf } from "@/lib/pdf/export-client";
@@ -43,6 +44,7 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 type ExportState = "idle" | "exporting" | "error";
 
 export function OfferHeaderBanner() {
+  const format = useFormatter();
   // The PDF's language is a per-offer choice (components/offer/
   // PdfLanguagePicker.tsx), not the agent's own UI language — see
   // lib/store/offer-store.ts's `pdfLocale` field.
@@ -71,7 +73,7 @@ export function OfferHeaderBanner() {
   const leadId = searchParams.get("leadId") ?? undefined;
 
   const patientName = `${patient.firstName} ${patient.lastName}`.trim() || "—";
-  const generatedDate = new Date().toLocaleDateString("en-GB", {
+  const generatedDate = format.dateTime(new Date(), {
     day: "numeric",
     month: "long",
     year: "numeric",

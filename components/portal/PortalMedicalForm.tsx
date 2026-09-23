@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { submitPortalMedicalHistory } from "@/app/actions/portal";
@@ -19,6 +19,42 @@ interface AnswerState {
 
 const YES = "yes";
 const NO = "no";
+
+/** A per-viewer convenience only (never read back by anyone but this same
+ * browser, never a source of truth the server relies on) — a long
+ * questionnaire a patient starts on a phone and finishes later must not
+ * lose everything typed so far just because the tab closed before the
+ * final Submit. Scoped to the token, not the patient, matching how the
+ * link itself scopes everything else on this page. */
+function draftStorageKey(token: string): string {
+  return `portal-medical-draft-${token}`;
+}
+
+function loadDraft(token: string): Record<string, AnswerState> {
+  try {
+    const raw = window.localStorage.getItem(draftStorageKey(token));
+    return raw ? (JSON.parse(raw) as Record<string, AnswerState>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveDraft(token: string, answers: Record<string, AnswerState>): void {
+  try {
+    window.localStorage.setItem(draftStorageKey(token), JSON.stringify(answers));
+  } catch {
+    // Private browsing / storage quota / disabled storage — the form still
+    // works without it, just without the save-progress convenience.
+  }
+}
+
+function clearDraft(token: string): void {
+  try {
+    window.localStorage.removeItem(draftStorageKey(token));
+  } catch {
+    // See `saveDraft`'s own note.
+  }
+}
 
 const INPUT_CLASS =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy-800 shadow-sm transition focus:border-gold-400 focus:outline-none focus:ring-2 focus:ring-gold-400/25 disabled:cursor-not-allowed disabled:bg-slate-50";
@@ -47,6 +83,35 @@ export function PortalMedicalForm({ token, questions }: { token: string; questio
   const [answers, setAnswers] = useState<Record<string, AnswerState>>({});
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [hasRestoredDraft, setHasRestoredDraft] = useState(false);
+
+  // Restore once, on mount — a `useState` lazy initializer can't be used
+  // here since `window.localStorage` isn't available during this
+  // component's server-rendered first pass, and reading it synchronously
+  // during the client's own first (hydrating) render would produce
+  // controlled-input `value`s that don't match the server-rendered HTML.
+  // The `Promise.resolve().then(...)` defers the `setState` calls out of
+  // the effect's own synchronous body — same shape `ChatInput.tsx`'s own
+  // `listTemplates().then(setTemplates)` already uses, which avoids the
+  // React Compiler's "don't setState synchronously inside an effect" rule
+  // for the same reason: a `.then()` continuation isn't part of the
+  // effect's synchronous execution, so it can't cascade a same-tick render.
+  useEffect(() => {
+    void Promise.resolve().then(() => {
+      const draft = loadDraft(token);
+      if (Object.keys(draft).length > 0) {
+        setAnswers(draft);
+        setHasRestoredDraft(true);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- token is stable for this component's lifetime
+  }, []);
+
+  // Auto-save on every change — this is the "save progress" behavior
+  // itself; there is no separate "Save Draft" button to click.
+  useEffect(() => {
+    if (Object.keys(answers).length > 0) saveDraft(token, answers);
+  }, [token, answers]);
 
   const setAnswerValue = (questionId: string, patch: Partial<AnswerState>) => {
     setAnswers((prev) => {
@@ -79,12 +144,15 @@ export function PortalMedicalForm({ token, questions }: { token: string; questio
         setError(result.error);
         return;
       }
+      clearDraft(token);
       router.refresh();
     });
   };
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      {hasRestoredDraft ? <p className="text-xs font-semibold text-slate-400">{t("medicalFormDraftRestored")}</p> : null}
+
       {questions.map((question) => (
         <div key={question.id} className="flex flex-col gap-2">
           <label className="text-sm font-semibold text-navy-800">

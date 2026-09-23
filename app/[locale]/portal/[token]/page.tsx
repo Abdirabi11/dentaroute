@@ -1,34 +1,53 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
-import { verifyPortalToken } from "@/lib/services/portal-auth";
+import { verifyPortalToken, getValidPortalSession } from "@/lib/services/portal-auth";
 import { getPortalPatientView } from "@/lib/services/portal";
 import { PortalMedicalForm, type PortalMedicalQuestion } from "@/components/portal/PortalMedicalForm";
 import { PortalOfferList } from "@/components/portal/PortalOfferList";
+import { PortalChallengeAuth, type PortalChallengeKind } from "@/components/portal/PortalChallengeAuth";
 
 export const dynamic = "force-dynamic";
+
+const PORTAL_SESSION_COOKIE = "portal_session";
 
 interface PortalPageProps {
   params: Promise<{ token: string }>;
 }
 
 /**
- * Task 4.3, Step 3 — the public-facing Patient Portal. Deliberately OUTSIDE
+ * Task 4.3 / 4.4 — the public-facing Patient Portal. Deliberately OUTSIDE
  * `app/[locale]/(protected)/`: a patient opening this link has no CRM
  * session cookie at all, so this route must never sit behind proxy.ts's
  * `PROTECTED_PATH_PREFIXES` auth gate — `/portal` isn't listed there, so
  * every request here falls straight through to `intlMiddleware`, same as
  * `/login`. The token itself — verified fresh on every request, never
- * cached across requests — is the only access control this page has.
+ * cached across requests — is the primary access control; a
+ * `PLAN_REVIEW`/`BOTH`-purpose token with a `challenge` set adds a second,
+ * session-backed layer on top of it before the plans section renders at
+ * all (see `getValidPortalSession`'s own note on why this is re-checked
+ * here as well as inside `submitPlanDecision`).
  */
 export default async function PortalPage({ params }: PortalPageProps) {
   const { token } = await params;
   const [t, locale] = await Promise.all([getTranslations("Portal"), getLocale()]);
 
-  const patientId = await verifyPortalToken(token);
-  if (!patientId) notFound();
+  const verified = await verifyPortalToken(token);
+  if (!verified) notFound();
 
-  const patient = await getPortalPatientView(patientId);
+  const patient = await getPortalPatientView(verified.patientId);
   if (!patient) notFound();
+
+  const showQuestionnaire = verified.purpose === "QUESTIONNAIRE" || verified.purpose === "BOTH";
+  const showPlanReview = verified.purpose === "PLAN_REVIEW" || verified.purpose === "BOTH";
+  const needsChallenge = showPlanReview && verified.challenge !== "NONE";
+
+  let hasValidSession = !needsChallenge;
+  if (needsChallenge) {
+    const cookieStore = await cookies();
+    const sessionId = cookieStore.get(PORTAL_SESSION_COOKIE)?.value;
+    hasValidSession = sessionId ? await getValidPortalSession(sessionId, verified.tokenId, verified.patientId) : false;
+  }
 
   // Once submitted at all, the questionnaire is considered complete —
   // this app has no concept yet of a patient revising individual answers,
@@ -53,35 +72,43 @@ export default async function PortalPage({ params }: PortalPageProps) {
           <p className="mt-2 text-sm text-slate-500">{t("subtitle")}</p>
         </div>
 
-        <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
-          <h2 className="text-sm font-bold uppercase tracking-[.14em] text-navy-800">{t("plansHeading")}</h2>
-          <div className="mt-4">
-            <PortalOfferList
-              token={token}
-              plans={patient.treatmentPlans.map((plan) => ({
-                id: plan.id,
-                title: plan.title,
-                status: plan.status,
-                currency: plan.currency,
-                totalMinor: plan.totalMinor,
-              }))}
-            />
-          </div>
-        </div>
-
-        <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
-          <h2 className="text-sm font-bold uppercase tracking-[.14em] text-navy-800">{t("medicalHistoryHeading")}</h2>
-
-          {hasCompletedMedicalHistory ? (
-            <p className="mt-3 text-sm text-slate-500">{t("medicalHistoryOnFile", { count: patient.answers.length })}</p>
-          ) : medicalQuestions.length > 0 ? (
+        {showPlanReview ? (
+          <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
+            <h2 className="text-sm font-bold uppercase tracking-[.14em] text-navy-800">{t("plansHeading")}</h2>
             <div className="mt-4">
-              <PortalMedicalForm token={token} questions={medicalQuestions} />
+              {hasValidSession ? (
+                <PortalOfferList
+                  token={token}
+                  plans={patient.treatmentPlans.map((plan) => ({
+                    id: plan.id,
+                    title: plan.title,
+                    status: plan.status,
+                    currency: plan.currency,
+                    totalMinor: plan.totalMinor,
+                  }))}
+                />
+              ) : (
+                <PortalChallengeAuth token={token} challenge={verified.challenge as PortalChallengeKind} />
+              )}
             </div>
-          ) : (
-            <p className="mt-3 text-sm text-slate-500">{t("medicalHistoryEmptyState")}</p>
-          )}
-        </div>
+          </div>
+        ) : null}
+
+        {showQuestionnaire ? (
+          <div className="rounded-4xl bg-white p-6 shadow-card sm:p-8">
+            <h2 className="text-sm font-bold uppercase tracking-[.14em] text-navy-800">{t("medicalHistoryHeading")}</h2>
+
+            {hasCompletedMedicalHistory ? (
+              <p className="mt-3 text-sm text-slate-500">{t("medicalHistoryOnFile", { count: patient.answers.length })}</p>
+            ) : medicalQuestions.length > 0 ? (
+              <div className="mt-4">
+                <PortalMedicalForm token={token} questions={medicalQuestions} />
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">{t("medicalHistoryEmptyState")}</p>
+            )}
+          </div>
+        ) : null}
       </div>
     </main>
   );

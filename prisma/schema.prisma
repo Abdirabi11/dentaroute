@@ -100,6 +100,9 @@ model User {
   conversations Conversation[]
   messages      Message[]
 
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relation.
+  createdAppointments Appointment[]
+
   @@index([clinicId])
   @@map("users")
 }
@@ -216,6 +219,15 @@ model Clinic {
   // Phase 4: WhatsApp Template Management (Task 4.2).
   messageTemplates MessageTemplate[]
 
+  // Phase 4: Interactive Patient Portal (Task 4.4) back-relation.
+  planDecisions PlanDecision[]
+
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relations.
+  resources    Resource[]
+  workingHours WorkingHours[]
+  closures     Closure[]
+  appointments Appointment[]
+
   @@map("clinics")
 }
 
@@ -326,6 +338,10 @@ model Patient {
   conversations          Conversation[]
   // Phase 4: Patient Portal (Task 4.3) back-relation.
   portalTokens           PortalToken[]
+  // Phase 4: Interactive Patient Portal (Task 4.4) back-relation.
+  planDecisions          PlanDecision[]
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relation.
+  appointments           Appointment[]
 
   @@index([clinicId])
   @@index([clinicId, phoneE164])
@@ -429,6 +445,10 @@ model TreatmentPlan {
   // Phase 2: CRM Depth & Operations back-relation.
   operations    Operation[]
   patientMedias PatientMedia[]
+  // Phase 4: Interactive Patient Portal (Task 4.4) back-relation.
+  planDecisions PlanDecision[]
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relation.
+  appointments  Appointment[]
 
   @@index([clinicId])
   @@index([patientId])
@@ -452,7 +472,9 @@ model TreatmentVisit {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  procedures ToothProcedure[]
+  procedures   ToothProcedure[]
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relation.
+  appointments Appointment[]
 
   @@unique([treatmentPlanId, visitNumber])
   @@index([treatmentPlanId])
@@ -852,8 +874,11 @@ model Doctor {
   isActive  Boolean @default(true)
   sortOrder Int     @default(0)
 
-  clinic Clinic          @relation(fields: [clinicId], references: [id])
-  plans  TreatmentPlan[]
+  clinic    Clinic          @relation(fields: [clinicId], references: [id])
+  plans     TreatmentPlan[]
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relation — a `Resource`
+  // of `kind: DOCTOR` optionally names which `Doctor` row it represents.
+  resources Resource[]
 
   @@unique([clinicId, fullName])
   @@map("doctors")
@@ -886,12 +911,40 @@ model MedicalQuestion {
   @@map("medical_questions")
 }
 
+// Task 4.4 — distinguishes a clinician-recorded answer (entered by staff,
+// e.g. during intake) from a patient's own self-service submission through
+// `/portal/[token]`. Defaults to `PATIENT`: as of this migration, the
+// portal is the *only* write path this app has ever had for
+// `MedicalAnswer` (see `PatientMedicalTab.tsx`'s own "nothing writes this
+// yet" note, true until Task 4.3's portal foundation) — every existing row
+// really was patient-submitted, so `PATIENT` is the accurate default, not
+// just the safe one. `CLINICIAN` only becomes reachable once an
+// agent-facing answer form exists.
+enum MedicalAnswerSource {
+  CLINICIAN
+  PATIENT
+}
+
 model MedicalAnswer {
   id         String  @id @default(cuid())
   patientId  String
   questionId String
   value      String?
   detail     String?
+
+  // Task 4.4 — conflict tracking for `submitPortalMedicalAnswers`
+  // (lib/services/patients.ts): when a patient's portal submission would
+  // overwrite an existing `CLINICIAN`-sourced answer, `previousValue`
+  // preserves what the clinician originally recorded (the "store the
+  // patient's answer as a revision" requirement — `@@unique([patientId,
+  // questionId])` below allows only one live row per question, so the
+  // prior value is kept alongside the new one rather than in a second row)
+  // and `hasConflict` flags the row for staff review. Never set by any
+  // other write path — a clinician's own answer starts `hasConflict: false`
+  // with no `previousValue`.
+  source        MedicalAnswerSource @default(PATIENT)
+  hasConflict   Boolean             @default(false)
+  previousValue String?
 
   // Phase 3: the other half of `Patient.answers` — `patientId` itself is
   // unchanged (Phase 1), only the Prisma relation side was missing until
@@ -949,8 +1002,11 @@ model Hospital {
   isActive  Boolean @default(true)
   sortOrder Int     @default(0)
 
-  clinic Clinic          @relation(fields: [clinicId], references: [id])
-  plans  TreatmentPlan[]
+  clinic       Clinic          @relation(fields: [clinicId], references: [id])
+  plans        TreatmentPlan[]
+  // Phase 4: Appointment Scheduling (Task 4.3) back-relations.
+  resources    Resource[]
+  appointments Appointment[]
 
   @@unique([clinicId, name])
   @@map("hospitals")
@@ -1722,14 +1778,39 @@ model MessageTemplate {
 
 /**
  * -------------------------------------------------------------------------
- * Task 4.3 — Patient Portal: passwordless, expiring-link access. Possessing
- * the raw `token` string (mailed/texted to the patient) IS the credential —
- * there is no patient password to check it against, so `token` itself must
- * be long and unguessable (`lib/services/portal-auth.ts`'s own
- * `crypto.randomBytes(32).toString('hex')`), and every read of it is a
- * direct unique lookup, never a prefix/partial match.
+ * Task 4.3 / 4.4 — Patient Portal: passwordless, expiring-link access.
+ * Possessing the raw `token` string (mailed/texted to the patient) IS the
+ * credential — there is no patient password to check it against, so
+ * `token` itself must be long and unguessable
+ * (`lib/services/portal-auth.ts`'s own `crypto.randomBytes(32).toString
+ * ('hex')`), and every read of it is a direct unique lookup, never a
+ * prefix/partial match.
  * ----------------------------------------------------------------------
  */
+
+// What this specific link is allowed to be used for. `QUESTIONNAIRE`-only
+// tokens never gate the medical-history form behind a `challenge` — see
+// `PortalTokenChallenge`'s own note — only `PLAN_REVIEW`/`BOTH` links ever
+// do, since seeing pricing/treatment specifics is the sensitive surface
+// this challenge step exists to protect.
+enum PortalTokenPurpose {
+  QUESTIONNAIRE
+  PLAN_REVIEW
+  BOTH
+}
+
+// An additional identity check before a `PLAN_REVIEW`/`BOTH` token's plans
+// become visible — the link alone (e.g. forwarded by the patient, or read
+// over someone's shoulder) is no longer sufficient on its own.
+// `NONE` preserves this model's original Task 4.3 behavior exactly (no
+// challenge, no `PortalSession` needed at all) — every token this app has
+// minted before this migration defaults here.
+enum PortalTokenChallenge {
+  NONE
+  BIRTHDATE
+  PASSPORT_LAST4
+}
+
 model PortalToken {
   id String @id @default(cuid())
 
@@ -1739,8 +1820,340 @@ model PortalToken {
   token     String   @unique
   expiresAt DateTime
 
+  purpose PortalTokenPurpose @default(BOTH)
+
+  // Task 4.4 — the challenge gate. `challengeHash` is an HMAC-SHA256 of the
+  // patient's own birth date (ISO `YYYY-MM-DD`) or last-4-of-passport,
+  // keyed with `NEXTAUTH_SECRET` (see `lib/services/portal-auth.ts`'s own
+  // `hashChallengeValue`) — never the raw value, so a DB read alone can't
+  // recover it. `null` whenever `challenge` is `NONE`. `maxUses`/
+  // `usedCount` bound *challenge attempts specifically* (incremented by
+  // `verifyPortalChallenge` on every attempt, pass or fail) — a
+  // birth-date/passport-suffix challenge has a small enough answer space
+  // that an unlimited-attempt online guess is a real risk; this is the
+  // standard lockout counter-measure. They do NOT bound ordinary page
+  // views — `verifyPortalToken` itself never touches either column.
+  challenge     PortalTokenChallenge @default(NONE)
+  challengeHash String?
+  maxUses       Int                  @default(5)
+  usedCount     Int                  @default(0)
+
   createdAt DateTime @default(now())
+
+  sessions PortalSession[]
 
   @@index([patientId])
   @@map("portal_tokens")
+}
+
+/**
+ * Task 4.4 — a short-lived grant, established by `verifyPortalChallenge`
+ * once a patient answers their token's challenge correctly, that
+ * `submitPlanDecision` re-checks before letting an Accept/Decline through.
+ * Referenced from the browser via an HttpOnly cookie holding this row's own
+ * `id` (never the `PortalToken.token` itself a second time) — see
+ * `app/actions/portal.ts`'s own note on why a cookie, not client state.
+ * `ipHash`/`userAgent` are recorded for the same audit reason
+ * `PlanDecision`'s own columns are: proving *who* made a sensitive
+ * decision, after the fact, without storing a raw IP.
+ */
+model PortalSession {
+  id String @id @default(cuid())
+
+  portalTokenId String
+  portalToken   PortalToken @relation(fields: [portalTokenId], references: [id], onDelete: Cascade)
+
+  // Denormalized off `portalToken.patientId` — every read that matters
+  // (`submitPlanDecision`'s own session check) wants this directly, without
+  // a second hop through `PortalToken` just to confirm whose session it is.
+  patientId String
+
+  ipHash    String
+  userAgent String?
+  expiresAt DateTime
+
+  createdAt DateTime @default(now())
+
+  @@index([portalTokenId])
+  @@index([expiresAt])
+  @@map("portal_sessions")
+}
+
+enum PlanDecisionType {
+  ACCEPTED
+  DECLINED
+}
+
+/**
+ * Task 4.4 — the immutable record of a patient's own Accept/Decline on a
+ * `TreatmentPlan`, written by `submitPlanDecision`
+ * (lib/services/portal.ts). `snapshot` freezes exactly what the patient
+ * saw (title/currency/pricing/status at decision time) independent of
+ * whatever the plan itself is later edited to — a plan's own row can
+ * change after the fact (a coordinator revises pricing), but what the
+ * patient actually agreed to must never silently drift with it.
+ * `tokenId` is a plain audit pointer, not a `@relation` — same convention
+ * `PatientMerge.survivorId`/`Activity.userId` already establish elsewhere
+ * in this schema — because this record must outlive its originating
+ * `PortalToken`, which is free to expire and eventually be pruned without
+ * ever invalidating the decision it produced.
+ */
+model PlanDecision {
+  id String @id @default(cuid())
+
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  planId String
+  plan   TreatmentPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  decision PlanDecisionType
+  snapshot Json
+
+  // Not a real version column on `TreatmentPlan` (none exists, and adding
+  // one is out of this task's scope) — the 1-indexed count of `PlanDecision`
+  // rows this plan has ever had, this one included, so "the 2nd decision
+  // ever recorded for this plan" is still a meaningful, stable number even
+  // though the plan itself has no version field of its own.
+  planVersion Int
+
+  declineReason String?
+
+  ipHash    String
+  userAgent String?
+  tokenId   String
+
+  createdAt DateTime @default(now())
+
+  @@index([planId])
+  @@index([patientId])
+  @@map("plan_decisions")
+}
+
+/**
+ * -------------------------------------------------------------------------
+ * Task 4.3 — Appointment Scheduling (plan-phase4.md §4.3). Medical-tourism
+ * scheduling, not ordinary appointment booking: a patient flies in for a
+ * multi-day trip with a sequence of appointments across it, then returns
+ * months later for a second visit. All instants below are UTC
+ * (`Appointment.startsAt`/`endsAt`), same rule Phase 1 already established
+ * for this app (`OperationFlight.scheduledAt` etc.) — `WorkingHours` is the
+ * one exception, deliberately stored as clinic-local minutes-from-midnight
+ * rather than a UTC instant, because a recurring weekly schedule must read
+ * "09:00" on both sides of a DST transition, not silently shift by an hour.
+ * ----------------------------------------------------------------------
+ */
+
+// Needed by `AppointmentReminder.status` below. Plan-phase4.md §4.1 defines
+// this enum for the not-yet-built outbound-messaging ledger
+// (`OutboundMessage`) — out of this task's own scope (only the models this
+// task's spec explicitly names are added here) — but a reminder's own
+// delivery status is exactly the same small vocabulary, so it's added now,
+// on its own, rather than inventing a second, scheduling-only status enum
+// that Task 4.1 would then have to reconcile with this one later.
+enum DeliveryStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+  BLOCKED_BY_CONSENT
+  BLOCKED_BY_BUDGET
+}
+
+enum ResourceKind {
+  DOCTOR
+  CHAIR
+  ROOM
+  EQUIPMENT
+}
+
+/// A bookable thing — a doctor, a chair, a CBCT room. `doctorId`/`hospitalId`
+/// are both optional: only a `DOCTOR`-kind resource names a `Doctor` row,
+/// and `hospitalId` scopes a resource to one branch when the clinic has
+/// more than one (nullable — a clinic with a single site never needs it).
+model Resource {
+  id       String       @id @default(cuid())
+  clinicId String
+  clinic   Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  kind     ResourceKind
+  name     String
+
+  doctorId String?
+  doctor   Doctor? @relation(fields: [doctorId], references: [id])
+
+  hospitalId String?
+  hospital   Hospital? @relation(fields: [hospitalId], references: [id])
+
+  capacity Int     @default(1)
+  isActive Boolean @default(true)
+
+  workingHours WorkingHours[]
+  closures     Closure[]
+  appointments AppointmentResource[]
+
+  @@index([clinicId, kind, isActive])
+  @@map("resources")
+}
+
+/// A recurring weekly availability window. `resourceId: null` is a
+/// clinic-wide default (e.g. "the clinic is open 09:00-18:00") that
+/// applies to any resource without its own more specific rows —
+/// `startMin`/`endMin` are minutes-from-midnight in the clinic's own
+/// timezone (`Clinic.timezone`), never a UTC offset, so this table's
+/// meaning doesn't change across a DST boundary.
+model WorkingHours {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  resourceId String?
+  resource   Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  weekday  Int // 0 (Sunday) – 6 (Saturday)
+  startMin Int
+  endMin   Int
+
+  @@index([clinicId, resourceId, weekday])
+  @@map("working_hours")
+}
+
+/// A one-off block of unavailability — a holiday, a doctor's leave.
+/// `resourceId: null` closes the whole clinic (e.g. "Kurban Bayramı").
+model Closure {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  resourceId String?
+  resource   Resource? @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  startsAt DateTime
+  endsAt   DateTime
+  reason   String?
+
+  @@index([clinicId, resourceId])
+  @@map("closures")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  ARRIVED
+  IN_PROGRESS
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+/// One scheduled block of time for a patient — surgery, a fitting, a
+/// consultation. `planId`/`visitId` are both optional: an appointment can
+/// be generated from a `TreatmentPlan`'s own `TreatmentVisit` skeleton
+/// (Task 4.3's own "generate from the plan" rule), or booked freestanding
+/// (a first consultation with no plan yet).
+model Appointment {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  patientId String
+  patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  planId String?
+  plan   TreatmentPlan? @relation(fields: [planId], references: [id])
+
+  visitId String?
+  visit   TreatmentVisit? @relation(fields: [visitId], references: [id])
+
+  hospitalId String?
+  hospital   Hospital? @relation(fields: [hospitalId], references: [id])
+
+  title String
+  notes String?
+
+  // UTC instants — see this section's own header note on why, and why
+  // `WorkingHours` above is the deliberate exception.
+  startsAt DateTime
+  endsAt   DateTime
+
+  status AppointmentStatus @default(SCHEDULED)
+
+  // Restrict (not Cascade) — same reasoning `TreatmentPlan.userId` already
+  // gives: a staff member leaving must not delete the clinic's appointment
+  // history.
+  createdById String
+  createdBy   User   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  cancelledReason String?
+
+  createdAt DateTime @default(now())
+
+  resources AppointmentResource[]
+  reminders AppointmentReminder[]
+
+  @@index([clinicId, startsAt])
+  @@index([patientId, startsAt])
+  @@index([clinicId, status, startsAt])
+  @@map("appointments")
+}
+
+/**
+ * The join table double-booking protection actually runs against.
+ * `startsAt`/`endsAt` are deliberately denormalized off the parent
+ * `Appointment` (not just `appointmentId`/`resourceId`, which is all
+ * plan-phase4.md's own pseudocode shows) — a Postgres exclusion constraint
+ * can only be declared on a single table, and the constraint this task
+ * needs — "no two rows for the same `resourceId` may have overlapping
+ * `tstzrange(startsAt, endsAt)`" — has nothing to range over without its
+ * own copy of the time bounds. The actual `EXCLUDE USING gist (...)`
+ * constraint is raw SQL, applied via `prisma db execute` (see this
+ * project's own migration-drift note — `prisma migrate dev` is not in use
+ * here), because Prisma's schema language has no way to express an
+ * exclusion constraint natively. `createAppointment`
+ * (lib/services/scheduling.ts) is the only writer of this table and is
+ * responsible for keeping these two columns equal to the parent
+ * `Appointment`'s own `startsAt`/`endsAt` — nothing here enforces that at
+ * the schema level beyond the app's own write discipline.
+ */
+model AppointmentResource {
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  resourceId String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  startsAt DateTime
+  endsAt   DateTime
+
+  @@id([appointmentId, resourceId])
+  @@index([resourceId, startsAt])
+  @@map("appointment_resources")
+}
+
+/// One scheduled reminder send (48h / 24h / 2h before). `outboundId` is a
+/// plain audit pointer (no `@relation`) — same "audit pointer, not a
+/// traversed relation" convention `PlanDecision.tokenId`/`Activity.userId`
+/// already establish elsewhere in this schema — because `OutboundMessage`
+/// (plan-phase4.md §4.1) doesn't exist in this app yet; this column is
+/// forward-compatible for whenever that table is built, not a dangling FK
+/// today.
+model AppointmentReminder {
+  id            String      @id @default(cuid())
+  appointmentId String
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  offsetHours Int // 48, 24, 2
+  channel     String // "whatsapp" | "sms" | "email"
+
+  status     DeliveryStatus @default(QUEUED)
+  outboundId String?
+
+  scheduledFor DateTime
+  sentAt       DateTime?
+
+  @@index([scheduledFor, status])
+  @@map("appointment_reminders")
 }
