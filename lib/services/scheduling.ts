@@ -12,6 +12,9 @@ import { prisma } from "@/lib/db";
  * constraint-violation error into something a caller can show a human.
  * ---------------------------------------------------------------------- */
 
+const HOUR_MS = 60 * 60 * 1000;
+const REMINDER_OFFSET_HOURS = [48, 24, 2] as const;
+
 export interface CreateAppointmentInput {
   patientId: string;
   planId?: string;
@@ -112,6 +115,29 @@ export async function createAppointment(clinicId: string, actorId: string, input
       for (const resourceId of input.resourceIds) {
         await tx.appointmentResource.create({
           data: { appointmentId: appointment.id, resourceId, startsAt: appointment.startsAt, endsAt: appointment.endsAt },
+        });
+      }
+
+      // Task 4.3d — the reminder skeleton, per plan-phase4.md §4.3's own
+      // "48h, 24h and 2h" rule. Created unconditionally, even when a
+      // `scheduledFor` lands in the past (an appointment booked with only
+      // an hour's notice gets a 48h/24h reminder row whose time has
+      // already passed) — the cron job (app/api/cron/reminders/route.ts)
+      // would pick such a row up and "send" it on its very next run, which
+      // is the honest outcome of booking that late, not a bug this
+      // function should silently paper over by skipping rows.
+      // `channel: "whatsapp"` is this app's own current default (Wazzup is
+      // the only outbound channel this app integrates with today) — not
+      // yet a real per-patient/per-clinic preference, since the
+      // Notification Router (plan-phase4.md §4.4) doesn't exist yet.
+      for (const offsetHours of REMINDER_OFFSET_HOURS) {
+        await tx.appointmentReminder.create({
+          data: {
+            appointmentId: appointment.id,
+            offsetHours,
+            channel: "whatsapp",
+            scheduledFor: new Date(appointment.startsAt.getTime() - offsetHours * HOUR_MS),
+          },
         });
       }
 

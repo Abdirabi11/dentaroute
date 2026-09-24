@@ -10,9 +10,12 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 
 /* -------------------------------------------------------------------------
  * The main header nav, consolidated down to 8 top-level entries (was 10+
- * flat links overflowing the row). `key` maps to messages/{en,tr}.json's
- * "Navigation" namespace, resolved with `t(key)` inside the component,
- * same convention this file already used.
+ * flat links overflowing the row), plus Scheduling (Task 4.3) added on top
+ * of that count — a real day-to-day coordinator surface, not admin-only,
+ * so it earned a spot rather than living only inside another module.
+ * `key` maps to messages/{en,tr}.json's "Navigation" namespace, resolved
+ * with `t(key)` inside the component, same convention this file already
+ * used.
  *
  * `adminOnly` is UI-only convenience: hiding a link here doesn't stop a
  * non-admin from typing the URL directly — `proxy.ts`'s
@@ -44,7 +47,7 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 // next-intl's own generated `Navigation` message-key type still catches a
 // typo'd key at compile time, the same guarantee a literal `t("dashboard")`
 // call gets.
-type NavKey = "dashboard" | "leads" | "operations" | "patients" | "sales" | "users" | "integrations" | "definitions";
+type NavKey = "dashboard" | "leads" | "operations" | "scheduling" | "patients" | "sales" | "users" | "integrations" | "definitions";
 
 interface NavLinkConfig {
   key: NavKey;
@@ -62,6 +65,7 @@ const MAIN_NAV: NavLinkConfig[] = [
   { key: "dashboard", href: "/dashboard" },
   { key: "leads", href: "/leads" },
   { key: "operations", href: "/operations" },
+  { key: "scheduling", href: "/scheduling" },
   { key: "patients", href: "/patients" },
   { key: "sales", href: "/reports", adminOnly: true },
   { key: "users", href: "/admin/users", adminOnly: true },

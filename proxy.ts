@@ -39,6 +39,7 @@ const PROTECTED_PATH_PREFIXES = [
   "/patients",
   "/tasks",
   "/operations",
+  "/scheduling",
   "/create",
   "/settings",
   "/history",

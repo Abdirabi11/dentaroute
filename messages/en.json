@@ -6,6 +6,7 @@
     "dashboard": "Dashboard",
     "leads": "Leads",
     "operations": "Operations",
+    "scheduling": "Scheduling",
     "patients": "Patients",
     "sales": "Sales",
     "users": "Users",
@@ -1020,7 +1021,7 @@
     }
   },
   "Scheduling": {
-    "kicker": "Clinic Administration",
+    "kicker": "Logistics & Planning",
     "title": "Schedule",
     "description": "Book and manage treatment appointments against real doctor and chair availability.",
     "previousDay": "← Previous day",

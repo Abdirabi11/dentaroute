@@ -6,6 +6,7 @@
     "dashboard": "Panel",
     "leads": "Müşteri Adayları",
     "operations": "Operasyonlar",
+    "scheduling": "Randevu Takvimi",
     "patients": "Hastalar",
     "sales": "Satışlar",
     "users": "Kullanıcılar",
@@ -1020,7 +1021,7 @@
     }
   },
   "Scheduling": {
-    "kicker": "Klinik Yönetimi",
+    "kicker": "Lojistik ve Planlama",
     "title": "Randevu Takvimi",
     "description": "Gerçek doktor ve koltuk uygunluğuna göre tedavi randevularını planlayın ve yönetin.",
     "previousDay": "← Önceki gün",

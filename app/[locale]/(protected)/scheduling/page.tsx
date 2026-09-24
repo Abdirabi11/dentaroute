@@ -1,7 +1,4 @@
-import { redirect } from "next/navigation";
-import { getServerSession } from "next-auth";
 import { getTranslations } from "next-intl/server";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { requireSessionUser } from "@/lib/session";
 import { listAppointments, listResources } from "@/app/actions/scheduling";
@@ -26,23 +23,22 @@ function todayInTimezone(timezone: string): string {
 }
 
 /**
- * Task 4.3b/4.3c — the scheduling dashboard. ADMIN-only per `proxy.ts`'s
- * own `/admin` prefix gate, same as every other page under this route —
- * worth flagging explicitly, since plan-phase4.md frames this as a
- * *coordinator* (day-to-day AGENT) tool: placed here as instructed, an
- * AGENT booking appointments day to day won't be able to reach this page
- * at all under this app's current role gating. Every action this page's
- * own components call (`app/actions/scheduling.ts`) is deliberately
- * `requireSessionUser`-gated, not `requireAdminUser` — so moving this
- * route outside `/admin` later, if that's not the intended access level,
- * needs no change below this page's own auth check.
+ * Task 4.3b/4.3c — the scheduling dashboard. Originally placed under
+ * `/admin/scheduling`; moved here, out of `/admin`, because this is a
+ * day-to-day coordinator (AGENT) tool, not an admin-only one — plan-
+ * phase4.md's own framing. Every action this page's own components call
+ * (app/actions/scheduling.ts) was already `requireSessionUser`-gated, not
+ * `requireAdminUser`, so the move needed no action-layer change — only
+ * this page's own top-level auth (now a plain signed-in-user requirement,
+ * matching every other non-admin protected page in this app, e.g.
+ * `/leads`/`/patients`/`/operations`) and `proxy.ts`'s own
+ * `PROTECTED_PATH_PREFIXES`, which now lists `/scheduling` directly — this
+ * route was never in that list before; it only inherited protection by
+ * nesting under `/admin`, which was. Moving out of `/admin` without also
+ * adding `/scheduling` there would have left this page reachable with no
+ * session at all.
  */
 export default async function SchedulingPage({ searchParams }: SchedulingPageProps) {
-  const session = await getServerSession(authOptions);
-  if (session?.user?.role !== "ADMIN") {
-    redirect("/dashboard");
-  }
-
   const t = await getTranslations("Scheduling");
 
   const sessionUser = await requireSessionUser();
