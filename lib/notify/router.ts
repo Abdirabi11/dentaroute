@@ -1,5 +1,10 @@
 import type { ConsentPurpose, ContactConsent, OutboundMessage } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { sendViaEmail } from "./providers/email";
+import { sendViaSms } from "./providers/netgsm";
+import type { ProviderResult } from "./providers/types";
+import { sendViaWhatsApp } from "./providers/wazzup";
+import { renderTemplate } from "./templates";
 
 /* -------------------------------------------------------------------------
  * Task 4.4 — the Notification Router (plan-phase4.md §4.4). One entry point
@@ -12,10 +17,9 @@ import { prisma } from "@/lib/db";
  * the rest are never tried, so a patient is never charged for (or annoyed
  * by) the same message on three channels.
  *
- * The providers below are mocks — no real WhatsApp/Netgsm/Resend
- * integration exists yet. Each is a `MessagingProvider`, so swapping a mock
- * for the real thing (or adding a fourth channel) touches one entry in
- * `PROVIDERS`, not the routing logic.
+ * Each channel is a `MessagingProvider` backed by a real integration in
+ * ./providers (Wazzup, Netgsm, SMTP), so adding a fourth channel touches
+ * one provider file and one entry in `PROVIDERS`, not the routing logic.
  * ---------------------------------------------------------------------- */
 
 export type Channel = "whatsapp" | "sms" | "email";
@@ -39,12 +43,9 @@ export interface NotificationRequest {
  * once `Patient` has a column for it — it doesn't today. */
 export const DEFAULT_CHANNELS: readonly Channel[] = ["whatsapp", "sms", "email"];
 
-type ProviderResult =
-  | { ok: true; providerRef: string; costMinor?: number; costCurrency?: string }
-  | { ok: false; reason: string };
-
 interface OutgoingMessage {
   to: string;
+  subject: string;
   body: string;
   attachmentKeys: string[];
 }
@@ -53,39 +54,12 @@ interface MessagingProvider {
   send(message: OutgoingMessage): Promise<ProviderResult>;
 }
 
-/** Comma-separated channels the mocks should fail on (e.g.
- * `NOTIFY_MOCK_FAIL_CHANNELS=whatsapp,sms`), so the fallback chain can be
- * exercised end-to-end before any real provider exists. */
-function mockShouldFail(channel: Channel): boolean {
-  const failing = (process.env.NOTIFY_MOCK_FAIL_CHANNELS ?? "").split(",").map((c) => c.trim());
-  return failing.includes(channel);
-}
-
-function mockSend(channel: Channel, message: OutgoingMessage): ProviderResult {
-  if (mockShouldFail(channel)) {
-    return { ok: false, reason: `Mock ${channel} provider configured to fail` };
-  }
-  // Recipient + channel only — `body` is health data and stays out of logs.
-  console.log(`[NOTIFY MOCK] ${channel} → ${message.to}`);
-  return { ok: true, providerRef: `mock-${channel}-${crypto.randomUUID()}` };
-}
-
-async function sendViaWhatsApp(message: OutgoingMessage): Promise<ProviderResult> {
-  return mockSend("whatsapp", message);
-}
-
-async function sendViaSms(message: OutgoingMessage): Promise<ProviderResult> {
-  return mockSend("sms", message);
-}
-
-async function sendViaEmail(message: OutgoingMessage): Promise<ProviderResult> {
-  return mockSend("email", message);
-}
-
+// Attachments aren't passed on: per §4.4, messages link into the portal
+// rather than attaching the PDF, so access stays revocable.
 const PROVIDERS: Record<Channel, MessagingProvider> = {
-  whatsapp: { send: sendViaWhatsApp },
-  sms: { send: sendViaSms },
-  email: { send: sendViaEmail },
+  whatsapp: { send: (m) => sendViaWhatsApp(m.to, m.body) },
+  sms: { send: (m) => sendViaSms(m.to, m.body) },
+  email: { send: (m) => sendViaEmail(m.to, m.subject, m.body) },
 };
 
 interface RecipientAddresses {
@@ -142,16 +116,6 @@ function isPermitted(consent: ContactConsent | undefined, purpose: ConsentPurpos
   return consent.granted && consent.revokedAt === null;
 }
 
-/** Placeholder rendering until `MessageTemplate`/`TemplateVariant` (§4.1)
- * exist: the template key plus its `{{variables}}`, so the ledger row
- * records what would have been sent. */
-function renderBody(req: NotificationRequest): string {
-  const vars = Object.entries(req.variables)
-    .map(([key, value]) => `${key}=${value}`)
-    .join(", ");
-  return `[${req.templateKey}/${req.locale}] ${vars}`;
-}
-
 /**
  * Tries each permitted channel in order until one sends. Returns every
  * `OutboundMessage` written, in attempt order — the last one is `SENT` if
@@ -169,7 +133,9 @@ export async function notify(req: NotificationRequest): Promise<OutboundMessage[
     ? await prisma.contactConsent.findMany({ where: { clinicId: req.clinicId, purpose: req.purpose, ...consentOwner } })
     : [];
 
-  const body = renderBody(req);
+  // Rendered before any send, so a missing template/variable fails the
+  // whole request loudly instead of reaching a patient half-filled.
+  const { subject, body } = renderTemplate(req.templateKey, req.locale, req.variables);
   const attachmentKeys = (req.attachments ?? []).map((a) => a.storageKey);
   const attempts: OutboundMessage[] = [];
 
@@ -203,7 +169,7 @@ export async function notify(req: NotificationRequest): Promise<OutboundMessage[
 
     let result: ProviderResult;
     try {
-      result = await PROVIDERS[channel].send({ to: toAddress, body, attachmentKeys });
+      result = await PROVIDERS[channel].send({ to: toAddress, subject, body, attachmentKeys });
     } catch (err) {
       result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
