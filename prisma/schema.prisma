@@ -2136,10 +2136,9 @@ model AppointmentResource {
 /// One scheduled reminder send (48h / 24h / 2h before). `outboundId` is a
 /// plain audit pointer (no `@relation`) — same "audit pointer, not a
 /// traversed relation" convention `PlanDecision.tokenId`/`Activity.userId`
-/// already establish elsewhere in this schema — because `OutboundMessage`
-/// (plan-phase4.md §4.1) doesn't exist in this app yet; this column is
-/// forward-compatible for whenever that table is built, not a dangling FK
-/// today.
+/// already establish elsewhere in this schema — pointing at the
+/// `OutboundMessage` ledger row that actually delivered this reminder
+/// (set by app/api/cron/reminders/route.ts via lib/notify/router.ts).
 model AppointmentReminder {
   id            String      @id @default(cuid())
   appointmentId String
@@ -2156,4 +2155,68 @@ model AppointmentReminder {
 
   @@index([scheduledFor, status])
   @@map("appointment_reminders")
+}
+
+/**
+ * ----------------------------------------------------------------------
+ * Phase 4 — Notification ledger & consent (plan-phase4.md §4.1, used by
+ * the §4.4 notification router in lib/notify/router.ts).
+ * ----------------------------------------------------------------------
+ */
+
+/// Every outbound attempt, for cost accounting and delivery debugging.
+model OutboundMessage {
+  id              String         @id @default(cuid())
+  clinicId        String
+  channel         String // whatsapp | sms | email
+  conversationId  String?
+  leadId          String?
+  patientId       String?
+  templateId      String?
+  locale          String?
+  toAddress       String // E.164 or email
+  body            String?        @db.Text // HEALTH DATA — same rules as Phase 3
+  attachmentKeys  String[]
+  sentById        String? // null for automated sends
+  providerRef     String?
+  status          DeliveryStatus @default(QUEUED)
+  failureReason   String?
+  /// Billed cost in minor units of the billing currency, when the provider reports it.
+  costMinor       Int?
+  costCurrency    String?
+  /// True when sent inside the free/service window rather than as a template.
+  inSessionWindow Boolean        @default(false)
+  queuedAt        DateTime       @default(now())
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  readAt          DateTime?
+
+  @@index([clinicId, sentAt])
+  @@index([clinicId, sentById, sentAt])
+  @@index([patientId, sentAt])
+  @@map("outbound_messages")
+}
+
+/// KVKK + WhatsApp policy. Marketing requires opt-in; service messages do not.
+model ContactConsent {
+  id        String         @id @default(cuid())
+  clinicId  String
+  patientId String?
+  leadId    String?
+  channel   String
+  purpose   ConsentPurpose
+  granted   Boolean
+  source    String // "web_form" | "whatsapp_reply" | "verbal_agent"
+  evidence  Json? // message id, form submission id, agent + timestamp
+  grantedAt DateTime?
+  revokedAt DateTime?
+
+  @@index([clinicId, patientId, channel, purpose])
+  @@map("contact_consents")
+}
+
+enum ConsentPurpose {
+  SERVICE
+  MARKETING
+  REMINDER
 }
