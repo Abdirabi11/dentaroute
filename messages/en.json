@@ -1058,7 +1058,8 @@
     "title": "Sales Reporting",
     "tabs": {
       "sales": "Sales Reporting",
-      "performance": "Agent Speed Performance"
+      "performance": "Agent Speed Performance",
+      "attribution": "Campaign ROI"
     },
     "metrics": {
       "totalLeads": "Total Leads",
@@ -1094,6 +1095,22 @@
       "columnAvgPlan": "Avg. Time to Plan",
       "columnAvgOffer": "Avg. Time to Offer",
       "emptyState": "No leads were assigned to an agent in this date range."
+    },
+    "attribution": {
+      "title": "Campaign ROI",
+      "description": "Spend, leads and accepted-plan revenue per campaign, converted to {currency}. First-touch attribution: each patient's revenue is credited to the campaign behind their first ad lead.",
+      "columnCampaign": "Campaign",
+      "columnMarket": "Market",
+      "columnLanguage": "Language",
+      "columnSpend": "Spend",
+      "columnLeads": "Leads",
+      "columnCpl": "Cost per Lead",
+      "columnRevenue": "Revenue",
+      "columnRoas": "ROAS",
+      "totalRow": "Total",
+      "unattributedCampaign": "Unknown campaign",
+      "emptyState": "No attributed spend, leads or revenue in this period.",
+      "footnote": "Figures come from the nightly rollup, so today's activity appears tomorrow. Currency conversion currently uses fixed placeholder rates."
     }
   },
   "Users": {

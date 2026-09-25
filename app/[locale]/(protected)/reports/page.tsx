@@ -40,6 +40,7 @@ export default async function ReportsPage({ searchParams }: ReportsPageProps) {
   const reportsTabs = [
     { href: "/reports", label: t("tabs.sales") },
     { href: "/reports/performance", label: t("tabs.performance") },
+    { href: "/reports/attribution", label: t("tabs.attribution") },
   ];
 
   return (

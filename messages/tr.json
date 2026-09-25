@@ -1058,7 +1058,8 @@
     "title": "Satış Raporlaması",
     "tabs": {
       "sales": "Satış Raporlaması",
-      "performance": "Temsilci Hız Performansı"
+      "performance": "Temsilci Hız Performansı",
+      "attribution": "Kampanya ROI"
     },
     "metrics": {
       "totalLeads": "Toplam Müşteri Adayı",
@@ -1094,6 +1095,22 @@
       "columnAvgPlan": "Ort. Plan Süresi",
       "columnAvgOffer": "Ort. Teklif Süresi",
       "emptyState": "Bu tarih aralığında bir temsilciye atanmış müşteri adayı yok."
+    },
+    "attribution": {
+      "title": "Kampanya ROI",
+      "description": "Kampanya başına harcama, müşteri adayı ve kabul edilen plan geliri; {currency} cinsine çevrilmiştir. İlk temas atfı: her hastanın geliri, ilk reklam adayını getiren kampanyaya atfedilir.",
+      "columnCampaign": "Kampanya",
+      "columnMarket": "Pazar",
+      "columnLanguage": "Dil",
+      "columnSpend": "Harcama",
+      "columnLeads": "Müşteri Adayları",
+      "columnCpl": "Aday Başı Maliyet",
+      "columnRevenue": "Gelir",
+      "columnRoas": "ROAS",
+      "totalRow": "Toplam",
+      "unattributedCampaign": "Bilinmeyen kampanya",
+      "emptyState": "Bu dönemde atfedilmiş harcama, müşteri adayı veya gelir yok.",
+      "footnote": "Veriler gece çalışan özet işinden gelir; bugünkü hareketler yarın görünür. Döviz çevirisi şu an sabit yer tutucu kurlar kullanmaktadır."
     }
   },
   "Users": {

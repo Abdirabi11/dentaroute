@@ -26,6 +26,7 @@ export default async function AgentPerformancePage({ searchParams }: Performance
   const reportsTabs = [
     { href: "/reports", label: t("tabs.sales") },
     { href: "/reports/performance", label: t("tabs.performance") },
+    { href: "/reports/attribution", label: t("tabs.attribution") },
   ];
 
   return (

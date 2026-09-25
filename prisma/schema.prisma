@@ -2227,3 +2227,68 @@ enum ConsentPurpose {
   MARKETING
   REMINDER
 }
+
+/**
+ * ----------------------------------------------------------------------
+ * Task 4.6 — Revenue attribution reporting (plan-phase4.md §4.6). Spend is
+ * ingested per day in the ad account's own currency; `AttributionDaily` is
+ * the nightly rollup (app/api/cron/attribution/route.ts) every report reads
+ * from, so no report ever runs a live join across spend, attribution,
+ * leads, patients and plans.
+ * ----------------------------------------------------------------------
+ */
+
+model AdSpendDaily {
+  id          String   @id @default(cuid())
+  clinicId    String
+  channel     String
+  accountRef  String
+  campaignId  String
+  adsetId     String?
+  adId        String?
+  date        DateTime @db.Date
+  /// Spend in the AD ACCOUNT's currency — not the clinic's.
+  spendMinor  Int
+  currency    String
+  impressions Int?
+  clicks      Int?
+  leads       Int?
+  fetchedAt   DateTime @default(now())
+
+  @@unique([clinicId, channel, adId, date])
+  @@index([clinicId, date])
+  @@index([campaignId, date])
+  @@map("ad_spend_daily")
+}
+
+model AttributionDaily {
+  id           String   @id @default(cuid())
+  clinicId     String
+  date         DateTime @db.Date
+  channel      String
+  campaignId   String?
+  /// The raw campaign name the taxonomy below was parsed from — kept so a
+  /// malformed/unparsed name is still reportable (plan-phase4.md §4.6).
+  campaignName String?
+  adsetId      String?
+  adId         String?
+
+  /// Parsed taxonomy segments from the pipe-delimited campaign names.
+  market   String?
+  language String?
+  angle    String?
+
+  /// Money columns are in `reportingCurrency` minor units, already converted.
+  spendMinor        Int
+  leads             Int
+  qualifiedLeads    Int // reached a real conversation stage
+  offersSent        Int
+  accepted          Int
+  revenueMinor      Int
+  reportingCurrency String
+  fxRateUsed        Json
+
+  @@unique([clinicId, date, channel, adId])
+  @@index([clinicId, date])
+  @@map("attribution_daily")
+}

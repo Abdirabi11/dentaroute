@@ -10,6 +10,13 @@ import {
   type ClinicMetrics,
   type AgentSpeedMetricsRow,
 } from "@/lib/services/reports";
+import {
+  getAttributionReport as getAttributionReportService,
+  localDateKey,
+  REPORTING_CURRENCY,
+  type CampaignAttributionRow,
+} from "@/lib/services/attribution";
+import type { Currency } from "@prisma/client";
 
 /* -------------------------------------------------------------------------
  * Phase 2 Task 19 — Sales Reporting. *** CRITICAL: strictly ADMIN-only,
@@ -127,5 +134,45 @@ export async function getAgentSpeedMetrics(rawSearchParams: Record<string, strin
     agents,
     dateFrom: from.toISOString(),
     dateTo: inclusiveDateTo(to),
+  };
+}
+
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface AttributionReportDto {
+  rows: CampaignAttributionRow[];
+  reportingCurrency: Currency;
+  /** Inclusive range, as ISO strings the date picker can read directly. */
+  dateFrom: string;
+  dateTo: string;
+}
+
+/**
+ * Task 4.6 — the ROI dashboard's one read. ADMIN-only like every
+ * `/reports*` action. `AttributionDaily` is keyed by clinic-local calendar
+ * date, so an explicit `?dateFrom=`/`?dateTo=` is used as the literal
+ * date it names (not converted to an instant first); the default is the
+ * current clinic-local month, same as the other report tabs.
+ */
+export async function getAttributionReport(rawSearchParams: Record<string, string | string[] | undefined>): Promise<AttributionReportDto> {
+  const sessionUser = await requireAdminUser();
+  const flat = (key: string) => {
+    const value = rawSearchParams[key];
+    const single = Array.isArray(value) ? value[0] : value;
+    return single && DATE_KEY.test(single) ? single : undefined;
+  };
+
+  const clinic = await prisma.clinic.findUniqueOrThrow({ where: { id: sessionUser.clinicId }, select: { timezone: true } });
+  const month = getClinicCurrentMonthBoundaries(clinic.timezone);
+  const fromDate = flat("dateFrom") ?? localDateKey(month.start, clinic.timezone);
+  const toDate = flat("dateTo") ?? localDateKey(new Date(month.end.getTime() - 1), clinic.timezone);
+
+  const rows = await getAttributionReportService(sessionUser.clinicId, { fromDate, toDate });
+
+  return {
+    rows,
+    reportingCurrency: REPORTING_CURRENCY,
+    dateFrom: `${fromDate}T00:00:00.000Z`,
+    dateTo: `${toDate}T00:00:00.000Z`,
   };
 }
