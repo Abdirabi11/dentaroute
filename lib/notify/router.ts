@@ -2,9 +2,11 @@ import type { ConsentPurpose, ContactConsent, OutboundMessage } from "@prisma/cl
 import { prisma } from "@/lib/db";
 import { sendViaEmail } from "./providers/email";
 import { sendViaSms } from "./providers/netgsm";
-import type { ProviderResult } from "./providers/types";
+import { AmbiguousSendError, type ProviderResult } from "./providers/types";
 import { sendViaWhatsApp } from "./providers/wazzup";
-import { renderTemplate } from "./templates";
+import { resolveApprovedVariant } from "@/lib/services/templates";
+import { alertBudgetThresholds, getMonthlyBudgetState } from "./budget";
+import { fillPlaceholders, hasBuiltInTemplate, renderTemplate, type RenderedMessage } from "./templates";
 
 /* -------------------------------------------------------------------------
  * Task 4.4 — the Notification Router (plan-phase4.md §4.4). One entry point
@@ -78,22 +80,23 @@ async function resolveRecipient(req: NotificationRequest): Promise<RecipientAddr
   if (req.patientId) {
     const patient = await prisma.patient.findFirst({
       where: { id: req.patientId, clinicId: req.clinicId },
-      select: { phoneE164: true, phone: true, phoneInvalid: true, email: true },
+      select: { phoneE164: true, phone: true, phoneInvalid: true, email: true, emailInvalid: true },
     });
     if (patient) {
       return {
         phone: patient.phoneInvalid ? null : (patient.phoneE164 ?? patient.phone),
-        email: patient.email,
+        // A hard-bounced address is never emailed again.
+        email: patient.emailInvalid ? null : patient.email,
       };
     }
   }
   if (req.leadId) {
     const lead = await prisma.lead.findFirst({
       where: { id: req.leadId, clinicId: req.clinicId },
-      select: { phoneE164: true, phoneInvalid: true, email: true },
+      select: { phoneE164: true, phoneInvalid: true, email: true, emailInvalid: true },
     });
     if (lead) {
-      return { phone: lead.phoneInvalid ? null : lead.phoneE164, email: lead.email };
+      return { phone: lead.phoneInvalid ? null : lead.phoneE164, email: lead.emailInvalid ? null : lead.email };
     }
   }
   return { phone: null, email: null };
@@ -117,25 +120,61 @@ function isPermitted(consent: ContactConsent | undefined, purpose: ConsentPurpos
 }
 
 /**
+ * The clinic's own APPROVED template variant for `templateKey` (requested
+ * language, else English), else the built-in default. Throws if neither
+ * exists or a variable is missing — before anything is sent.
+ */
+async function renderMessage(req: NotificationRequest): Promise<RenderedMessage> {
+  const resolved = await resolveApprovedVariant(req.clinicId, req.templateKey, req.locale);
+  if (resolved) {
+    const { variant } = resolved;
+    const body = fillPlaceholders(req.templateKey, [variant.body, variant.footer].filter(Boolean).join("\n\n"), req.variables);
+    const subject = variant.header
+      ? fillPlaceholders(req.templateKey, variant.header, req.variables)
+      : hasBuiltInTemplate(req.templateKey)
+        ? renderTemplate(req.templateKey, req.locale, req.variables).subject
+        : "A message from your clinic";
+    return { subject, body };
+  }
+  return renderTemplate(req.templateKey, req.locale, req.variables);
+}
+
+/**
  * Tries each permitted channel in order until one sends. Returns every
  * `OutboundMessage` written, in attempt order — the last one is `SENT` if
  * any channel succeeded. Channels with no address on file are skipped
  * without a row (there is no `toAddress` to record); channels blocked by
  * consent get a `BLOCKED_BY_CONSENT` row, and failed sends a `FAILED` row,
- * before falling through to the next channel.
+ * before falling through to the next channel. A send whose outcome is
+ * unknown (`AmbiguousSendError`) is recorded `FAILED` but ends the chain,
+ * so a message is never delivered on two channels.
  */
 export async function notify(req: NotificationRequest): Promise<OutboundMessage[]> {
   const channels = [...new Set(req.preferredChannels ?? DEFAULT_CHANNELS)];
   const recipient = await resolveRecipient(req);
 
-  const consentOwner = req.patientId ? { patientId: req.patientId } : req.leadId ? { leadId: req.leadId } : null;
-  const consents = consentOwner
-    ? await prisma.contactConsent.findMany({ where: { clinicId: req.clinicId, purpose: req.purpose, ...consentOwner } })
-    : [];
+  // Consent can be recorded against the patient or their originating lead
+  // (a web-form opt-in, a WhatsApp "STOP"): both count, and the most recent
+  // grant/revocation across them wins.
+  const consentOwners = [
+    ...(req.patientId ? [{ patientId: req.patientId }] : []),
+    ...(req.leadId ? [{ leadId: req.leadId }] : []),
+  ];
+  const consents =
+    consentOwners.length > 0
+      ? await prisma.contactConsent.findMany({ where: { clinicId: req.clinicId, purpose: req.purpose, OR: consentOwners } })
+      : [];
 
   // Rendered before any send, so a missing template/variable fails the
   // whole request loudly instead of reaching a patient half-filled.
-  const { subject, body } = renderTemplate(req.templateKey, req.locale, req.variables);
+  const { subject, body } = await renderMessage(req);
+
+  // Budget ceiling: over the monthly cap, a non-urgent message is held as
+  // BLOCKED_BY_BUDGET (on the first channel it would have used) rather than
+  // sent — and not retried on another channel, which would cost too.
+  const budget = await getMonthlyBudgetState(req.clinicId);
+  await alertBudgetThresholds(req.clinicId, budget);
+  const heldByBudget = budget.exceeded && req.urgency !== "high";
   const attachmentKeys = (req.attachments ?? []).map((a) => a.storageKey);
   const attempts: OutboundMessage[] = [];
 
@@ -163,14 +202,29 @@ export async function notify(req: NotificationRequest): Promise<OutboundMessage[
       continue;
     }
 
+    if (heldByBudget) {
+      attempts.push(
+        await prisma.outboundMessage.create({
+          data: {
+            ...base,
+            status: "BLOCKED_BY_BUDGET",
+            failureReason: `Monthly messaging budget reached (${(budget.spentMinor / 100).toFixed(2)} / ${(budget.limitMinor / 100).toFixed(2)} ${budget.currency})`,
+          },
+        }),
+      );
+      break;
+    }
+
     // QUEUED first, then the send — so a crash mid-send still leaves a
     // ledger row behind rather than an untracked (possibly billed) send.
     const queued = await prisma.outboundMessage.create({ data: { ...base, status: "QUEUED" } });
 
     let result: ProviderResult;
+    let deliveryUnknown = false;
     try {
       result = await PROVIDERS[channel].send({ to: toAddress, subject, body, attachmentKeys });
     } catch (err) {
+      deliveryUnknown = err instanceof AmbiguousSendError;
       result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
 
@@ -188,7 +242,9 @@ export async function notify(req: NotificationRequest): Promise<OutboundMessage[
     });
     attempts.push(settled);
 
-    if (result.ok) break;
+    // Stop on success — and on an unknown outcome too: the first channel
+    // may have delivered, and a fallback would then send the message twice.
+    if (result.ok || deliveryUnknown) break;
   }
 
   return attempts;

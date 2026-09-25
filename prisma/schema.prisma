@@ -260,6 +260,9 @@ model Patient {
   phoneRaw     String  @default("")
   phoneE164    String?
   phoneInvalid Boolean @default(false)
+  /// Task 4.4b — set by a hard bounce (app/api/webhooks/notify/route.ts);
+  /// the notification router never emails an invalid address.
+  emailInvalid Boolean @default(false)
 
   // Phase 3: Patient module — identity/contact fields the Phase 2 import
   // never had a home for. Deliberately separate from the pre-existing
@@ -763,6 +766,8 @@ model Lead {
   phoneCountry String?
   phoneInvalid Boolean @default(false)
   email        String?
+  /// Task 4.4b — set by a hard bounce, same as `Patient.emailInvalid`.
+  emailInvalid Boolean @default(false)
   country      String?
   gender       Gender?
   contactLang  String?
@@ -933,18 +938,17 @@ model MedicalAnswer {
   detail     String?
 
   // Task 4.4 — conflict tracking for `submitPortalMedicalAnswers`
-  // (lib/services/patients.ts): when a patient's portal submission would
-  // overwrite an existing `CLINICIAN`-sourced answer, `previousValue`
-  // preserves what the clinician originally recorded (the "store the
-  // patient's answer as a revision" requirement — `@@unique([patientId,
-  // questionId])` below allows only one live row per question, so the
-  // prior value is kept alongside the new one rather than in a second row)
-  // and `hasConflict` flags the row for staff review. Never set by any
-  // other write path — a clinician's own answer starts `hasConflict: false`
-  // with no `previousValue`.
-  source        MedicalAnswerSource @default(PATIENT)
-  hasConflict   Boolean             @default(false)
-  previousValue String?
+  // (lib/services/patients.ts): a patient's portal answer that disagrees
+  // with a `CLINICIAN`-sourced one is flagged, NOT written over it —
+  // `value`/`detail`/`source` keep the clinician's answer, the patient's
+  // version is held in `patientConflictValue`/`patientConflictDetail`, and
+  // `hasConflict` flags the row for staff review. Cleared again if a later
+  // patient submission agrees with the clinician. Never set by any other
+  // write path.
+  source                MedicalAnswerSource @default(PATIENT)
+  hasConflict           Boolean             @default(false)
+  patientConflictValue  String?
+  patientConflictDetail String?
 
   // Phase 3: the other half of `Patient.answers` — `patientId` itself is
   // unchanged (Phase 1), only the Prisma relation side was missing until
@@ -1649,6 +1653,13 @@ model AdAccount {
   accessToken    String
   tokenExpiresAt DateTime?
 
+  /// Task 4.6a — the id spend is reported under, when it differs from
+  /// `externalId`: Meta's ad account (`act_…`; `externalId` is the Page
+  /// the leadgen webhook keys on) and the Google Ads customer id
+  /// (`externalId` is a lead form id). TikTok's advertiser id serves both,
+  /// so it falls back to `externalId`. See lib/ingestion/spend.ts.
+  reportingAccountId String?
+
   defaultTeamId   String?
   defaultAgentId  String?
   defaultSourceId String?
@@ -1759,12 +1770,13 @@ model Message {
 
 /**
  * -------------------------------------------------------------------------
- * Task 4.2 — WhatsApp Template Management: pre-approved reply text an agent
- * can drop into `ChatInput` (components/messages/ChatInput.tsx) instead of
- * typing from scratch inside Meta's 24-hour conversational window.
- * `locale` is a plain String ("en" | "tr"), matching `routing.locales`
- * (lib/i18n.ts) — not the existing `Locale` enum, which is the PDF offer's
- * own EN/TR/AR vocabulary for an entirely different document.
+ * Message templates (plan-phase4.md §4.1). A `MessageTemplate` is one
+ * logical message ("appointment_reminder"), identified per clinic by `key`;
+ * each `TemplateVariant` is its text in one locale, with its own provider
+ * approval status. Used both by agents (the `ChatInput` picker lists
+ * APPROVED variants) and by automated sends (lib/notify/router.ts resolves
+ * `key` + locale → APPROVED variant, falling back to English, never to an
+ * unrelated language).
  * ----------------------------------------------------------------------
  */
 model MessageTemplate {
@@ -1772,15 +1784,57 @@ model MessageTemplate {
   clinicId String
   clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
 
-  name   String
-  body   String
-  locale String
+  key          String // "offer_ready", "appointment_reminder"
+  /// Human label for the admin table and the agent picker.
+  name         String
+  category     TemplateCategory @default(UTILITY)
+  /// Provider-side template name once approved, per locale.
+  providerRefs Json? // { en: "offer_ready_en", tr: "...", ... }
+  isActive     Boolean          @default(true)
+  createdById  String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  variants TemplateVariant[]
 
-  @@index([clinicId, locale])
+  @@unique([clinicId, key])
   @@map("message_templates")
+}
+
+enum TemplateCategory {
+  UTILITY
+  MARKETING
+  AUTHENTICATION
+}
+
+model TemplateVariant {
+  id              String         @id @default(cuid())
+  templateId      String
+  locale          String // en | tr | ar | de | fr | nl
+  body            String         @db.Text // uses {{placeholders}}
+  /// Doubles as the email subject when this variant is sent by email.
+  header          String?
+  footer          String?
+  /// Ordered placeholder keys, validated against the body at save time
+  /// (lib/services/templates.ts `validateVariantPlaceholders`).
+  variables       String[]
+  status          ApprovalStatus @default(DRAFT)
+  rejectionReason String?
+  approvedAt      DateTime?
+  updatedAt       DateTime       @updatedAt
+
+  template MessageTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, locale])
+  @@map("template_variants")
+}
+
+enum ApprovalStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
 }
 
 /**
@@ -1824,7 +1878,12 @@ model PortalToken {
   patientId String
   patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
-  token     String   @unique
+  /// SHA-256 (hex) of the raw link token — the raw value exists only in
+  /// the link handed to the patient, never in the database, so a DB read
+  /// alone yields no usable link (plan-phase4.md acceptance criterion).
+  /// Plain SHA-256, not a slow KDF: the token is 256 bits of randomness,
+  /// so there is nothing to brute-force.
+  tokenHash String   @unique
   expiresAt DateTime
 
   purpose PortalTokenPurpose @default(BOTH)
@@ -1838,11 +1897,15 @@ model PortalToken {
   // `verifyPortalChallenge` on every attempt, pass or fail) — a
   // birth-date/passport-suffix challenge has a small enough answer space
   // that an unlimited-attempt online guess is a real risk; this is the
-  // standard lockout counter-measure. They do NOT bound ordinary page
+  // standard lockout counter-measure. `usedCount` ends up counting WRONG
+  // answers only (a correct one gives its attempt back), so 10 wrong
+  // answers lock the token for good. They do NOT bound ordinary page
   // views — `verifyPortalToken` itself never touches either column.
+  // A PLAN_REVIEW/BOTH token must have a challenge (`createPortalToken`
+  // refuses otherwise): plan review always requires the second factor.
   challenge     PortalTokenChallenge @default(NONE)
   challengeHash String?
-  maxUses       Int                  @default(5)
+  maxUses       Int                  @default(10)
   usedCount     Int                  @default(0)
 
   createdAt DateTime @default(now())

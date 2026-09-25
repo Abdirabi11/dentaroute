@@ -1,4 +1,4 @@
-import { requireEnv, toBareDigits, type ProviderResult } from "./types";
+import { requireEnv, sendRequest, toBareDigits, type ProviderResult } from "./types";
 
 /* -------------------------------------------------------------------------
  * Task 4.4c — SMS via Netgsm's REST v2 API (POST /sms/rest/v2/send, HTTP
@@ -32,7 +32,7 @@ export async function sendViaSms(to: string, body: string): Promise<ProviderResu
   const password = requireEnv("NETGSM_PASSWORD");
   const msgheader = requireEnv("NETGSM_SENDER_TITLE");
 
-  const response = await fetch(NETGSM_SEND_URL, {
+  const response = await sendRequest(NETGSM_SEND_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

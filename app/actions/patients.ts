@@ -10,6 +10,7 @@ import {
   listPatientEnquiries as listPatientEnquiriesService,
   listPatientMedicalAnswers as listPatientMedicalAnswersService,
   listPatients as listPatientsService,
+  listPatientOptions as listPatientOptionsService,
   listPatientTreatmentPlans as listPatientTreatmentPlansService,
   updatePatient as updatePatientService,
   type PatientEnquiryRow,
@@ -182,6 +183,21 @@ export async function listPatients(rawSearchParams: Record<string, string | stri
   });
 
   return { rows: result.rows.map(toPatientListRowDto), total: result.total };
+}
+
+export interface PatientOptionDto {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+/** Every patient visible to the current user, names only — for pickers.
+ * Unpaginated on purpose: `listPatients` caps `perPage` at 100, which would
+ * silently drop patients from a picker. */
+export async function listPatientOptions(): Promise<PatientOptionDto[]> {
+  const sessionUser = await requireSessionUser();
+  const viewAll = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
+  return listPatientOptionsService(sessionUser.clinicId, { userId: sessionUser.id, viewAll });
 }
 
 /* -------------------------------------------------------------------------

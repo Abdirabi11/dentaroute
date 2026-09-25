@@ -1,8 +1,9 @@
 /* -------------------------------------------------------------------------
- * Interim in-code message templates, until the `MessageTemplate`/
- * `TemplateVariant` tables (plan-phase4.md §4.1) exist. Follows the same
- * rules those will: locale fallback is requested → English → reject, and a
- * missing variable throws rather than sending a half-filled message.
+ * Built-in default message templates — the last resort when a clinic has no
+ * APPROVED `TemplateVariant` for a key (the router tries the clinic's own
+ * templates first; see lib/notify/router.ts). Same rules as those: locale
+ * fallback is requested → English → reject, and a missing variable throws
+ * rather than sending a half-filled message.
  *
  * Subjects and SMS-bound bodies must stay free of PHI (§4.4 content rules):
  * no procedure names, no treatment details.
@@ -32,7 +33,7 @@ export interface RenderedMessage {
 }
 
 export function renderTemplate(templateKey: string, locale: string, variables: Record<string, string>): RenderedMessage {
-  const variants = TEMPLATES[templateKey];
+  const variants = Object.hasOwn(TEMPLATES, templateKey) ? TEMPLATES[templateKey] : undefined;
   if (!variants) {
     throw new Error(`Unknown message template "${templateKey}"`);
   }
@@ -43,14 +44,21 @@ export function renderTemplate(templateKey: string, locale: string, variables: R
     throw new Error(`Template "${templateKey}" has no "${language}" or English variant`);
   }
 
-  const fill = (text: string) =>
-    text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => {
-      const value = variables[key];
-      if (value === undefined) {
-        throw new Error(`Template "${templateKey}" is missing variable "${key}"`);
-      }
-      return value;
-    });
+  return { subject: fillPlaceholders(templateKey, variant.subject, variables), body: fillPlaceholders(templateKey, variant.body, variables) };
+}
 
-  return { subject: fill(variant.subject), body: fill(variant.body) };
+/** Substitutes `{{token}}`s; a token with no value throws — never sent as
+ * a literal `{{token}}` or an empty gap. */
+export function fillPlaceholders(templateKey: string, text: string, variables: Record<string, string>): string {
+  return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, key: string) => {
+    const value = variables[key];
+    if (value === undefined) {
+      throw new Error(`Template "${templateKey}" is missing variable "${key}"`);
+    }
+    return value;
+  });
+}
+
+export function hasBuiltInTemplate(templateKey: string): boolean {
+  return Object.hasOwn(TEMPLATES, templateKey);
 }

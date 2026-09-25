@@ -1,4 +1,4 @@
-import { requireEnv, toBareDigits, type ProviderResult } from "./types";
+import { requireEnv, sendRequest, toBareDigits, type ProviderResult } from "./types";
 
 /* -------------------------------------------------------------------------
  * Task 4.4 — WhatsApp via Wazzup's v3 send API (POST /v3/message, Bearer
@@ -24,7 +24,7 @@ export async function sendViaWhatsApp(to: string, body: string): Promise<Provide
   const apiKey = requireEnv("WAZZUP_API_KEY");
   const channelId = requireEnv("WAZZUP_CHANNEL_ID");
 
-  const response = await fetch(WAZZUP_SEND_URL, {
+  const response = await sendRequest(WAZZUP_SEND_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -40,8 +40,11 @@ export async function sendViaWhatsApp(to: string, body: string): Promise<Provide
 
   const payload = (await response.json().catch(() => ({}))) as WazzupSendResponse;
 
-  if (response.ok && payload.messageId) {
-    return { ok: true, providerRef: payload.messageId };
+  // A 2xx means Wazzup accepted the message — success even if the body
+  // lacks a `messageId`. Treating that as a failure would fall back to SMS
+  // and deliver the same message twice.
+  if (response.ok) {
+    return { ok: true, providerRef: payload.messageId ?? `wazzup-${crypto.randomUUID()}` };
   }
   return {
     ok: false,

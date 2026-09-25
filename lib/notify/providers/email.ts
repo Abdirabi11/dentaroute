@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer";
-import { requireEnv, type ProviderResult } from "./types";
+import { AmbiguousSendError, requireEnv, type ProviderResult } from "./types";
 
 /* -------------------------------------------------------------------------
  * Task 4.4b — email over plain SMTP via nodemailer. Provider-agnostic on
@@ -27,7 +27,19 @@ function getTransporter(): Transporter {
 
 export async function sendViaEmail(to: string, subject: string, body: string): Promise<ProviderResult> {
   const from = requireEnv("SMTP_FROM");
-  const info = await getTransporter().sendMail({ from, to, subject, text: body });
+  let info;
+  try {
+    info = await getTransporter().sendMail({ from, to, subject, text: body });
+  } catch (err) {
+    // An SMTP reply code, a failed login or a refused connection means the
+    // message was definitely not accepted; anything else (socket dropped or
+    // timed out mid-transaction) leaves delivery unknown.
+    const { code, responseCode } = err as { code?: string; responseCode?: number };
+    if (responseCode || code === "EAUTH" || code === "ECONNECTION" || code === "EENVELOPE") {
+      return { ok: false, reason: `SMTP send failed: ${err instanceof Error ? err.message : String(err)}` };
+    }
+    throw new AmbiguousSendError(`SMTP delivery unknown: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
   if (info.rejected.length > 0) {
     return { ok: false, reason: `SMTP rejected recipient: ${info.response}` };

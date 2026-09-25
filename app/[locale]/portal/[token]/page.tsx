@@ -39,11 +39,12 @@ export default async function PortalPage({ params }: PortalPageProps) {
   if (!patient) notFound();
 
   const showQuestionnaire = verified.purpose === "QUESTIONNAIRE" || verified.purpose === "BOTH";
-  const showPlanReview = verified.purpose === "PLAN_REVIEW" || verified.purpose === "BOTH";
-  const needsChallenge = showPlanReview && verified.challenge !== "NONE";
+  // Plan review always requires the second factor: a token without a
+  // challenge never shows plans, whatever its purpose says.
+  const showPlanReview = (verified.purpose === "PLAN_REVIEW" || verified.purpose === "BOTH") && verified.challenge !== "NONE";
 
-  let hasValidSession = !needsChallenge;
-  if (needsChallenge) {
+  let hasValidSession = false;
+  if (showPlanReview) {
     const cookieStore = await cookies();
     const sessionId = cookieStore.get(PORTAL_SESSION_COOKIE)?.value;
     hasValidSession = sessionId ? await getValidPortalSession(sessionId, verified.tokenId, verified.patientId) : false;

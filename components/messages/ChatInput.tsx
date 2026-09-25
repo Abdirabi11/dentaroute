@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition, type ChangeEvent, type FormEvent } 
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { sendOutboundMessage } from "@/app/actions/messages";
-import { listTemplates, type MessageTemplateDto } from "@/app/actions/templates";
+import { listTemplatePickerOptions, type TemplatePickerOption } from "@/app/actions/templates";
 import { generatePortalLink } from "@/app/actions/portal";
 
 interface ChatInputProps {
@@ -36,13 +36,14 @@ export function ChatInput({ conversationId, patientId, onSent }: ChatInputProps)
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [templates, setTemplates] = useState<MessageTemplateDto[]>([]);
+  const [templates, setTemplates] = useState<TemplatePickerOption[]>([]);
   // Its own pending state, separate from `isPending` (the send transition)
   // — sharing one would make the Send button read "Sending…" while a
   // portal link is still only being generated, and disable the textarea
   // for an action that has nothing to do with submitting it.
   const [isGeneratingLink, startGeneratingLink] = useTransition();
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkNotice, setLinkNotice] = useState<string | null>(null);
 
   // Task 4.2, Step 4 — fetched once per mounted ChatInput, same
   // self-contained client fetch `PatientMessagesTab.tsx` already uses for
@@ -51,7 +52,7 @@ export function ChatInput({ conversationId, patientId, onSent }: ChatInputProps)
   // page's Server Component, and PatientMessagesTab's client state).
   useEffect(() => {
     let cancelled = false;
-    void listTemplates().then((result) => {
+    void listTemplatePickerOptions().then((result) => {
       if (!cancelled) setTemplates(result);
     });
     return () => {
@@ -70,6 +71,7 @@ export function ChatInput({ conversationId, patientId, onSent }: ChatInputProps)
     if (!patientId) return;
 
     setLinkError(null);
+    setLinkNotice(null);
     startGeneratingLink(async () => {
       const result = await generatePortalLink({ patientId });
       if ("error" in result) {
@@ -77,6 +79,7 @@ export function ChatInput({ conversationId, patientId, onSent }: ChatInputProps)
         return;
       }
       setText((prev) => (prev.trim() ? `${prev}\n\n${result.data.url}` : result.data.url));
+      if (!result.data.planReview) setLinkNotice(t("portalLinkQuestionnaireOnly"));
     });
   };
 
@@ -114,6 +117,7 @@ export function ChatInput({ conversationId, patientId, onSent }: ChatInputProps)
       />
       {error ? <p className="text-xs font-medium text-red-600">{error}</p> : null}
       {linkError ? <p className="text-xs font-medium text-red-600">{linkError}</p> : null}
+      {linkNotice ? <p className="text-xs font-medium text-amber-700">{linkNotice}</p> : null}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {templates.length > 0 ? (

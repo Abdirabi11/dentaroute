@@ -27,13 +27,11 @@ import { submitPlanDecision as submitPlanDecisionService } from "@/lib/services/
  * must verify ownership first, which is exactly this action's own job
  * before it ever mints a token.
  *
- * Deliberately still mints a `purpose: "BOTH"`, `challenge: "NONE"` token
- * (the function's own defaults) — this task adds full challenge/session
- * support to the schema and service layer, but no agent-facing UI to
- * *choose* a challenge exists yet (out of this task's own Step 3 scope,
- * which only names portal-side components), so wiring one up here would
- * silently change this already-shipped button's behavior without being
- * asked to. Everything downstream is ready for that UI whenever it's built.
+ * Plan review always requires the second factor (plan-phase4.md acceptance
+ * criteria), so the link is gated on the patient's birth date, or their
+ * passport's last 4 when no birth date is on file. A patient with neither
+ * gets a questionnaire-only link — `planReview: false` in the result lets
+ * the agent know the patient won't see their plan through it.
  * ---------------------------------------------------------------------- */
 
 const generatePortalLinkSchema = z.object({ patientId: z.string().min(1) });
@@ -41,15 +39,25 @@ const generatePortalLinkSchema = z.object({ patientId: z.string().min(1) });
 export interface GeneratePortalLinkResult {
   url: string;
   expiresAt: string;
+  /** False when the patient has no birth date or passport on file — the
+   * link then covers the questionnaire only, never plan review. */
+  planReview: boolean;
 }
 
 export const generatePortalLink = createSafeAction(generatePortalLinkSchema, requireSessionUser, async ({ patientId }, user) => {
-  const patient = await prisma.patient.findUnique({ where: { id: patientId }, select: { clinicId: true, deletedAt: true } });
+  const patient = await prisma.patient.findUnique({
+    where: { id: patientId },
+    select: { clinicId: true, deletedAt: true, birthDate: true, passportNo: true },
+  });
   if (!patient || patient.clinicId !== user.clinicId || patient.deletedAt) {
     throw new Error("Patient not found");
   }
 
-  const { token, expiresAt } = await createPortalToken(patientId);
+  const challenge = patient.birthDate ? "BIRTHDATE" : patient.passportNo && patient.passportNo.trim().length >= 4 ? "PASSPORT_LAST4" : null;
+  const { token, expiresAt } = await createPortalToken(
+    patientId,
+    challenge ? { purpose: "BOTH", challenge } : { purpose: "QUESTIONNAIRE", challenge: "NONE" },
+  );
 
   // `routing.localePrefix: "never"` (lib/i18n.ts) means the portal page's
   // real URL is never locale-prefixed, even though the route file lives
@@ -62,7 +70,7 @@ export const generatePortalLink = createSafeAction(generatePortalLinkSchema, req
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "");
   const url: GeneratePortalLinkResult["url"] = baseUrl ? `${baseUrl}${path}` : path;
 
-  return { url, expiresAt: expiresAt.toISOString() } satisfies GeneratePortalLinkResult;
+  return { url, expiresAt: expiresAt.toISOString(), planReview: challenge !== null } satisfies GeneratePortalLinkResult;
 });
 
 /* -------------------------------------------------------------------------
@@ -192,13 +200,16 @@ const submitPlanDecisionSchema = z.object({
  * anything.
  */
 export const submitPlanDecision = createPortalSafeAction(submitPlanDecisionSchema, async ({ planId, decision, declineReason }, verified) => {
-  if (verified.challenge !== "NONE") {
-    const cookieStore = await cookies();
-    const sessionId = cookieStore.get(PORTAL_SESSION_COOKIE)?.value;
-    const hasValidSession = sessionId ? await getValidPortalSession(sessionId, verified.tokenId, verified.patientId) : false;
-    if (!hasValidSession) {
-      throw new Error("Please verify your identity before responding to this offer.");
-    }
+  // Plan review always requires the second factor — a token with no
+  // challenge (or a questionnaire-only one) can never accept or decline.
+  if (verified.purpose === "QUESTIONNAIRE" || verified.challenge === "NONE") {
+    throw new Error("This link cannot be used to respond to an offer.");
+  }
+  const cookieStore = await cookies();
+  const sessionId = cookieStore.get(PORTAL_SESSION_COOKIE)?.value;
+  const hasValidSession = sessionId ? await getValidPortalSession(sessionId, verified.tokenId, verified.patientId) : false;
+  if (!hasValidSession) {
+    throw new Error("Please verify your identity before responding to this offer.");
   }
 
   const { ipHash, userAgent } = await getPortalRequestContext();

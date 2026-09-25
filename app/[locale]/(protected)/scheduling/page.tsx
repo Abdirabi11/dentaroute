@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/db";
 import { requireSessionUser } from "@/lib/session";
 import { listAppointments, listResources } from "@/app/actions/scheduling";
-import { listPatients } from "@/app/actions/patients";
+import { listPatientOptions } from "@/app/actions/patients";
 import { CalendarBoard } from "@/components/scheduling/CalendarBoard";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +46,7 @@ export default async function SchedulingPage({ searchParams }: SchedulingPagePro
   const resolvedSearchParams = await searchParams;
   const date = resolvedSearchParams.date && DATE_ONLY_RE.test(resolvedSearchParams.date) ? resolvedSearchParams.date : todayInTimezone(clinic.timezone);
 
-  const [appointments, resources, patientsResult] = await Promise.all([listAppointments(date), listResources(), listPatients({ perPage: "200" })]);
+  const [appointments, resources, patients] = await Promise.all([listAppointments(date), listResources(), listPatientOptions()]);
 
   return (
     <main className="mx-auto w-full max-w-[1400px] px-4 py-12 sm:px-6">
@@ -61,7 +61,7 @@ export default async function SchedulingPage({ searchParams }: SchedulingPagePro
         clinicTimezone={clinic.timezone}
         resources={resources}
         appointments={appointments}
-        patients={patientsResult.rows.map((patient) => ({ id: patient.id, firstName: patient.firstName, lastName: patient.lastName }))}
+        patients={patients}
       />
     </main>
   );

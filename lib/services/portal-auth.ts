@@ -24,6 +24,13 @@ const PORTAL_SESSION_TTL_MS = 30 * 60 * 1000; // 30 minutes — a re-auth gate, 
 // the time any of this file's functions run, so no local `requireEnv`
 // re-check is needed the way a feature-specific secret (PATIENT_MEDIA_BUCKET,
 // META_APP_SECRET) requires elsewhere in this app.
+/** What's stored in `PortalToken.tokenHash` — the raw token only ever lives
+ * in the link itself. SHA-256 is enough (no salt/KDF): the input is 256
+ * random bits, not a guessable secret. */
+function hashPortalToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
 function hashChallengeValue(normalizedValue: string): string {
   return crypto.createHmac("sha256", process.env.NEXTAUTH_SECRET!).update(normalizedValue).digest("hex");
 }
@@ -80,6 +87,10 @@ export interface CreatePortalTokenOptions {
  * until its own expiry, same model a password-reset email typically uses,
  * not a single-active-session one.
  *
+ * Plan review always requires the second factor: a `PLAN_REVIEW`/`BOTH`
+ * token with `challenge: "NONE"` is refused outright. Only the raw token is
+ * returned (to build the link); only its hash is stored.
+ *
  * When `challenge` isn't `"NONE"`, reads the patient's own stored
  * `birthDate`/`passportNo` to compute `challengeHash` right here, at
  * mint time — never accepts a caller-supplied hash, and throws if the
@@ -88,7 +99,10 @@ export interface CreatePortalTokenOptions {
  * record has never had filled in).
  */
 export async function createPortalToken(patientId: string, options: CreatePortalTokenOptions = {}): Promise<PortalTokenRecord> {
-  const { expiresInDays = 7, purpose = "BOTH", challenge = "NONE" } = options;
+  const { expiresInDays = 7, purpose = "QUESTIONNAIRE", challenge = "NONE" } = options;
+  if (purpose !== "QUESTIONNAIRE" && challenge === "NONE") {
+    throw new Error("A plan-review portal link requires a verification challenge.");
+  }
 
   let challengeHash: string | undefined;
   if (challenge !== "NONE") {
@@ -113,7 +127,7 @@ export async function createPortalToken(patientId: string, options: CreatePortal
   const token = crypto.randomBytes(PORTAL_TOKEN_BYTES).toString("hex");
   const expiresAt = new Date(Date.now() + expiresInDays * DAY_MS);
 
-  await prisma.portalToken.create({ data: { patientId, token, expiresAt, purpose, challenge, challengeHash } });
+  await prisma.portalToken.create({ data: { patientId, tokenHash: hashPortalToken(token), expiresAt, purpose, challenge, challengeHash } });
   return { token, expiresAt };
 }
 
@@ -134,7 +148,7 @@ export interface VerifiedPortalToken {
  */
 export async function verifyPortalToken(token: string): Promise<VerifiedPortalToken | null> {
   const record = await prisma.portalToken.findUnique({
-    where: { token },
+    where: { tokenHash: hashPortalToken(token) },
     select: { id: true, patientId: true, expiresAt: true, purpose: true, challenge: true },
   });
   if (!record || record.expiresAt <= new Date()) return null;
@@ -154,10 +168,13 @@ export interface PortalSessionResult {
 /**
  * Task 4.4 — verifies a patient's typed answer against their token's own
  * `challengeHash` and, on success, opens a `PortalSession` scoped to this
- * one token. `usedCount` is incremented on *every* attempt, pass or fail,
- * before the comparison even runs — a brute-force loop that aborts on
- * failure (rather than letting this function's own throw stop it) must
- * still burn down its attempt budget, not just its own successful calls.
+ * one token. `usedCount` is incremented on *every* attempt before the
+ * comparison even runs — a brute-force loop that aborts on failure (rather
+ * than letting this function's own throw stop it) must still burn down its
+ * attempt budget — and a correct answer then gives its attempt back, so
+ * the counter measures wrong answers only: `maxUses` (10) wrong answers
+ * lock the token permanently, while a patient who re-verifies after their
+ * 30-minute session lapses is never locked out for answering correctly.
  * Comparison is constant-time (`crypto.timingSafeEqual`), same discipline
  * `metaAdapter.verify`'s own HMAC check already applies elsewhere in this
  * app — a challenge hash is exactly as vulnerable to a timing side-channel
@@ -194,6 +211,9 @@ export async function verifyPortalChallengeAnswer(tokenId: string, answer: strin
   const providedBuf = Buffer.from(providedHash, "hex");
   const isMatch = expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf);
   if (!isMatch) throw new Error("That doesn't match our records. Please try again.");
+
+  // A correct answer returns the attempt it was charged above.
+  await prisma.portalToken.update({ where: { id: tokenId }, data: { usedCount: { decrement: 1 } } });
 
   const session = await prisma.portalSession.create({
     data: {

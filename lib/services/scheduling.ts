@@ -195,22 +195,42 @@ export function listResources(clinicId: string): Promise<ResourceRow[]> {
   });
 }
 
-/** `cancelledReason` is only ever written alongside a transition *into*
- * `CANCELLED` — set to `null` for every other status, so a previously
- * cancelled-then-reinstated appointment doesn't keep a stale reason
- * attached to a row that's no longer cancelled. */
+/**
+ * Cancelling frees the booked time: the appointment's `AppointmentResource`
+ * rows are deleted in the same transaction as the status change, which
+ * lifts the exclusion constraint so another patient can book that chair/
+ * doctor for the slot. The `Appointment` row itself stays, as the visible
+ * record that the slot was booked and called off.
+ *
+ * That makes `CANCELLED` final: a cancelled appointment no longer holds
+ * any resource (and the slot may already be re-booked), so reinstating it
+ * would create a booking that blocks nothing — it's refused, and the slot
+ * must be booked again through `createAppointment`, which re-checks it.
+ *
+ * `cancelledReason` is only ever written alongside the transition into
+ * `CANCELLED`, and `null` for every other status.
+ */
 export async function updateAppointmentStatus(
   clinicId: string,
   appointmentId: string,
   status: AppointmentStatus,
   cancelledReason?: string,
 ): Promise<Appointment> {
-  const appointment = await prisma.appointment.findUnique({ where: { id: appointmentId }, select: { clinicId: true } });
-  if (!appointment || appointment.clinicId !== clinicId) throw new Error("Appointment not found");
+  return prisma.$transaction(async (tx) => {
+    const appointment = await tx.appointment.findUnique({ where: { id: appointmentId }, select: { clinicId: true, status: true } });
+    if (!appointment || appointment.clinicId !== clinicId) throw new Error("Appointment not found");
+    if (appointment.status === "CANCELLED" && status !== "CANCELLED") {
+      throw new Error("A cancelled appointment can't be reinstated — book a new appointment instead");
+    }
 
-  return prisma.appointment.update({
-    where: { id: appointmentId },
-    data: { status, cancelledReason: status === "CANCELLED" ? (cancelledReason ?? null) : null },
+    if (status === "CANCELLED") {
+      await tx.appointmentResource.deleteMany({ where: { appointmentId } });
+    }
+
+    return tx.appointment.update({
+      where: { id: appointmentId },
+      data: { status, cancelledReason: status === "CANCELLED" ? (cancelledReason ?? null) : null },
+    });
   });
 }
 

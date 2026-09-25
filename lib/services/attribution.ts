@@ -1,6 +1,7 @@
 import type { Currency, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getClinicDayBoundaries } from "@/lib/datetime";
+import { FX_SOURCE, fxRate } from "@/lib/fx";
 
 /* -------------------------------------------------------------------------
  * Task 4.6 — Revenue attribution (plan-phase4.md §4.6). Two halves:
@@ -25,29 +26,6 @@ import { getClinicDayBoundaries } from "@/lib/datetime";
 /** No per-clinic reporting-currency setting exists yet — every clinic
  * reports in GBP until one does. */
 export const REPORTING_CURRENCY: Currency = "GBP";
-
-/** MOCK FX — static rates, 1 unit of the key currency in GBP. Stands in for
- * the daily rates table (§4.6 "FxSnapshot pattern") until one is built;
- * every rollup row records exactly which rates it used (`fxRateUsed`), so
- * figures produced with these mocks stay identifiable after the switch. */
-const MOCK_RATES_TO_GBP: Record<string, number> = {
-  GBP: 1,
-  EUR: 0.85,
-  USD: 0.79,
-  TRY: 0.02,
-};
-
-/** Rate to convert 1 unit of `from` into `to`, via GBP. Throws on an
- * unknown currency — a silently skipped currency would under-report spend
- * or revenue with no visible sign anything was wrong. */
-function fxRate(from: string, to: string): number {
-  const fromRate = MOCK_RATES_TO_GBP[from.toUpperCase()];
-  const toRate = MOCK_RATES_TO_GBP[to.toUpperCase()];
-  if (fromRate === undefined || toRate === undefined) {
-    throw new Error(`No FX rate for ${from} → ${to}`);
-  }
-  return fromRate / toRate;
-}
 
 /** Sums per-currency minor amounts into the reporting currency. Converting
  * once per (row, currency) — not per source record — keeps rounding to a
@@ -316,7 +294,7 @@ export async function rollupClinicAttribution(clinicId: string, timeZone: string
       accepted: group.accepted,
       revenueMinor,
       reportingCurrency: REPORTING_CURRENCY,
-      fxRateUsed: { source: "mock-static", reportingCurrency: REPORTING_CURRENCY, rates },
+      fxRateUsed: { source: FX_SOURCE, reportingCurrency: REPORTING_CURRENCY, rates },
     };
   });
 

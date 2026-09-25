@@ -12,6 +12,7 @@
     "users": "Users",
     "integrations": "Integrations",
     "definitions": "Definitions",
+    "admin": "Admin",
     "settings": "Settings",
     "logOut": "Log out"
   },
@@ -101,6 +102,13 @@
     "pdfLanguageLabel": "Offer language"
   },
   "Definitions": {
+    "calendarFeeds": {
+      "title": "Calendar feeds",
+      "description": "A private, read-only link per doctor. Subscribe to it from the doctor's phone calendar (\"Add calendar from URL\") to see their appointments without logging in. Treat it like a password — it shows patient names.",
+      "subscribe": "Subscribe",
+      "copy": "Copy link",
+      "copied": "Copied"
+    },
     "eyebrow": "Definitions",
     "navHeading": "Definitions",
     "tabs": {
@@ -990,34 +998,69 @@
       "sending": "Sending…",
       "useTemplate": "Use template",
       "insertPortalLink": "Insert Portal Link",
+      "portalLinkQuestionnaireOnly": "This link covers the medical questionnaire only. Add the patient's birth date or passport number to include plan review.",
       "generatingLink": "Generating…"
     }
   },
   "TemplatesAdmin": {
     "kicker": "Clinic Administration",
-    "title": "WhatsApp Templates",
-    "description": "Pre-approved reply text your agents can drop into a WhatsApp chat, in English or Turkish, without leaving the 24-hour conversational window.",
+    "title": "Message Templates",
+    "description": "Provider-approved message text, per language. Agents can insert approved templates into a chat, and automated messages (like appointment reminders) use them by key — falling back to English, never to another language.",
     "form": {
-      "namePlaceholder": "Template name",
-      "bodyPlaceholder": "Template text",
-      "localeEn": "English",
-      "localeTr": "Turkish",
+      "nameLabel": "Template name",
+      "namePlaceholder": "e.g. Appointment reminder",
+      "categoryLabel": "Category",
+      "localeLabel": "Language",
+      "headerLabel": "Header / email subject",
+      "headerPlaceholder": "Optional — no treatment details",
+      "bodyLabel": "Message text",
+      "bodyPlaceholder": "Use {{placeholders}}, e.g. Hello {{firstName}}",
+      "variablesLabel": "Variables (comma-separated, in order)",
+      "useDetected": "Use detected",
+      "detected": "Detected in text: {list}",
+      "undeclared": "Used but not declared: {list}",
+      "unused": "Declared but not used: {list}",
+      "duplicates": "Declared twice: {list}",
+      "reapprovalNote": "Changing the text sends this variant back to Draft — it needs approval again.",
       "cancelButton": "Cancel"
     },
     "table": {
-      "columnName": "Name",
-      "columnLocale": "Locale",
-      "columnBody": "Body",
-      "columnActions": "Actions",
-      "addButton": "+ Add",
+      "addButton": "+ Add template",
       "addingButton": "Adding…",
       "saveButton": "Save",
       "savingButton": "Saving…",
       "editAction": "Edit",
       "deleteAction": "Delete",
-      "confirmDelete": "Delete the template “{name}”? This can't be undone.",
+      "addVariant": "+ Add language",
+      "noVariants": "No languages yet.",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "inactive": "inactive",
+      "confirmDelete": "Delete the template “{name}” and all its languages? This can't be undone.",
+      "confirmDeleteVariant": "Delete the {locale} version?",
+      "rejectionPrompt": "Rejection reason from the provider:",
       "emptyState": "No templates yet — add one above.",
       "rowCount": "{count, plural, one {# template} other {# templates}}"
+    },
+    "category": {
+      "UTILITY": "Utility",
+      "MARKETING": "Marketing",
+      "AUTHENTICATION": "Authentication"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "PAUSED": "Paused"
+    },
+    "locale": {
+      "en": "English",
+      "tr": "Turkish",
+      "ar": "Arabic",
+      "de": "German",
+      "fr": "French",
+      "nl": "Dutch"
     }
   },
   "Scheduling": {
@@ -1041,7 +1084,7 @@
     "noResources": "No resources configured yet.",
     "listHeading": "Today's appointments",
     "emptyState": "No appointments scheduled for this day.",
-    "confirmCancel": "Cancel this appointment?",
+    "confirmCancel": "Cancel this appointment? This frees the time slot for other bookings and can't be undone.",
     "confirmDelete": "Delete “{title}”? This can't be undone.",
     "status": {
       "SCHEDULED": "Scheduled",

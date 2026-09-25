@@ -48,7 +48,14 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
       suppressHydrationWarning
       className={`${figtree.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body
+        className="min-h-full flex flex-col"
+        // Browser extensions (Grammarly's `data-gr-ext-installed` /
+        // `data-new-gr-c-s-check-loaded`, password managers, …) add attributes
+        // to <body> before React hydrates. This only silences mismatches on
+        // <body>'s own attributes — everything inside is still checked.
+        suppressHydrationWarning
+      >
         <NextIntlClientProvider locale={locale as (typeof routing.locales)[number]} messages={messages}>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <SessionProviderWrapper>{children}</SessionProviderWrapper>

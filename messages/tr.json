@@ -12,6 +12,7 @@
     "users": "Kullanıcılar",
     "integrations": "Entegrasyonlar",
     "definitions": "Tanımlar",
+    "admin": "Yönetim",
     "settings": "Ayarlar",
     "logOut": "Çıkış Yap"
   },
@@ -101,6 +102,13 @@
     "pdfLanguageLabel": "Teklif dili"
   },
   "Definitions": {
+    "calendarFeeds": {
+      "title": "Takvim bağlantıları",
+      "description": "Her doktor için özel, salt okunur bir bağlantı. Doktorun telefon takviminden (\"URL'den takvim ekle\") abone olunarak randevular giriş yapmadan görülebilir. Bir şifre gibi saklayın — hasta adlarını içerir.",
+      "subscribe": "Abone ol",
+      "copy": "Bağlantıyı kopyala",
+      "copied": "Kopyalandı"
+    },
     "eyebrow": "Tanımlar",
     "navHeading": "Tanımlar",
     "tabs": {
@@ -990,34 +998,69 @@
       "sending": "Gönderiliyor…",
       "useTemplate": "Şablon kullan",
       "insertPortalLink": "Portal Bağlantısı Ekle",
+      "portalLinkQuestionnaireOnly": "Bu bağlantı yalnızca tıbbi anketi kapsar. Plan incelemesini eklemek için hastanın doğum tarihini veya pasaport numarasını girin.",
       "generatingLink": "Oluşturuluyor…"
     }
   },
   "TemplatesAdmin": {
     "kicker": "Klinik Yönetimi",
-    "title": "WhatsApp Şablonları",
-    "description": "Temsilcilerinizin 24 saatlik sohbet penceresinden çıkmadan bir WhatsApp sohbetine ekleyebileceği, İngilizce veya Türkçe, önceden onaylanmış yanıt metinleri.",
+    "title": "Mesaj Şablonları",
+    "description": "Sağlayıcı onaylı mesaj metinleri, dile göre. Temsilciler onaylı şablonları sohbete ekleyebilir; otomatik mesajlar (randevu hatırlatmaları gibi) şablonları anahtarlarıyla kullanır — eksik dilde İngilizceye döner, asla başka bir dile değil.",
     "form": {
-      "namePlaceholder": "Şablon adı",
-      "bodyPlaceholder": "Şablon metni",
-      "localeEn": "İngilizce",
-      "localeTr": "Türkçe",
+      "nameLabel": "Şablon adı",
+      "namePlaceholder": "ör. Randevu hatırlatması",
+      "categoryLabel": "Kategori",
+      "localeLabel": "Dil",
+      "headerLabel": "Başlık / e-posta konusu",
+      "headerPlaceholder": "İsteğe bağlı — tedavi bilgisi içermemeli",
+      "bodyLabel": "Mesaj metni",
+      "bodyPlaceholder": "{{yer tutucular}} kullanın, ör. Merhaba {{firstName}}",
+      "variablesLabel": "Değişkenler (virgülle ayrılmış, sırayla)",
+      "useDetected": "Algılananları kullan",
+      "detected": "Metinde algılanan: {list}",
+      "undeclared": "Kullanılmış ama tanımlanmamış: {list}",
+      "unused": "Tanımlanmış ama kullanılmamış: {list}",
+      "duplicates": "İki kez tanımlanmış: {list}",
+      "reapprovalNote": "Metni değiştirmek bu sürümü Taslak durumuna döndürür — yeniden onay gerekir.",
       "cancelButton": "İptal"
     },
     "table": {
-      "columnName": "Ad",
-      "columnLocale": "Dil",
-      "columnBody": "Metin",
-      "columnActions": "İşlemler",
-      "addButton": "+ Ekle",
+      "addButton": "+ Şablon ekle",
       "addingButton": "Ekleniyor…",
       "saveButton": "Kaydet",
       "savingButton": "Kaydediliyor…",
       "editAction": "Düzenle",
       "deleteAction": "Sil",
-      "confirmDelete": "“{name}” şablonu silinsin mi? Bu işlem geri alınamaz.",
-      "emptyState": "Henüz şablon yok — yukarıdan birini ekleyin.",
+      "addVariant": "+ Dil ekle",
+      "noVariants": "Henüz dil eklenmedi.",
+      "activate": "Etkinleştir",
+      "deactivate": "Devre dışı bırak",
+      "inactive": "devre dışı",
+      "confirmDelete": "“{name}” şablonu ve tüm dilleri silinsin mi? Bu işlem geri alınamaz.",
+      "confirmDeleteVariant": "{locale} sürümü silinsin mi?",
+      "rejectionPrompt": "Sağlayıcının ret gerekçesi:",
+      "emptyState": "Henüz şablon yok — yukarıdan ekleyin.",
       "rowCount": "{count, plural, one {# şablon} other {# şablon}}"
+    },
+    "category": {
+      "UTILITY": "Hizmet",
+      "MARKETING": "Pazarlama",
+      "AUTHENTICATION": "Kimlik doğrulama"
+    },
+    "status": {
+      "DRAFT": "Taslak",
+      "PENDING": "Beklemede",
+      "APPROVED": "Onaylandı",
+      "REJECTED": "Reddedildi",
+      "PAUSED": "Duraklatıldı"
+    },
+    "locale": {
+      "en": "İngilizce",
+      "tr": "Türkçe",
+      "ar": "Arapça",
+      "de": "Almanca",
+      "fr": "Fransızca",
+      "nl": "Felemenkçe"
     }
   },
   "Scheduling": {
@@ -1041,7 +1084,7 @@
     "noResources": "Henüz kaynak tanımlanmadı.",
     "listHeading": "Bugünün randevuları",
     "emptyState": "Bu gün için planlanmış randevu yok.",
-    "confirmCancel": "Bu randevu iptal edilsin mi?",
+    "confirmCancel": "Bu randevu iptal edilsin mi? Zaman aralığı diğer randevulara açılır ve bu işlem geri alınamaz.",
     "confirmDelete": "“{title}” silinsin mi? Bu işlem geri alınamaz.",
     "status": {
       "SCHEDULED": "Planlandı",

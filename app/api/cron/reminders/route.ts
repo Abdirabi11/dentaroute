@@ -99,6 +99,8 @@ export async function GET(request: NextRequest) {
       if (sent) {
         finalStatus = "SENT";
         outboundId = sent.id;
+      } else if (attempts.some((a) => a.status === "BLOCKED_BY_BUDGET")) {
+        finalStatus = "BLOCKED_BY_BUDGET";
       } else if (attempts.length > 0 && attempts.every((a) => a.status === "BLOCKED_BY_CONSENT")) {
         finalStatus = "BLOCKED_BY_CONSENT";
       }

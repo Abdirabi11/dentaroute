@@ -238,7 +238,9 @@ export function CalendarBoard({ date, clinicTimezone, resources, appointments, p
                     <select
                       value={appointment.status}
                       onChange={(e) => handleStatusChange(appointment.id, e.target.value as AppointmentStatusValue)}
-                      disabled={isBusy}
+                      // Cancelling released the slot, so it's final (see
+                      // `updateAppointmentStatus`).
+                      disabled={isBusy || appointment.status === "CANCELLED"}
                       className="rounded-full border border-navy-800/20 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {APPOINTMENT_STATUS_VALUES.map((status) => (

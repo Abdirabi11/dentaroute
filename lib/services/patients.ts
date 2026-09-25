@@ -239,6 +239,27 @@ export interface ListPatientsResult {
  * a non-`viewAll` caller under this rule, matching "this userId is the
  * assigned agent on at least one associated Lead" literally.
  */
+export interface PatientOptionRow {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+/**
+ * Every patient the caller may see, as `{ id, name }` only — for pickers
+ * (e.g. the scheduling board's appointment form), which need the whole
+ * visible set rather than one page of `listPatients`. Same visibility rule
+ * as `listPatients`: non-`viewAll` callers only see patients with a lead
+ * assigned to them.
+ */
+export function listPatientOptions(clinicId: string, scope: { userId: string; viewAll: boolean }): Promise<PatientOptionRow[]> {
+  return prisma.patient.findMany({
+    where: { clinicId, deletedAt: null, ...(scope.viewAll ? {} : { leads: { some: { assignedToId: scope.userId } } }) },
+    select: { id: true, firstName: true, lastName: true },
+    orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+  });
+}
+
 export async function listPatients(params: ListPatientsParams): Promise<ListPatientsResult> {
   const { clinicId, scope, filters, page, perPage } = params;
   const now = new Date();
@@ -429,10 +450,13 @@ export interface PortalMedicalAnswerInput {
  * already gives), so without this check a crafted request could attach an
  * answer to a question belonging to a different clinic entirely.
  *
- * Task 4.4 — a patient's submission never silently overwrites a
- * `CLINICIAN`-sourced answer that actually differs from it: the prior
- * value is preserved in `previousValue`, `hasConflict` is set so staff can
- * find it, and an `AuditLog` entry records the collision (nothing today
+ * Task 4.4 — a patient's submission never overwrites a `CLINICIAN`-sourced
+ * answer that differs from it: the clinician's `value`/`detail`/`source`
+ * stay exactly as recorded, the patient's version goes into
+ * `patientConflictValue`/`patientConflictDetail`, `hasConflict` is set so
+ * staff can find it, and an `AuditLog` entry records the collision. The
+ * flag stays set across repeat submissions until the patient's answer
+ * matches the clinician's again (nothing today
  * reads `hasConflict` in a UI of its own yet — this is the data + audit
  * trail a future review screen builds on, not that screen itself, which
  * this task's own scope doesn't ask for). A patient revising their own
@@ -482,21 +506,21 @@ export async function submitPortalMedicalAnswers(patientId: string, answers: Por
       }
 
       const existing = existingByQuestionId.get(answer.questionId);
-      const isConflict = existing?.source === "CLINICIAN" && (existing.value ?? "") !== (answer.value ?? "");
 
-      await tx.medicalAnswer.upsert({
-        where: { patientId_questionId: { patientId, questionId: answer.questionId } },
-        create: { patientId, questionId: answer.questionId, value: answer.value, detail: answer.detail, source: "PATIENT" },
-        update: {
-          value: answer.value,
-          detail: answer.detail,
-          source: "PATIENT",
-          hasConflict: isConflict,
-          previousValue: isConflict ? existing.value : undefined,
-        },
-      });
+      if (existing?.source === "CLINICIAN") {
+        // Never written over: the clinician's answer stays the record of
+        // truth, the patient's disagreement is held beside it for review.
+        const isConflict = (existing.value ?? "") !== (answer.value ?? "");
+        await tx.medicalAnswer.update({
+          where: { id: existing.id },
+          data: {
+            hasConflict: isConflict,
+            patientConflictValue: isConflict ? (answer.value ?? null) : null,
+            patientConflictDetail: isConflict ? (answer.detail ?? null) : null,
+          },
+        });
+        if (!isConflict) continue;
 
-      if (isConflict) {
         await tx.auditLog.create({
           data: {
             // No CRM `User` acted here — the patient did, through the
@@ -507,11 +531,18 @@ export async function submitPortalMedicalAnswers(patientId: string, answers: Por
             clinicId: patient.clinicId,
             action: "PORTAL_ANSWER_CONFLICT",
             entityType: "MedicalAnswer",
-            entityId: existing!.id,
-            details: { questionId: answer.questionId, clinicianValue: existing!.value, patientValue: answer.value ?? null },
+            entityId: existing.id,
+            details: { questionId: answer.questionId, clinicianValue: existing.value, patientValue: answer.value ?? null },
           },
         });
+        continue;
       }
+
+      await tx.medicalAnswer.upsert({
+        where: { patientId_questionId: { patientId, questionId: answer.questionId } },
+        create: { patientId, questionId: answer.questionId, value: answer.value, detail: answer.detail, source: "PATIENT" },
+        update: { value: answer.value, detail: answer.detail, source: "PATIENT" },
+      });
     }
 
     await tx.patient.update({

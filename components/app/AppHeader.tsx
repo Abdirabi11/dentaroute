@@ -5,14 +5,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useTranslations } from "next-intl";
+import { ChevronDown, ShieldCheck } from "lucide-react";
 import { ThemeToggle } from "@/components/app/ThemeToggle";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 
 /* -------------------------------------------------------------------------
- * The main header nav, consolidated down to 8 top-level entries (was 10+
- * flat links overflowing the row), plus Scheduling (Task 4.3) added on top
- * of that count — a real day-to-day coordinator surface, not admin-only,
- * so it earned a spot rather than living only inside another module.
+ * The main header nav, in two groups:
+ * - PRIMARY_NAV — the day-to-day workflow (Dashboard, Leads, Operations,
+ *   Scheduling, Patients), always top-level links.
+ * - MANAGEMENT_NAV — reporting and configuration (Sales, Users,
+ *   Integrations, Definitions), collapsed into one "Admin" dropdown so the
+ *   row stays at six items instead of nine. For a non-admin only
+ *   Definitions is visible, and a one-item "Admin" menu would be both
+ *   pointless and mislabelled, so it's shown as a plain link instead.
  * `key` maps to messages/{en,tr}.json's "Navigation" namespace, resolved
  * with `t(key)` inside the component, same convention this file already
  * used.
@@ -38,8 +43,7 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
  * replaced by a dedicated Integrations Hub page
  * (app/[locale]/(protected)/admin/integrations/page.tsx), an app-store-
  * style grid that both of those, and every future connection, now live on.
- * Back to a single top-level link; the dropdown machinery that supported
- * it is gone from this file entirely, not just unused.
+ * It's now a single entry inside the "Admin" menu (`AdminNavMenu`).
  * ---------------------------------------------------------------------- */
 
 // Every literal used below as a `t(key)` argument — kept as one explicit
@@ -61,20 +65,31 @@ interface NavLinkConfig {
   adminOnly?: boolean;
 }
 
-const MAIN_NAV: NavLinkConfig[] = [
+const PRIMARY_NAV: NavLinkConfig[] = [
   { key: "dashboard", href: "/dashboard" },
   { key: "leads", href: "/leads" },
   { key: "operations", href: "/operations" },
   { key: "scheduling", href: "/scheduling" },
   { key: "patients", href: "/patients" },
+];
+
+const MANAGEMENT_NAV: NavLinkConfig[] = [
   { key: "sales", href: "/reports", adminOnly: true },
   { key: "users", href: "/admin/users", adminOnly: true },
   { key: "integrations", href: "/admin/integrations", adminOnly: true },
   { key: "definitions", href: "/definitions/stages", activePrefix: "/definitions" },
 ];
 
+/** Admin pages with no entry of their own in the menu (e.g. the message
+ * templates reached from Integrations) still light up the "Admin" trigger. */
+const MANAGEMENT_EXTRA_PREFIXES = ["/admin"];
+
 function isPathActive(pathname: string | null, href: string): boolean {
   return pathname === href || (pathname?.startsWith(`${href}/`) ?? false);
+}
+
+function isEntryActive(pathname: string | null, entry: NavLinkConfig): boolean {
+  return isPathActive(pathname, entry.activePrefix ?? entry.href);
 }
 
 /** Desktop nav item — a sleek bottom-border underline on the active item
@@ -89,6 +104,10 @@ const NAV_LINK_CLASS = (active: boolean) =>
       ? "border-gold-400 text-navy-800 dark:text-foreground"
       : "border-transparent text-slate-500 hover:text-navy-800 dark:text-muted-foreground dark:hover:text-foreground"
   }`;
+
+/** The "Admin" dropdown trigger — same underline treatment as a link, so it
+ * sits in the row as an equal, plus an icon and a chevron. */
+const NAV_TRIGGER_CLASS = (active: boolean) => `${NAV_LINK_CLASS(active)} inline-flex items-center gap-1.5`;
 
 /** A mobile/tablet menu item — a filled rounded row, same style the
  * account menu's own panel items already use. */
@@ -144,11 +163,20 @@ function useDismissiblePanel(open: boolean, onDismiss: () => void) {
 }
 
 /**
- * Below the breakpoint where 8 items can't stay on one line, the desktop
+ * Below the breakpoint where the nav row can't stay on one line, the desktop
  * `<nav>` (see `AppHeader`'s own `hidden xl:flex`) is replaced by a single
- * hamburger trigger opening every item as one stacked list.
+ * hamburger trigger opening every item as one stacked list, with the
+ * management entries under their own "Admin" heading.
  */
-function MobileNavMenu({ items, pathname }: { items: NavLinkConfig[]; pathname: string | null }) {
+function MobileNavMenu({
+  primary,
+  management,
+  pathname,
+}: {
+  primary: NavLinkConfig[];
+  management: NavLinkConfig[];
+  pathname: string | null;
+}) {
   const t = useTranslations("Navigation");
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -171,14 +199,62 @@ function MobileNavMenu({ items, pathname }: { items: NavLinkConfig[]; pathname: 
           role="menu"
           className="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lux dark:border-border dark:bg-card"
         >
-          {items.map((entry) => {
-            const active = isPathActive(pathname, entry.activePrefix ?? entry.href);
-            return (
-              <Link key={entry.key} href={entry.href} role="menuitem" onClick={close} className={PANEL_ITEM_CLASS(active)}>
-                {t(entry.key)}
-              </Link>
-            );
-          })}
+          {primary.map((entry) => (
+            <Link key={entry.key} href={entry.href} role="menuitem" onClick={close} className={PANEL_ITEM_CLASS(isEntryActive(pathname, entry))}>
+              {t(entry.key)}
+            </Link>
+          ))}
+          {management.length > 0 ? (
+            <>
+              <div className="mx-2 my-1.5 border-t border-slate-100 dark:border-border" />
+              <p className="m-0 flex items-center gap-1.5 px-3.5 pb-1 pt-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">
+                <ShieldCheck size={12} aria-hidden="true" />
+                {t("admin")}
+              </p>
+              {management.map((entry) => (
+                <Link key={entry.key} href={entry.href} role="menuitem" onClick={close} className={PANEL_ITEM_CLASS(isEntryActive(pathname, entry))}>
+                  {t(entry.key)}
+                </Link>
+              ))}
+            </>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The desktop "Admin" dropdown: reporting and configuration pages grouped
+ * behind one trigger. The trigger reads as active whenever the current page
+ * is one of its items (or any other `/admin/*` page), so the user can
+ * always see which part of the app they're in.
+ */
+function AdminNavMenu({ items, pathname }: { items: NavLinkConfig[]; pathname: string | null }) {
+  const t = useTranslations("Navigation");
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const ref = useDismissiblePanel(open, close);
+
+  const active = items.some((entry) => isEntryActive(pathname, entry)) || MANAGEMENT_EXTRA_PREFIXES.some((prefix) => isPathActive(pathname, prefix));
+
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="menu" aria-expanded={open} className={NAV_TRIGGER_CLASS(active)}>
+        <ShieldCheck size={15} aria-hidden="true" />
+        {t("admin")}
+        <ChevronDown size={14} aria-hidden="true" className={`transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          className="absolute left-1/2 top-full z-50 mt-3 w-56 -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lux dark:border-border dark:bg-card"
+        >
+          {items.map((entry) => (
+            <Link key={entry.key} href={entry.href} role="menuitem" onClick={close} className={PANEL_ITEM_CLASS(isEntryActive(pathname, entry))}>
+              {t(entry.key)}
+            </Link>
+          ))}
         </div>
       ) : null}
     </div>
@@ -269,7 +345,11 @@ export function AppHeader() {
   const t = useTranslations("Navigation");
   const isAdmin = session?.user?.role === "ADMIN";
 
-  const visibleNav = MAIN_NAV.filter((entry) => !entry.adminOnly || isAdmin);
+  const visibleManagement = MANAGEMENT_NAV.filter((entry) => !entry.adminOnly || isAdmin);
+  // A single remaining item (a non-admin's Definitions) is a plain link,
+  // not a one-item "Admin" menu.
+  const managementAsMenu = visibleManagement.length > 1;
+  const topLevelLinks = managementAsMenu ? PRIMARY_NAV : [...PRIMARY_NAV, ...visibleManagement];
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-border dark:bg-background/90">
@@ -296,19 +376,22 @@ export function AppHeader() {
         </div>
 
         {/* Zone 2 — nav links, centered. `hidden xl:flex`, not `flex-wrap`:
-            on any screen that genuinely can't fit all 8 items on one line,
+            on any screen that genuinely can't fit the whole row on one line,
             wrapping to a second row is exactly the "looks terrible" result
             the last header pass fixed — `MobileNavMenu` below is the real
             fallback for that case, not a second nav row. */}
-        <nav className="hidden items-center justify-center gap-4 xl:flex">
-          {visibleNav.map((entry) => {
-            const active = isPathActive(pathname, entry.activePrefix ?? entry.href);
-            return (
-              <Link key={entry.key} href={entry.href} className={NAV_LINK_CLASS(active)}>
-                {t(entry.key)}
-              </Link>
-            );
-          })}
+        <nav className="hidden items-center justify-center gap-5 xl:flex">
+          {topLevelLinks.map((entry) => (
+            <Link key={entry.key} href={entry.href} className={NAV_LINK_CLASS(isEntryActive(pathname, entry))}>
+              {t(entry.key)}
+            </Link>
+          ))}
+          {managementAsMenu ? (
+            <>
+              <span aria-hidden="true" className="h-4 w-px bg-slate-200 dark:bg-border" />
+              <AdminNavMenu items={visibleManagement} pathname={pathname} />
+            </>
+          ) : null}
         </nav>
 
         {/* Zone 3 — below `xl` the nav above is hidden entirely and the
@@ -316,7 +399,7 @@ export function AppHeader() {
             Both live in this one `flex-1 justify-end` zone so they land
             flush right together. */}
         <div className="flex flex-1 items-center justify-end gap-2">
-          <MobileNavMenu items={visibleNav} pathname={pathname} />
+          <MobileNavMenu primary={PRIMARY_NAV} management={visibleManagement} pathname={pathname} />
           <UserMenu />
         </div>
       </div>
