@@ -33,6 +33,9 @@ export interface NormalizedLead {
     formId?: string;
     formName?: string;
     isOrganic?: boolean;
+    /** Task 4.5 — offline-conversion join key (gclid / ttclid / ctwa_clid). */
+    clickId?: string;
+    clickIdKind?: "gclid" | "ttclid" | "ctwa_clid";
   };
   answers: { key: string; value: string }[];
   submittedAt: Date;

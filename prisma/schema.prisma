@@ -1617,8 +1617,15 @@ model LeadAttribution {
   /// nothing writes this yet).
   parsed Json?
 
+  /// Task 4.5 — the platform click id, the join key for uploading offline
+  /// conversions back (Google Offline Conversion Import, TikTok Events API,
+  /// Meta CAPI).
+  clickId     String? // gclid | ttclid | ctwa_clid
+  clickIdKind String? // "gclid" | "ttclid" | "ctwa_clid"
+
   @@index([campaignId])
   @@index([adId])
+  @@index([clickId])
   @@map("lead_attributions")
 }
 

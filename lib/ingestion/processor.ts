@@ -247,6 +247,8 @@ export async function processHydratedLead(
             formId: normalizedLead.attribution.formId,
             formName: normalizedLead.attribution.formName,
             isOrganic: normalizedLead.attribution.isOrganic ?? false,
+            clickId: normalizedLead.attribution.clickId,
+            clickIdKind: normalizedLead.attribution.clickIdKind,
             parsed: buildParsedAttribution(normalizedLead.attribution),
           },
         },
