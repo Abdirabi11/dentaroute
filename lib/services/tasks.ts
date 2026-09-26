@@ -1,5 +1,6 @@
 import type { Prisma, Task, TaskStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { recomputeNextActionDueAt } from "@/lib/services/sla";
 import { getClinicTodayBoundaries } from "@/lib/datetime";
 import type { CreateTaskInput } from "@/lib/validation/crm";
 
@@ -74,6 +75,7 @@ export async function createTask(clinicId: string, actorId: string, input: Creat
           meta: { taskId: task.id, title: task.title },
         },
       });
+      await recomputeNextActionDueAt(tx, input.leadId);
     }
 
     return task;
@@ -130,6 +132,7 @@ export async function updateTaskStatus(clinicId: string, actorId: string, taskId
         },
       });
     }
+    if (existing.leadId) await recomputeNextActionDueAt(tx, existing.leadId);
 
     return task;
   });

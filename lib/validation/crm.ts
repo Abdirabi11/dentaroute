@@ -137,6 +137,11 @@ export type UpdateLeadStageInput = z.infer<typeof updateLeadStageSchema>;
  * and service toggles.
  * ---------------------------------------------------------------------- */
 
+export const updateLeadSourceSchema = z.object({
+  id: z.string().min(1),
+  sourceId: z.string().min(1),
+});
+
 export const assignLeadSchema = z.object({
   id: z.string().min(1),
   // Absent/"" both mean "unassign" — same `optionalSelectId` treatment as
@@ -536,6 +541,8 @@ const optionalSearchDate = () => z.preprocess(emptyStringToUndefined, z.coerce.d
 export const listLeadsSearchParamsSchema = z.object({
   page: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().optional()).default(1),
   perPage: z.preprocess(emptyStringToUndefined, z.coerce.number().int().positive().max(100).optional()).default(20),
+  // Unknown values fall back to the default rather than erroring the page.
+  sort: z.enum(["created_desc", "created_asc", "name_asc", "name_desc"]).catch("created_desc").default("created_desc"),
   search: optionalSearchParam(),
   dateFrom: optionalSearchDate(),
   dateTo: optionalSearchDate(),

@@ -99,6 +99,8 @@ model User {
   // OUTBOUND message sent through this app (`Message.authorAgentId`).
   conversations Conversation[]
   messages      Message[]
+  // Phase 5: calls this user made/took.
+  callLogs      CallLog[]
 
   // Phase 4: Appointment Scheduling (Task 4.3) back-relation.
   createdAppointments Appointment[]
@@ -786,6 +788,19 @@ model Lead {
   planAssignedAt DateTime?
   offerSentAt    DateTime?
 
+  // Phase 5 — SLA enforcement (lib/services/sla.ts). `assignedAt` starts
+  // the first-contact clock (set on every assignment, cleared on unassign),
+  // so re-assigning an old lead gives the new agent a fresh window instead
+  // of an instant breach. `lastTouchedAt` is the last real agent contact
+  // (note, call, WhatsApp, stage move) — unlike `lastActivityAt`, which an
+  // admin re-assigning the lead also bumps. `nextActionDueAt` is the
+  // earliest of the pending first-contact deadline and the lead's open task
+  // due dates. `isRotting` = first-contact SLA breached and still untouched.
+  assignedAt      DateTime?
+  lastTouchedAt   DateTime?
+  nextActionDueAt DateTime?
+  isRotting       Boolean   @default(false)
+
   // Task 3.3d — qualifying answers promoted out of an ingested ad lead's
   // raw `field_data` (lib/ingestion/processor.ts's own `extractQualifyingAnswers`).
   // Free-text/nullable, not enums: only ever set by the ingestion pipeline
@@ -815,10 +830,14 @@ model Lead {
   attribution   LeadAttribution?
   // Phase 3: WhatsApp Audit Archive (Task 3.4a) back-relation.
   conversations Conversation[]
+  // Phase 5: call log (immutable).
+  callLogs      CallLog[]
 
   @@unique([clinicId, phoneE164])
   @@index([clinicId, stageId, lastActivityAt])
   @@index([clinicId, assignedToId, lastActivityAt])
+  @@index([assignedToId, isRotting, nextActionDueAt])
+  @@index([assignedAt])
   @@index([clinicId, operationDate])
   @@index([clinicId, createdAt])
   @@index([patientId])
@@ -830,6 +849,7 @@ enum ActivityType {
   STAGE_CHANGE
   ASSIGNED
   TEAM_CHANGED
+  SOURCE_CHANGED
   SERVICES_CHANGED
   CALL
   WHATSAPP
@@ -851,6 +871,9 @@ enum ActivityType {
   // not a CRM agent action.
   OFFER_ACCEPTED
   OFFER_DECLINED
+  // Phase 5: SLA enforcement — written by the SLA sweep (userId "system").
+  SLA_BREACH
+  AUTO_REASSIGNED
 }
 
 model Activity {
@@ -2354,4 +2377,50 @@ model AttributionDaily {
   @@unique([clinicId, date, channel, adId])
   @@index([clinicId, date])
   @@map("attribution_daily")
+}
+
+/**
+ * ----------------------------------------------------------------------
+ * Phase 5 — Call log. Append-only: one row per call, written by
+ * `logCall` (lib/services/calls.ts) and never updated or deleted by the
+ * app, so call history can't be quietly rewritten after the fact. Every
+ * row also writes a CALL `Activity` on the lead's timeline.
+ * ----------------------------------------------------------------------
+ */
+
+enum CallDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum CallStatus {
+  ANSWERED
+  MISSED
+  VOICEMAIL
+}
+
+model CallLog {
+  id       String @id @default(cuid())
+  clinicId String
+
+  leadId String
+  lead   Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  /// The agent on the call. Restrict: a user leaving must not erase call history.
+  agentId String
+  agent   User   @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  direction       CallDirection
+  status          CallStatus
+  durationSeconds Int           @default(0)
+  recordingUrl    String?
+  notes           String?
+
+  /// When the call happened (may be earlier than `createdAt` for a call logged afterwards).
+  calledAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@index([leadId, calledAt])
+  @@index([clinicId, agentId, calledAt])
+  @@map("call_logs")
 }

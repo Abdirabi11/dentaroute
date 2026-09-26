@@ -1,5 +1,6 @@
 import type { Gender, Lead, Patient, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { markLeadTouched, startAssignmentClock } from "@/lib/services/sla";
 import { parsePhone } from "@/lib/phone";
 import { getClinicTodayBoundaries } from "@/lib/datetime";
 import { triggerCapiForWonLead } from "@/lib/ingestion/meta-capi";
@@ -105,6 +106,13 @@ export async function createLead(clinicId: string, actorId: string, input: Creat
       },
     });
 
+    // SLA: assigning someone else starts their first-contact clock; an agent
+    // creating a lead for themselves is already in contact with the person.
+    if (input.assignedToId) {
+      await startAssignmentClock(tx, lead.id, input.assignedToId);
+      if (input.assignedToId === actorId) await markLeadTouched(tx, lead.id);
+    }
+
     return lead;
   });
 }
@@ -172,6 +180,7 @@ export async function updateLeadStage(
         meta: { fromStageId: existingLead.stageId, toStageId: stageId },
       },
     });
+    await markLeadTouched(tx, leadId);
 
     // Task 3.3f — only on the transition *into* WON, not every subsequent
     // move between WON-kind stages (a clinic can define more than one, e.g.
@@ -574,10 +583,22 @@ export function getAssignableAgents(clinicId: string): Promise<AssignableAgent[]
  * ---------------------------------------------------------------------- */
 
 const LEAD_LIST_INCLUDE = {
-  stage: { select: { name: true, color: true } },
-  source: { select: { name: true } },
-  assignedTo: { select: { name: true, email: true } },
+  stage: { select: { id: true, name: true, color: true } },
+  source: { select: { id: true, name: true } },
+  assignedTo: { select: { id: true, name: true, email: true } },
+  services: { select: { service: { select: { id: true, nameEn: true, nameTr: true } } } },
 } as const;
+
+/** Sort orders the leads list supports (`?sort=`); default newest first. */
+export type LeadListSort = "created_desc" | "created_asc" | "name_asc" | "name_desc";
+
+const LEAD_LIST_ORDER: Record<LeadListSort, Prisma.LeadOrderByWithRelationInput[]> = {
+  created_desc: [{ createdAt: "desc" }],
+  created_asc: [{ createdAt: "asc" }],
+  // Unnamed leads sort last either way; createdAt breaks ties stably.
+  name_asc: [{ fullName: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+  name_desc: [{ fullName: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+};
 
 export interface LeadFilters {
   search?: string;
@@ -613,6 +634,7 @@ export interface ListLeadsScope {
 export interface ListLeadsParams {
   page: number;
   perPage: number;
+  sort?: LeadListSort;
   filters?: LeadFilters;
   scope: ListLeadsScope;
 }
@@ -718,7 +740,7 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
       where: { ...where, stage: { kind: "ACTIVE", staleAfterDays: { not: null } } },
       include: {
         ...LEAD_LIST_INCLUDE,
-        stage: { select: { name: true, color: true, staleAfterDays: true } },
+        stage: { select: { id: true, name: true, color: true, staleAfterDays: true } },
       },
     });
 
@@ -732,7 +754,7 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
     prisma.lead.findMany({
       where,
       include: LEAD_LIST_INCLUDE,
-      orderBy: { createdAt: "desc" },
+      orderBy: LEAD_LIST_ORDER[params.sort ?? "created_desc"],
       skip: (page - 1) * perPage,
       take: perPage,
     }),
@@ -793,6 +815,7 @@ export async function addLeadNote(clinicId: string, actorId: string, leadId: str
     await tx.activity.create({
       data: { clinicId, leadId, userId: actorId, type: "NOTE", body },
     });
+    await markLeadTouched(tx, leadId);
 
     return lead;
   });
@@ -830,7 +853,29 @@ export async function assignLead(
         meta: { fromAssignedToId: existingLead.assignedToId, toAssignedToId: assignedToId ?? null },
       },
     });
+    // A new assignee gets a fresh first-contact window; unassigning stops it.
+    if ((assignedToId ?? null) !== existingLead.assignedToId) {
+      await startAssignmentClock(tx, leadId, assignedToId ?? null);
+    }
 
+    return lead;
+  });
+}
+
+/** Source is `NOT NULL` on `Lead`, so there's no "clear" — only a switch to
+ * another source of the same clinic. Logged like assignment/team changes. */
+export async function updateLeadSource(clinicId: string, actorId: string, leadId: string, sourceId: string): Promise<Lead> {
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true, sourceId: true } });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+
+    const source = await tx.source.findUnique({ where: { id: sourceId }, select: { clinicId: true } });
+    if (!source || source.clinicId !== clinicId) throw new Error("Source not found");
+
+    const lead = await tx.lead.update({ where: { id: leadId }, data: { sourceId, lastActivityAt: new Date() } });
+    await tx.activity.create({
+      data: { clinicId, leadId, userId: actorId, type: "SOURCE_CHANGED", meta: { fromSourceId: existingLead.sourceId, toSourceId: sourceId } },
+    });
     return lead;
   });
 }

@@ -1,5 +1,6 @@
 import type { Message } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { markLeadTouched } from "@/lib/services/sla";
 
 /* -------------------------------------------------------------------------
  * Phase 4.1 — the outbound half of the Wazzup integration: an agent
@@ -83,6 +84,12 @@ export async function sendWhatsAppMessage(clinicId: string, agentId: string, con
       data: { lastMessageAt: sentAt, messageCount: { increment: 1 } },
     }),
   ]);
+
+  // An agent's WhatsApp reply is contact: it stops the lead's SLA clock.
+  if (conversation.leadId) {
+    const leadId = conversation.leadId;
+    await prisma.$transaction((tx) => markLeadTouched(tx, leadId));
+  }
 
   return message;
 }

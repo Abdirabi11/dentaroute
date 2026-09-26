@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { ReportsTabs } from "@/components/reports/ReportsTabs";
 import { getAttributionReport } from "@/app/actions/reports";
 import { AttributionTable } from "@/components/reports/AttributionTable";
 import { ReportsDateRangePicker } from "@/components/reports/ReportsDateRangePicker";
@@ -22,11 +22,6 @@ export default async function AttributionReportPage({ searchParams }: Attributio
   const resolvedSearchParams = await searchParams;
   const [report, t] = await Promise.all([getAttributionReport(resolvedSearchParams), getTranslations("Reports")]);
 
-  const reportsTabs = [
-    { href: "/reports", label: t("tabs.sales") },
-    { href: "/reports/performance", label: t("tabs.performance") },
-    { href: "/reports/attribution", label: t("tabs.attribution") },
-  ];
 
   return (
     <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
@@ -38,24 +33,7 @@ export default async function AttributionReportPage({ searchParams }: Attributio
         </p>
       </div>
 
-      <nav className="mb-6 flex gap-1 border-b border-slate-100 dark:border-border">
-        {reportsTabs.map((tab) => {
-          const active = tab.href === "/reports/attribution";
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={`border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-                active
-                  ? "border-gold-400 text-navy-800 dark:text-foreground"
-                  : "border-transparent text-slate-400 hover:text-navy-800 dark:hover:text-foreground"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          );
-        })}
-      </nav>
+      <ReportsTabs active="/reports/attribution" />
 
       <ReportsDateRangePicker dateFrom={report.dateFrom} dateTo={report.dateTo} />
 

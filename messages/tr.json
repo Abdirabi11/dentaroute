@@ -16,6 +16,43 @@
     "settings": "Ayarlar",
     "logOut": "Çıkış Yap"
   },
+  "Playbook": {
+    "title": "Odak modu — şimdi bunlarla iletişime geçin",
+    "subtitle": "Sizi bekleyen {count} aday, en acil olan önce.",
+    "emptySubtitle": "Size atanmış acil bir aday yok.",
+    "empty": "Her şey yolunda — bekleyen, geciken veya yeni aday yok.",
+    "rottingCount": "{count} SLA aşıldı",
+    "unnamedLead": "İsimsiz aday",
+    "reason": {
+      "rotting": "SLA aşıldı",
+      "overdue": "Gecikmiş",
+      "new": "Yeni",
+      "rottingDetail": "Henüz ilk temas yok — {waiting} bekliyor",
+      "overdueDetail": "Sonraki işlem {overdue} gecikti",
+      "overdueTask": "“{task}” {overdue} gecikti",
+      "newDetail": "Yeni aday, {age} önce geldi"
+    },
+    "actions": {
+      "call": "Ara",
+      "whatsapp": "WhatsApp",
+      "logCall": "Aramayı kaydet",
+      "open": "Aç"
+    },
+    "call": {
+      "direction": "Yön",
+      "outbound": "Giden",
+      "inbound": "Gelen",
+      "outcome": "Sonuç",
+      "answered": "Cevaplandı",
+      "missed": "Cevapsız",
+      "voicemail": "Sesli mesaj",
+      "minutes": "Dakika",
+      "notes": "Notlar (isteğe bağlı)",
+      "cancel": "İptal",
+      "save": "Aramayı kaydet",
+      "saving": "Kaydediliyor…"
+    }
+  },
   "Theme": {
     "groupLabel": "Tema",
     "light": "Açık",
@@ -362,6 +399,48 @@
       "clearFilters": "Filtreleri temizle"
     },
     "list": {
+      "close": "Kapat",
+      "search": "Ara...",
+      "pleaseSelect": "Lütfen seçin",
+      "noResults": "Sonuç yok",
+      "removeService": "{name} kaldır",
+      "popover": {
+        "status": "Durum seçin",
+        "agent": "Temsilci seçin",
+        "source": "Kaynak seçin",
+        "services": "Hizmet seçin"
+      },
+      "status": "Durum",
+      "emailPhone": "E-posta ve Telefon",
+      "services": "Hizmetler",
+      "date": "Tarih",
+      "quickActions": "Hızlı işlemler",
+      "noCountry": "Ülke yok",
+      "notSelected": "Seçilmedi",
+      "noServicesDefined": "Henüz tanımlı hizmet yok.",
+      "editSource": "Kaynağı değiştir",
+      "editAgent": "Temsilciyi değiştir",
+      "editStatus": "Durumu değiştir",
+      "editServices": "Hizmetleri değiştir",
+      "updated": "Güncellendi: {date}",
+      "elapsed": {
+        "justNow": "Az önce",
+        "minutes": "{minutes} dakika önce",
+        "hoursMinutes": "{hours} saat {minutes} dakika önce",
+        "daysHours": "{days} gün {hours} saat önce"
+      },
+      "actions": {
+        "view": "Adayı görüntüle",
+        "copyLink": "Bu adayın bağlantısını kopyala",
+        "copied": "Bağlantı kopyalandı",
+        "call": "Ara",
+        "video": "Görüntülü görüşme başlat (Google Meet)",
+        "whatsapp": "WhatsApp'ı aç"
+      },
+      "selectLead": "{name} seç",
+      "selectAll": "Bu sayfadaki tüm adayları seç",
+      "selectedCount": "{count} aday seçildi",
+      "clearSelection": "Temizle",
       "name": "İsim",
       "contact": "İletişim",
       "sourceAgent": "Kaynak / Temsilci",
@@ -442,6 +521,9 @@
         "stageChange": "Aşama değişikliği",
         "assignment": "Atama",
         "teamChange": "Ekip değişikliği",
+        "sourceChange": "Kaynak değiştirildi",
+        "slaBreach": "SLA aşıldı — zamanında ilk temas yok",
+        "autoReassigned": "Otomatik olarak atama kaldırıldı — ilk temas yok",
         "services": "Hizmetler",
         "call": "Arama",
         "whatsapp": "WhatsApp",
@@ -1102,7 +1184,8 @@
     "tabs": {
       "sales": "Satış Raporlaması",
       "performance": "Temsilci Hız Performansı",
-      "attribution": "Kampanya ROI"
+      "attribution": "Kampanya ROI",
+      "xray": "Temsilci Röntgeni"
     },
     "metrics": {
       "totalLeads": "Toplam Müşteri Adayı",
@@ -1154,6 +1237,26 @@
       "unattributedCampaign": "Bilinmeyen kampanya",
       "emptyState": "Bu dönemde atfedilmiş harcama, müşteri adayı veya gelir yok.",
       "footnote": "Veriler gece çalışan özet işinden gelir; bugünkü hareketler yarın görünür. Döviz çevirisi şu an sabit yer tutucu kurlar kullanmaktadır."
+    },
+    "xray": {
+      "kicker": "Klinik Yönetimi",
+      "title": "Temsilci Röntgeni",
+      "description": "Seçilen dönem için tüm temsilcilerin yan yana görünümü: yeni leadlere ne kadar hızlı ulaştıkları, ne kadar yoğun takip ettikleri ve SLA'yı ne sıklıkla ihlal ettikleri.",
+      "columnAgent": "Temsilci",
+      "columnLeads": "Leadler",
+      "columnSpeedToLead": "İlk Temas Hızı",
+      "columnTouchCadence": "Temas / Lead",
+      "columnSlaBreaches": "SLA İhlalleri",
+      "columnAutoReassigned": "Otomatik Geri Alınan",
+      "columnRottingNow": "Şu An Bekleyen",
+      "columnCalls": "Aramalar",
+      "columnTalkTime": "Konuşma Süresi",
+      "hintSpeedToLead": "Lead oluşturulmasından atanan temsilcinin ilk temasına kadar geçen ortalama süre",
+      "hintTouchCadence": "Atanan lead başına ortalama giden arama, WhatsApp ve e-posta sayısı",
+      "uncontacted": "{count} henüz aranmadı",
+      "touchesTotal": "toplam {count}",
+      "answered": "{count} cevaplandı",
+      "emptyState": "Bu klinikte temsilci bulunamadı."
     }
   },
   "Users": {

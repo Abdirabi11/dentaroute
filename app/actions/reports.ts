@@ -16,6 +16,7 @@ import {
   REPORTING_CURRENCY,
   type CampaignAttributionRow,
 } from "@/lib/services/attribution";
+import { getAgentXray as getAgentXrayService, type AgentXrayRow } from "@/lib/services/xray";
 import type { Currency } from "@prisma/client";
 
 /* -------------------------------------------------------------------------
@@ -174,5 +175,29 @@ export async function getAttributionReport(rawSearchParams: Record<string, strin
     reportingCurrency: REPORTING_CURRENCY,
     dateFrom: `${fromDate}T00:00:00.000Z`,
     dateTo: `${toDate}T00:00:00.000Z`,
+  };
+}
+
+export interface AgentXrayReportDto {
+  agents: AgentXrayRow[];
+  dateFrom: string;
+  dateTo: string;
+}
+
+/**
+ * Phase 5 — Manager's X-ray: speed to lead, touch cadence, SLA breaches
+ * and calls per agent. ADMIN-only like every `/reports*` action; defaults
+ * to the current clinic-local month. Metric definitions: lib/services/xray.ts.
+ */
+export async function getAgentXrayReport(rawSearchParams: Record<string, string | string[] | undefined>): Promise<AgentXrayReportDto> {
+  const sessionUser = await requireAdminUser();
+  const { from, to } = await resolveReportDateRange(sessionUser, rawSearchParams);
+
+  const agents = await getAgentXrayService(sessionUser.clinicId, { from, to });
+
+  return {
+    agents,
+    dateFrom: from.toISOString(),
+    dateTo: inclusiveDateTo(to),
   };
 }

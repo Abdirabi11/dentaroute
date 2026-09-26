@@ -1,6 +1,7 @@
 import type { AdAccount, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
+import { startAssignmentClock } from "@/lib/services/sla";
 import type { NormalizedLead } from "./types";
 
 /* -------------------------------------------------------------------------
@@ -254,6 +255,9 @@ export async function processHydratedLead(
         },
       },
     });
+
+    // SLA: a routed ad lead starts its agent's first-contact clock.
+    if (assignedToId) await startAssignmentClock(tx, lead.id, assignedToId);
 
     await tx.ingestedLead.update({
       where: { id: ingestedLeadId },

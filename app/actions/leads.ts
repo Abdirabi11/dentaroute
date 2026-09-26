@@ -13,6 +13,7 @@ import {
   toggleLeadServiceSchema,
   toggleLeadTagSchema,
   updateLeadInfoSchema,
+  updateLeadSourceSchema,
   updateLeadStageSchema,
   updateLeadTeamSchema,
 } from "@/lib/validation/crm";
@@ -35,6 +36,7 @@ import {
   updateLeadInfo as updateLeadInfoService,
   updateLeadStage as updateLeadStageService,
   updateLeadTeam as updateLeadTeamService,
+  updateLeadSource as updateLeadSourceService,
   type LeadAttentionPreviewRow,
   type LeadDetail,
   type LeadListRow,
@@ -52,14 +54,18 @@ export interface LeadListRowDto {
   id: string;
   fullName: string | null;
   phoneRaw: string;
+  phoneE164: string | null;
   phoneInvalid: boolean;
   email: string | null;
   country: string | null;
+  treatmentInterest: string | null;
   createdAt: string;
+  updatedAt: string;
   lastActivityAt: string | null;
-  stage: { name: string; color: string };
-  source: { name: string };
-  assignedTo: { name: string | null; email: string | null } | null;
+  stage: { id: string; name: string; color: string };
+  source: { id: string; name: string };
+  assignedTo: { id: string; name: string | null; email: string | null } | null;
+  services: { id: string; nameEn: string; nameTr: string | null }[];
 }
 
 export interface ListLeadsResultDto {
@@ -72,14 +78,18 @@ function toListRowDto(lead: LeadListRow): LeadListRowDto {
     id: lead.id,
     fullName: lead.fullName,
     phoneRaw: lead.phoneRaw,
+    phoneE164: lead.phoneE164,
     phoneInvalid: lead.phoneInvalid,
     email: lead.email,
     country: lead.country,
+    treatmentInterest: lead.treatmentInterest,
     createdAt: lead.createdAt.toISOString(),
+    updatedAt: lead.updatedAt.toISOString(),
     lastActivityAt: lead.lastActivityAt ? lead.lastActivityAt.toISOString() : null,
-    stage: { name: lead.stage.name, color: lead.stage.color },
-    source: { name: lead.source.name },
-    assignedTo: lead.assignedTo ? { name: lead.assignedTo.name, email: lead.assignedTo.email } : null,
+    stage: { id: lead.stage.id, name: lead.stage.name, color: lead.stage.color },
+    source: { id: lead.source.id, name: lead.source.name },
+    assignedTo: lead.assignedTo ? { id: lead.assignedTo.id, name: lead.assignedTo.name, email: lead.assignedTo.email } : null,
+    services: lead.services.map(({ service }) => service),
   };
 }
 
@@ -128,6 +138,7 @@ export async function listLeads(rawSearchParams: Record<string, string | string[
   const result = await listLeadsService(sessionUser.clinicId, {
     page: parsed.page,
     perPage: parsed.perPage,
+    sort: parsed.sort,
     filters: {
       search: parsed.search,
       dateRange: { from: parsed.dateFrom, to: parsed.dateTo },
@@ -278,6 +289,13 @@ export async function getLeadById(id: string): Promise<LeadDetailDto | null> {
 
 export const updateLeadStage = createSafeAction(updateLeadStageSchema, requireSessionUser, async ({ id, stageId }, user) => {
   const lead = await updateLeadStageService(user.clinicId, user.id, id, stageId);
+  revalidatePath(`/leads/${id}`);
+  revalidatePath("/leads");
+  return { id: lead.id };
+});
+
+export const updateLeadSource = createSafeAction(updateLeadSourceSchema, requireSessionUser, async ({ id, sourceId }, user) => {
+  const lead = await updateLeadSourceService(user.clinicId, user.id, id, sourceId);
   revalidatePath(`/leads/${id}`);
   revalidatePath("/leads");
   return { id: lead.id };

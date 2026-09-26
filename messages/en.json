@@ -16,6 +16,43 @@
     "settings": "Settings",
     "logOut": "Log out"
   },
+  "Playbook": {
+    "title": "Focus mode — contact these now",
+    "subtitle": "{count, plural, one {# lead} other {# leads}} waiting on you, most urgent first.",
+    "emptySubtitle": "Nothing urgent assigned to you.",
+    "empty": "You're all caught up — no rotting, overdue or new leads.",
+    "rottingCount": "{count} past SLA",
+    "unnamedLead": "Unnamed lead",
+    "reason": {
+      "rotting": "SLA breached",
+      "overdue": "Overdue",
+      "new": "New",
+      "rottingDetail": "No first contact yet — waiting {waiting}",
+      "overdueDetail": "Next action overdue by {overdue}",
+      "overdueTask": "“{task}” overdue by {overdue}",
+      "newDetail": "New lead, arrived {age} ago"
+    },
+    "actions": {
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "logCall": "Log call",
+      "open": "Open"
+    },
+    "call": {
+      "direction": "Direction",
+      "outbound": "Outbound",
+      "inbound": "Inbound",
+      "outcome": "Outcome",
+      "answered": "Answered",
+      "missed": "Missed",
+      "voicemail": "Voicemail",
+      "minutes": "Minutes",
+      "notes": "Notes (optional)",
+      "cancel": "Cancel",
+      "save": "Save call",
+      "saving": "Saving…"
+    }
+  },
   "Theme": {
     "groupLabel": "Theme",
     "light": "Light",
@@ -362,6 +399,48 @@
       "clearFilters": "Clear filters"
     },
     "list": {
+      "close": "Close",
+      "search": "Search...",
+      "pleaseSelect": "Please Select",
+      "noResults": "No matches",
+      "removeService": "Remove {name}",
+      "popover": {
+        "status": "Select status",
+        "agent": "Select agent",
+        "source": "Select source",
+        "services": "Select services"
+      },
+      "status": "Status",
+      "emailPhone": "Email & Phone",
+      "services": "Services",
+      "date": "Date",
+      "quickActions": "Quick actions",
+      "noCountry": "No country",
+      "notSelected": "Not selected",
+      "noServicesDefined": "No services defined yet.",
+      "editSource": "Change source",
+      "editAgent": "Change agent",
+      "editStatus": "Change status",
+      "editServices": "Change services",
+      "updated": "Updated: {date}",
+      "elapsed": {
+        "justNow": "Just now",
+        "minutes": "{minutes, plural, one {# minute} other {# minutes}} ago",
+        "hoursMinutes": "{hours, plural, one {# hour} other {# hours}} {minutes, plural, one {# minute} other {# minutes}} ago",
+        "daysHours": "{days, plural, one {# day} other {# days}} {hours, plural, one {# hour} other {# hours}} ago"
+      },
+      "actions": {
+        "view": "View lead",
+        "copyLink": "Copy link to this lead",
+        "copied": "Link copied",
+        "call": "Call",
+        "video": "Start a video call (Google Meet)",
+        "whatsapp": "Open WhatsApp"
+      },
+      "selectLead": "Select {name}",
+      "selectAll": "Select all leads on this page",
+      "selectedCount": "{count, plural, one {# lead selected} other {# leads selected}}",
+      "clearSelection": "Clear",
       "name": "Name",
       "contact": "Contact",
       "sourceAgent": "Source / Agent",
@@ -442,6 +521,9 @@
         "stageChange": "Stage change",
         "assignment": "Assignment",
         "teamChange": "Team change",
+        "sourceChange": "Source changed",
+        "slaBreach": "SLA breached — no first contact in time",
+        "autoReassigned": "Auto-unassigned — no first contact",
         "services": "Services",
         "call": "Call",
         "whatsapp": "WhatsApp",
@@ -1102,7 +1184,8 @@
     "tabs": {
       "sales": "Sales Reporting",
       "performance": "Agent Speed Performance",
-      "attribution": "Campaign ROI"
+      "attribution": "Campaign ROI",
+      "xray": "Agent X-Ray"
     },
     "metrics": {
       "totalLeads": "Total Leads",
@@ -1154,6 +1237,26 @@
       "unattributedCampaign": "Unknown campaign",
       "emptyState": "No attributed spend, leads or revenue in this period.",
       "footnote": "Figures come from the nightly rollup, so today's activity appears tomorrow. Currency conversion currently uses fixed placeholder rates."
+    },
+    "xray": {
+      "kicker": "Clinic Administration",
+      "title": "Agent X-Ray",
+      "description": "Side-by-side view of every agent for the selected period: how fast they reach new leads, how hard they work them, and how often the SLA catches them out.",
+      "columnAgent": "Agent",
+      "columnLeads": "Leads",
+      "columnSpeedToLead": "Speed to Lead",
+      "columnTouchCadence": "Touches / Lead",
+      "columnSlaBreaches": "SLA Breaches",
+      "columnAutoReassigned": "Auto-Unassigned",
+      "columnRottingNow": "Rotting Now",
+      "columnCalls": "Calls",
+      "columnTalkTime": "Talk Time",
+      "hintSpeedToLead": "Average time from lead creation to the assigned agent's first contact",
+      "hintTouchCadence": "Average outbound calls, WhatsApps and emails per assigned lead",
+      "uncontacted": "{count} not yet contacted",
+      "touchesTotal": "{count} total",
+      "answered": "{count} answered",
+      "emptyState": "No agents found for this clinic."
     }
   },
   "Users": {

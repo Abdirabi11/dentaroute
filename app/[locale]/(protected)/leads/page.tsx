@@ -4,7 +4,7 @@ import { requireSessionUser } from "@/lib/session";
 import { getActiveServices, getActiveSources, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
 import { getAssignableAgents, getClinicTimezone, getNeedsAttention, listLeads } from "@/app/actions/leads";
 import { LeadFiltersBar } from "@/components/leads/LeadFiltersBar";
-import { LeadListTable } from "@/components/leads/LeadListTable";
+import { LeadListTable, type LeadListServiceOption, type LeadListSort } from "@/components/leads/LeadListTable";
 import { NeedsAttentionBoard } from "@/components/leads/NeedsAttentionBoard";
 
 export const dynamic = "force-dynamic";
@@ -31,16 +31,18 @@ async function AllLeadsSection({
   teams,
   sources,
   services,
+  serviceNames,
   tags,
   agents,
   canFilterByAgent,
   clinicTimezone,
 }: {
   searchParams: SearchParams;
-  stages: Option[];
+  stages: (Option & { color: string })[];
   teams: Option[];
   sources: Option[];
   services: Option[];
+  serviceNames: LeadListServiceOption[];
   tags: Option[];
   agents: Option[];
   canFilterByAgent: boolean;
@@ -49,6 +51,8 @@ async function AllLeadsSection({
   const { rows, total } = await listLeads(searchParams);
   const page = Number(searchParams.page) || 1;
   const perPage = Number(searchParams.perPage) || 20;
+  const sortParam = typeof searchParams.sort === "string" ? searchParams.sort : "";
+  const sort: LeadListSort = ["created_asc", "name_asc", "name_desc"].includes(sortParam) ? (sortParam as LeadListSort) : "created_desc";
 
   return (
     <>
@@ -61,7 +65,19 @@ async function AllLeadsSection({
         agents={agents}
         canFilterByAgent={canFilterByAgent}
       />
-      <LeadListTable rows={rows} total={total} page={page} perPage={perPage} clinicTimezone={clinicTimezone} />
+      <LeadListTable
+        rows={rows}
+        total={total}
+        page={page}
+        perPage={perPage}
+        sort={sort}
+        clinicTimezone={clinicTimezone}
+        now={new Date().toISOString()}
+        stages={stages}
+        sources={sources}
+        agents={agents}
+        services={serviceNames}
+      />
     </>
   );
 }
@@ -90,10 +106,11 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
     getTranslations("Leads"),
   ]);
 
-  const stageOptions = stages.map((stage) => ({ id: stage.id, label: stage.name }));
+  const stageOptions = stages.map((stage) => ({ id: stage.id, label: stage.name, color: stage.color }));
   const teamOptions = teams.map((team) => ({ id: team.id, label: team.name }));
   const sourceOptions = sources.map((source) => ({ id: source.id, label: source.name }));
   const serviceOptions = services.map((service) => ({ id: service.id, label: service.nameEn }));
+  const serviceNames = services.map((service) => ({ id: service.id, nameEn: service.nameEn, nameTr: service.nameTr }));
   const tagOptions = tags.map((tag) => ({ id: tag.id, label: tag.label }));
   const agentOptions = agents.map((agent) => ({ id: agent.id, label: agent.name }));
 
@@ -140,6 +157,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
           teams={teamOptions}
           sources={sourceOptions}
           services={serviceOptions}
+          serviceNames={serviceNames}
           tags={tagOptions}
           agents={agentOptions}
           canFilterByAgent={canFilterByAgent}

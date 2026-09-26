@@ -3,6 +3,8 @@ import { getServerSession } from "next-auth";
 import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/lib/auth";
 import { getClinicAnalytics } from "@/app/actions/analytics";
+import { getNextBestActions } from "@/app/actions/playbook";
+import { AgentPlaybook } from "@/components/leads/AgentPlaybook";
 import { StatusBarChart } from "@/components/dashboard/StatusBarChart";
 import { PipelineTrendChart } from "@/components/dashboard/PipelineTrendChart";
 import { AgentPerformanceChart } from "@/components/dashboard/AgentPerformanceChart";
@@ -29,7 +31,8 @@ export default async function DashboardPage() {
   const isAdmin = session?.user?.role === "ADMIN";
   const t = await getTranslations("Dashboard");
 
-  const analytics = await getClinicAnalytics();
+  // Phase 5 — Focus mode: the signed-in user's own next 10 leads to contact.
+  const [analytics, playbook] = await Promise.all([getClinicAnalytics(), session?.user?.id ? getNextBestActions(session.user.id) : Promise.resolve([])]);
   const acceptedRate = analytics.totalPlans > 0 ? Math.round((analytics.acceptedCount / analytics.totalPlans) * 100) : 0;
 
   return (
@@ -51,6 +54,8 @@ export default async function DashboardPage() {
           {t("createOffer")}
         </Link>
       </div>
+
+      <AgentPlaybook leads={playbook} now={new Date().toISOString()} />
 
       {analytics.totalPlans === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-4xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center dark:border-border dark:bg-card">
