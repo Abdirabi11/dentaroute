@@ -51,7 +51,7 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 // next-intl's own generated `Navigation` message-key type still catches a
 // typo'd key at compile time, the same guarantee a literal `t("dashboard")`
 // call gets.
-type NavKey = "dashboard" | "leads" | "operations" | "scheduling" | "patients" | "doctor" | "sales" | "users" | "integrations" | "definitions";
+type NavKey = "dashboard" | "leads" | "operations" | "scheduling" | "patients" | "doctor" | "owner" | "sales" | "users" | "integrations" | "definitions";
 
 interface NavLinkConfig {
   key: NavKey;
@@ -65,10 +65,14 @@ interface NavLinkConfig {
   adminOnly?: boolean;
   /** Doctors (`isDoctor`) and admins only — the doctor's review stack. */
   doctorOnly?: boolean;
+  /** Hidden from admins — e.g. Dashboard, which redirects them to /owner. */
+  nonAdminOnly?: boolean;
 }
 
 const PRIMARY_NAV: NavLinkConfig[] = [
-  { key: "dashboard", href: "/dashboard" },
+  // Admins' home is the Owner Board; everyone else's is the Dashboard.
+  { key: "owner", href: "/owner", adminOnly: true },
+  { key: "dashboard", href: "/dashboard", nonAdminOnly: true },
   { key: "leads", href: "/leads" },
   { key: "operations", href: "/operations" },
   { key: "scheduling", href: "/scheduling" },
@@ -349,7 +353,9 @@ export function AppHeader() {
   const isAdmin = session?.user?.role === "ADMIN";
 
   const canReview = isAdmin || Boolean(session?.user?.isDoctor);
-  const visiblePrimary = PRIMARY_NAV.filter((entry) => !entry.doctorOnly || canReview);
+  const visiblePrimary = PRIMARY_NAV.filter(
+    (entry) => (!entry.doctorOnly || canReview) && (!entry.adminOnly || isAdmin) && (!entry.nonAdminOnly || !isAdmin),
+  );
   const visibleManagement = MANAGEMENT_NAV.filter((entry) => !entry.adminOnly || isAdmin);
   // A single remaining item (a non-admin's Definitions) is a plain link,
   // not a one-item "Admin" menu.

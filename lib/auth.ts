@@ -148,7 +148,18 @@ export const authOptions: NextAuthOptions = {
       }
 
       if (token.id) {
-        const dbUser = await prisma.user.findUnique({ where: { id: token.id } });
+        let dbUser;
+        try {
+          dbUser = await prisma.user.findUnique({ where: { id: token.id } });
+        } catch (err) {
+          // The database was unreachable (e.g. a Neon compute waking from
+          // auto-suspend), not "this user is gone". Keep the existing claims
+          // rather than logging the user out: nothing is granted by this —
+          // every page and Server Action still re-reads the user from
+          // Postgres (`requireSessionUser`) before touching any data.
+          console.warn("[auth] user re-check skipped, database unavailable:", err instanceof Error ? err.message : err);
+          return token;
+        }
         if (!dbUser) {
           return {} as typeof token;
         }

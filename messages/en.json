@@ -15,7 +15,8 @@
     "admin": "Admin",
     "settings": "Settings",
     "logOut": "Log out",
-    "doctor": "Doctor review"
+    "doctor": "Doctor review",
+    "owner": "Owner Board"
   },
   "Playbook": {
     "title": "Focus mode — contact these now",
@@ -1778,5 +1779,28 @@
     "notePlaceholder": "Add a note (optional)",
     "cancel": "Cancel",
     "saving": "Saving…"
+  },
+  "Owner": {
+    "title": "Clinic Today",
+    "allGood": "Everyone is on track",
+    "needAttention": "{count, plural, one {# agent needs attention} other {# agents need attention}}",
+    "updated": "Updated {time}",
+    "newToday": "New today",
+    "waitingForCall": "Waiting for a call",
+    "moneyWaiting": "Money waiting",
+    "noMoneyWaiting": "—",
+    "noAgents": "No agents yet.",
+    "reason": {
+      "rotting": "{count, plural, one {# lead rotting} other {# leads rotting}}",
+      "breaches": "{count} SLA breaches today",
+      "overdue": "{count, plural, one {# overdue follow-up} other {# overdue follow-ups}}",
+      "clear": "Clear queue"
+    },
+    "light": {
+      "RED": "needs attention now",
+      "YELLOW": "falling behind",
+      "GREEN": "on track"
+    },
+    "tileFooter": "{open, plural, one {# open lead} other {# open leads}} · {newToday} new today"
   }
 }

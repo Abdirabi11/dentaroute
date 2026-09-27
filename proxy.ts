@@ -48,6 +48,7 @@ const PROTECTED_PATH_PREFIXES = [
   "/definitions",
   "/reports",
   "/doctor",
+  "/owner",
 ];
 
 // `/definitions/services|doctors|hospitals|bank-accounts|api-keys` are
@@ -67,6 +68,8 @@ const ADMIN_ONLY_PATH_PREFIXES = [
   "/definitions/api-keys",
   "/definitions/merge",
   "/reports",
+  // The owner's Traffic Light Board.
+  "/owner",
   // Task 3.2d: duplicate review + merge history — plan-phase3.md §3.2's
   // own "ADMIN-only. Merging clinical records is not an agent action,"
   // same reasoning as `/definitions/merge`'s own entry above.

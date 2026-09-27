@@ -15,7 +15,8 @@
     "admin": "Yönetim",
     "settings": "Ayarlar",
     "logOut": "Çıkış Yap",
-    "doctor": "Doktor incelemesi"
+    "doctor": "Doktor incelemesi",
+    "owner": "Sahip Paneli"
   },
   "Playbook": {
     "title": "Odak modu — şimdi bunlarla iletişime geçin",
@@ -1778,5 +1779,28 @@
     "notePlaceholder": "Not ekleyin (isteğe bağlı)",
     "cancel": "Vazgeç",
     "saving": "Kaydediliyor…"
+  },
+  "Owner": {
+    "title": "Klinik Bugün",
+    "allGood": "Herkes yolunda",
+    "needAttention": "{count, plural, one {# temsilci ilgi bekliyor} other {# temsilci ilgi bekliyor}}",
+    "updated": "Güncellendi {time}",
+    "newToday": "Bugün yeni",
+    "waitingForCall": "Arama bekleyen",
+    "moneyWaiting": "Bekleyen para",
+    "noMoneyWaiting": "—",
+    "noAgents": "Henüz temsilci yok.",
+    "reason": {
+      "rotting": "{count, plural, one {# aday bekliyor} other {# aday bekliyor}}",
+      "breaches": "Bugün {count} SLA ihlali",
+      "overdue": "{count, plural, one {# geciken takip} other {# geciken takip}}",
+      "clear": "Kuyruk temiz"
+    },
+    "light": {
+      "RED": "hemen ilgi gerekli",
+      "YELLOW": "geride kalıyor",
+      "GREEN": "yolunda"
+    },
+    "tileFooter": "{open} açık aday · bugün {newToday} yeni"
   }
 }

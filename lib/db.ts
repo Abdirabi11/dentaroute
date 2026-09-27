@@ -19,8 +19,9 @@ declare global {
  * matching the official Next.js pattern already. A short, explicit
  * `idleTimeoutMillis` recycles a pooled connection *before* Neon's own
  * server-side timeout can silently kill it out from under `pg`'s pool, and
- * a short `connectionTimeoutMillis` makes a genuinely dead connection
- * attempt fail fast with a clear Prisma error instead of hanging.
+ * a bounded `connectionTimeoutMillis` makes a genuinely dead connection
+ * attempt fail with a clear Prisma error instead of hanging — long enough
+ * (30s) to ride out a cold-starting compute, finite so nothing hangs forever.
  */
 function createPrismaClient() {
   const adapter = new PrismaPg(
@@ -28,7 +29,10 @@ function createPrismaClient() {
       connectionString: process.env.DATABASE_URL,
       max: 10,
       idleTimeoutMillis: 10_000,
-      connectionTimeoutMillis: 10_000,
+      // Generous on purpose: the first connection after the Neon compute
+      // auto-suspends has to wait for it to wake (plus TLS), and failing
+      // that one request logs the user out mid-page.
+      connectionTimeoutMillis: 30_000,
     },
     {
       onPoolError: (err) => console.error("[prisma] pg pool error:", err.message),

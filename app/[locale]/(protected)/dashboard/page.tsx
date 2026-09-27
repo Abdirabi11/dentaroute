@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { authOptions } from "@/lib/auth";
 import { getClinicAnalytics } from "@/app/actions/analytics";
@@ -29,6 +30,9 @@ const CHART_CAPTION = "m-0 text-sm text-slate-500 dark:text-muted-foreground";
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   const isAdmin = session?.user?.role === "ADMIN";
+  // Admins (clinic owners) live on the Traffic Light Board; login and every
+  // "go home" link land here first, so this one redirect covers them all.
+  if (isAdmin) redirect("/owner");
   const t = await getTranslations("Dashboard");
 
   // Phase 5 — Focus mode: the signed-in user's own next 10 leads to contact.

@@ -14,5 +14,19 @@ import type { ComponentProps } from "react";
  * to get wrong at hydration time.
  */
 export function ThemeProvider({ children, ...props }: ComponentProps<typeof NextThemesProvider>) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>;
+  return (
+    <NextThemesProvider
+      // React 19 logs "Encountered a script tag while rendering React
+      // component" whenever a client-side render creates a <script> — e.g. an
+      // error boundary re-rendering the tree. Such a script never runs
+      // anyway, so client renders mark it as an inert data block; the
+      // server-rendered one (the anti-flash script) is untouched. The
+      // attribute difference at hydration is expected: next-themes already
+      // sets `suppressHydrationWarning` on this element.
+      scriptProps={typeof window === "undefined" ? undefined : { type: "application/json" }}
+      {...props}
+    >
+      {children}
+    </NextThemesProvider>
+  );
 }
