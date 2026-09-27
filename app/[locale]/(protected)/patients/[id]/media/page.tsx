@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { findLeadIdForPatient } from "@/app/actions/leads";
 import { getTranslations } from "next-intl/server";
 import { getPatientById } from "@/app/actions/patients";
 import { listPatientMedia } from "@/app/actions/media";
@@ -23,6 +24,9 @@ interface PatientMediaPageProps {
  */
 export default async function PatientMediaPage({ params }: PatientMediaPageProps) {
   const { id } = await params;
+
+  const leadId = await findLeadIdForPatient(id);
+  if (leadId) redirect(`/leads/${leadId}?tab=photos`);
 
   const patientResult = await getPatientById({ patientId: id });
   if ("error" in patientResult) notFound();

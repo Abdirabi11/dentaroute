@@ -14,7 +14,8 @@
     "definitions": "Tanımlar",
     "admin": "Yönetim",
     "settings": "Ayarlar",
-    "logOut": "Çıkış Yap"
+    "logOut": "Çıkış Yap",
+    "doctor": "Doktor incelemesi"
   },
   "Playbook": {
     "title": "Odak modu — şimdi bunlarla iletişime geçin",
@@ -456,31 +457,18 @@
       "previous": "← Önceki",
       "next": "Sonraki →"
     },
-    "detail": {
-      "backLink": "← Müşteri Adaylarına Dön",
-      "unnamedLead": "İsimsiz müşteri adayı",
-      "invalid": "Geçersiz",
-      "viewPatientRecord": "Hasta Kaydını Görüntüle",
-      "convertToPatient": "Hastaya Dönüştür",
-      "scheduleTrip": "Seyahat Planla",
-      "scheduleTripTooltip": "Önce bu müşteri adayını hastaya dönüştürün"
-    },
     "detailTabs": {
-      "activity": "Hareketler",
-      "info": "Bilgiler",
-      "services": "Hizmetler",
-      "tasks": "Görevler",
-      "offers": "Teklifler"
-    },
-    "inlineEdit": {
-      "stage": "Aşama",
-      "assignedAgent": "Atanan temsilci",
-      "team": "Ekip",
-      "unassigned": "Atanmamış",
-      "noTeam": "Ekip yok",
-      "unknown": "Bilinmiyor",
-      "saved": "Kaydedildi",
-      "archived": "{label} (arşivlendi)"
+      "overview": "Genel Bakış",
+      "medical": "Tıbbi Bilgiler",
+      "offers": "Teklifler",
+      "insurances": "Sigortalar",
+      "surgery": "Operasyon Planı",
+      "flights": "Uçuş Bilgisi",
+      "transfers": "Transfer Bilgisi",
+      "photos": "Fotoğraflar",
+      "notes": "Notlar",
+      "folders": "Klasörler",
+      "activities": "Aktiviteler"
     },
     "tagPicker": {
       "tags": "Etiketler",
@@ -532,7 +520,8 @@
         "converted": "Dönüştürüldü",
         "linkedExistingPatient": "Mevcut hastayla ilişkilendirildi",
         "tagAdded": "Etiket eklendi",
-        "tagRemoved": "Etiket kaldırıldı"
+        "tagRemoved": "Etiket kaldırıldı",
+        "sentToDoctor": "İnceleme için doktora gönderildi"
       },
       "describe": {
         "stageChangedFromTo": "Aşama {from} iken {to} olarak değiştirildi",
@@ -549,7 +538,14 @@
         "unknown": "Bilinmiyor",
         "unassigned": "Atanmamış",
         "noTeam": "Ekip yok",
-        "unknownService": "Bilinmeyen hizmet"
+        "unknownService": "Bilinmeyen hizmet",
+        "doctorDecided": "Doktor kararı: {decision}"
+      },
+      "noNotes": "Henüz not yok.",
+      "doctorDecision": {
+        "PLAN": "Plan hazırla",
+        "NEED_XRAY": "Daha iyi röntgen gerekli",
+        "NOT_CANDIDATE": "Uygun değil"
       }
     },
     "servicesTab": {
@@ -562,7 +558,6 @@
       "remove": "Kaldır"
     },
     "offersTab": {
-      "convertFirst": "Teklif oluşturmak için hastaya dönüştürün.",
       "offersFor": "{name} için {count, plural, one {# teklif} other {# teklif}}",
       "newOffer": "+ Yeni Teklif",
       "noOffers": "Henüz teklif yok."
@@ -672,6 +667,82 @@
       "noServices": "Henüz hizmet yapılandırılmadı.",
       "saving": "Kaydediliyor…",
       "createButton": "Müşteri Adayı Oluştur"
+    },
+    "workspace": {
+      "back": "← Adaylara Dön",
+      "unnamed": "İsimsiz aday",
+      "manageLead": "Adayı yönet",
+      "tabsLabel": "Aday bölümleri",
+      "noTeam": "Takım yok",
+      "editTeam": "Takımı düzenle",
+      "actions": {
+        "call": "Ara",
+        "whatsapp": "WhatsApp",
+        "notifications": "Bildirimler ve görevler"
+      },
+      "fields": {
+        "source": "Kaynak",
+        "agent": "Atanan Temsilci",
+        "status": "Durum",
+        "services": "Hizmetler",
+        "team": "Takım"
+      },
+      "info": {
+        "title": "Hasta Bilgileri",
+        "edit": "Hasta bilgilerini düzenle",
+        "name": "Ad",
+        "phone": "Cep telefonu",
+        "email": "E-posta",
+        "location": "Konum",
+        "invalid": "Geçersiz"
+      },
+      "summary": {
+        "title": "Özet",
+        "medicalHistory": "Tıbbi Geçmiş",
+        "answered": "Yanıtlandı",
+        "notAnswered": "Yanıtlanmadı",
+        "hasOffer": "Teklif var mı?",
+        "deposit": "Kapora alındı mı?",
+        "depositToggle": "Kapora alındı olarak işaretle",
+        "yes": "Evet",
+        "no": "Hayır",
+        "santral": "Santral",
+        "messages": "Mesajlar"
+      },
+      "messages": {
+        "title": "Mesajlar",
+        "none": "Bu adayla henüz WhatsApp yazışması yok.",
+        "count": "{count, plural, one {# mesaj} other {# mesaj}}",
+        "transcript": "Yazışmayı gör",
+        "openWhatsApp": "WhatsApp'ta aç"
+      },
+      "notifications": {
+        "title": "Bildirimler ve görevler"
+      },
+      "doctor": {
+        "send": "Doktora Gönder",
+        "resend": "Doktora tekrar gönder",
+        "waiting": "Doktorda",
+        "needsMedia": "Önce Fotoğraflar sekmesine röntgen veya fotoğraf yükleyin",
+        "needsMediaShort": "Önce röntgen gerekli",
+        "lastDecision": "Doktor: {decision} · {when}",
+        "decision": {
+          "PLAN": "Plan hazırla",
+          "NEED_XRAY": "Daha iyi röntgen gerekli",
+          "NOT_CANDIDATE": "Uygun değil"
+        }
+      }
+    },
+    "travel": {
+      "surgeryIntro": "Bu hasta için planlanan seyahatler — durum, otel ve her birinin uyguladığı tedavi planı.",
+      "flightsIntro": "Bu hastanın tüm seyahatlerindeki uçuşlar, havalimanı yerel saatiyle.",
+      "transfersIntro": "Bu hastanın tüm seyahatlerindeki transferler, yerel saatle.",
+      "scheduleTrip": "Seyahat Planla",
+      "wonFirst": "Seyahat planlamak için bu adayı kazanılan bir aşamaya taşıyın.",
+      "noTrips": "Henüz planlanmış seyahat yok.",
+      "plan": "Tedavi planı",
+      "legs": "Ayaklar",
+      "openTrip": "Seyahati aç →"
     }
   },
   "Patients": {
@@ -768,6 +839,7 @@
         "PASSPORT": "Pasaport",
         "CONSENT": "Onam formu",
         "INVOICE": "Fatura",
+        "INSURANCE": "Sigorta",
         "OTHER": "Diğer"
       },
       "dropzoneLabel": "Dosyayı buraya bırakın veya seçmek için tıklayın",
@@ -1276,7 +1348,10 @@
       "cannotDeleteSelf": "Kendi hesabınızı silemezsiniz",
       "confirmDelete": "{name} silinsin mi? Bu işlem geri alınamaz.",
       "addButton": "+ Yeni Kullanıcı Ekle",
-      "rowCount": "{count} kullanıcı"
+      "rowCount": "{count} kullanıcı",
+      "doctorOn": "Doktor",
+      "doctorOff": "+ Doktor",
+      "doctorTooltip": "Doktor inceleme ekranını kullanabilir"
     },
     "roles": {
       "ADMIN": "Yönetici",
@@ -1628,5 +1703,80 @@
       "email": "E-posta",
       "instagram": "Instagram"
     }
+  },
+  "Doctor": {
+    "title": "İncelenecek hastalar",
+    "left": "{count} kaldı",
+    "skip": "Atla",
+    "exit": "Panele dön",
+    "allCaughtUp": "Hepsi tamam",
+    "allCaughtUpHint": "Sizi bekleyen hasta yok. Temsilciler gönderdikçe yenileri burada görünür.",
+    "checkAgain": "Tekrar kontrol et",
+    "imageAlt": "{name} — {kind}",
+    "imageUnavailable": "Görüntü yüklenemedi",
+    "noImages": "Yüklenmiş görüntü yok",
+    "previousImage": "Önceki görüntü",
+    "nextImage": "Sonraki görüntü",
+    "kind": {
+      "PANORAMIC": "Panoramik röntgen",
+      "CBCT": "CBCT (3B)",
+      "PERIAPICAL": "Periapikal röntgen",
+      "INTRAORAL": "Ağız içi fotoğraf",
+      "PORTRAIT": "Portre",
+      "BEFORE_AFTER": "Önce/sonra",
+      "VIDEO": "Video",
+      "OTHER": "Görüntü"
+    },
+    "decision": {
+      "PLAN": "Plan hazırla",
+      "NEED_XRAY": "Daha iyi röntgen gerekli",
+      "NOT_CANDIDATE": "Uygun değil"
+    },
+    "years": "{age} yaş",
+    "gender": {
+      "MALE": "Erkek",
+      "FEMALE": "Kadın",
+      "OTHER": "Diğer",
+      "UNDISCLOSED": "Belirtilmemiş"
+    },
+    "unnamed": "İsimsiz hasta",
+    "redFlags": "Tıbbi uyarılar",
+    "noRedFlags": "Tıbbi uyarı yok",
+    "wants": "İstediği",
+    "notStated": "Belirtilmemiş",
+    "when": "Ne zaman",
+    "otherAnswers": "Diğer sağlık yanıtları",
+    "agentNote": "{agent} notu",
+    "agent": "temsilci",
+    "sentBy": "{agent} gönderdi, {when}",
+    "openLead": "Tüm kaydı aç",
+    "reason": {
+      "panoramic": "Panoramik röntgen",
+      "cbct": "CBCT / 3B tomografi",
+      "clearerPhotos": "Daha net fotoğraflar",
+      "bone": "Yetersiz kemik",
+      "medicalRisk": "Tıbbi risk",
+      "localDentist": "Önce yerel diş hekimi",
+      "expectations": "Gerçekçi olmayan beklenti"
+    },
+    "confirmTitle": {
+      "PLAN": "Plan hazırlansın mı?",
+      "NEED_XRAY": "Daha iyi röntgen istensin mi?",
+      "NOT_CANDIDATE": "Uygun değil mi?"
+    },
+    "confirmHint": {
+      "PLAN": "Temsilci, {name} için teklif hazırlama görevi alır.",
+      "NEED_XRAY": "Temsilci, {name} kişisinden yeni görüntü isteme görevi alır.",
+      "NOT_CANDIDATE": "{name} uygun değil olarak işaretlenecek."
+    },
+    "confirm": {
+      "PLAN": "Evet, temsilciye gönder",
+      "NEED_XRAY": "Evet, röntgen iste",
+      "NOT_CANDIDATE": "Evet, uygun değil"
+    },
+    "buildItMyself": "Teklifi kendim hazırlayacağım →",
+    "notePlaceholder": "Not ekleyin (isteğe bağlı)",
+    "cancel": "Vazgeç",
+    "saving": "Kaydediliyor…"
   }
 }

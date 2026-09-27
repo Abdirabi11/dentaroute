@@ -7,7 +7,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { clinicFormatter } from "@/lib/datetime";
 import { updateTaskStatus, type TaskListRowDto } from "@/app/actions/tasks";
 
-const ROW_COLS = "grid-cols-[100px_1.4fr_1.1fr_1fr_130px_120px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[100px_1.4fr_1.1fr_1fr_130px_120px] min-w-[900px]";
 
 // `task.type` is a plain `string` on `TaskListRowDto` (app/actions/tasks.ts),
 // not a literal union, so `t(\`types.${task.type}\`)` can't be checked
@@ -53,7 +54,7 @@ export function TasksListTable({ rows, total, page, perPage, clinicTimezone }: T
 
   return (
     <div>
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnType")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnTitle")}</span>

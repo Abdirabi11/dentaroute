@@ -149,6 +149,19 @@ export async function updatePatient(
       },
     });
 
+    // Keep the linked lead(s) showing the same contact details the agent
+    // just saved here — the lead page's header and Overview read the lead.
+    await tx.lead.updateMany({
+      where: { patientId },
+      data: {
+        fullName: `${updated.firstName} ${updated.lastName}`.trim() || null,
+        email: updated.email,
+        contactLang: updated.contactLang,
+        ...(updated.countryCode ? { country: updated.countryCode } : {}),
+        ...(input.phone ? { phoneRaw: updated.phoneRaw, phoneE164: updated.phoneE164, phoneInvalid: updated.phoneInvalid } : {}),
+      },
+    });
+
     await tx.auditLog.create({
       data: {
         userId: actorId,

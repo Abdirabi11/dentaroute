@@ -1,11 +1,11 @@
-import type { Gender, Lead, Patient, Prisma } from "@prisma/client";
+import type { Lead, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { markLeadTouched, startAssignmentClock } from "@/lib/services/sla";
 import { parsePhone } from "@/lib/phone";
 import { getClinicTodayBoundaries } from "@/lib/datetime";
 import { triggerCapiForWonLead } from "@/lib/ingestion/meta-capi";
-import { calculateCompleteness, type CompletenessInput } from "@/lib/services/patients";
-import type { CreateLeadInput, PatientConversionInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
+import { calculateCompleteness } from "@/lib/services/patients";
+import type { CreateLeadInput, UpdateLeadInfoInput } from "@/lib/validation/crm";
 
 /** Fires the Meta Conversions API trigger (Task 3.3f) without letting a
  * failure there fail the stage-change/conversion it rides on — a lead's own
@@ -105,6 +105,8 @@ export async function createLead(clinicId: string, actorId: string, input: Creat
         meta: { stageId: input.stageId, sourceId: input.sourceId },
       },
     });
+
+    await ensureLeadPatient(tx, lead.id);
 
     // SLA: assigning someone else starts their first-contact clock; an agent
     // creating a lead for themselves is already in contact with the person.
@@ -767,6 +769,11 @@ export async function listLeads(clinicId: string, params: ListLeadsParams): Prom
 export type LeadListRow = Prisma.LeadGetPayload<{ include: typeof LEAD_LIST_INCLUDE }>;
 
 export async function getLeadById(clinicId: string, id: string) {
+  const owner = await prisma.lead.findUnique({ where: { id }, select: { clinicId: true, patientId: true } });
+  if (!owner || owner.clinicId !== clinicId) return null;
+  // Safety net for leads created before patients were auto-provisioned.
+  if (!owner.patientId) await prisma.$transaction((tx) => ensureLeadPatient(tx, id));
+
   const lead = await prisma.lead.findUnique({
     where: { id },
     include: {
@@ -778,7 +785,12 @@ export async function getLeadById(clinicId: string, id: string) {
       // Phase 2: Lead Tags.
       tags: { include: { tag: true } },
       activities: { orderBy: { createdAt: "desc" } },
-      patient: { include: { treatmentPlans: { orderBy: { createdAt: "desc" } } } },
+      patient: {
+        include: {
+          treatmentPlans: { where: { deletedAt: null }, orderBy: { createdAt: "desc" } },
+          _count: { select: { answers: true } },
+        },
+      },
     },
   });
   if (!lead || lead.clinicId !== clinicId) return null;
@@ -919,25 +931,50 @@ export async function updateLeadTeam(
  * in a name/email isn't the kind of "contact" those exist to track, and
  * there's no `ActivityType` that honestly describes it either. */
 export async function updateLeadInfo(clinicId: string, leadId: string, input: UpdateLeadInfoInput): Promise<Lead> {
-  const existingLead = await prisma.lead.findUnique({ where: { id: leadId }, select: { clinicId: true } });
-  if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
+  return prisma.$transaction(async (tx) => {
+    const existingLead = await tx.lead.findUnique({ where: { id: leadId }, select: { clinicId: true } });
+    if (!existingLead || existingLead.clinicId !== clinicId) throw new Error("Lead not found");
 
-  // Every field explicitly set to `null` (never left `undefined`): this is
-  // a full-form edit, submitted with every field every time, so a blank
-  // field means "clear this" — not "unchanged". `undefined` in a Prisma
-  // partial update means "skip this column entirely", which would make a
-  // cleared field silently keep its old value instead, the opposite of
-  // what the Info tab's save button visibly did.
-  return prisma.lead.update({
-    where: { id: leadId },
-    data: {
-      fullName: input.fullName ?? null,
-      email: input.email || null,
-      gender: input.gender ?? null,
-      contactLang: input.contactLang ?? null,
-      country: input.country ?? null,
-      operationDate: input.operationDate ?? null,
-    },
+    // Every field explicitly set to `null` (never left `undefined`): this is
+    // a full-form edit, submitted with every field every time, so a blank
+    // field means "clear this" — not "unchanged".
+    const lead = await tx.lead.update({
+      where: { id: leadId },
+      data: {
+        fullName: input.fullName ?? null,
+        email: input.email || null,
+        gender: input.gender ?? null,
+        contactLang: input.contactLang ?? null,
+        country: input.country ?? null,
+        operationDate: input.operationDate ?? null,
+      },
+    });
+
+    // Mirror the contact details onto the linked patient record, so the
+    // Med. Details tab, documents and offers all show the same person.
+    const patientId = await ensureLeadPatient(tx, leadId);
+    const patient = await tx.patient.findUniqueOrThrow({
+      where: { id: patientId },
+      select: { phoneE164: true, phoneInvalid: true, birthDate: true, passportNo: true, countryCode: true, _count: { select: { answers: true } } },
+    });
+    const name = splitFullName(lead.fullName);
+    const countryCode = toCountryCode(lead.country) ?? patient.countryCode;
+    await tx.patient.update({
+      where: { id: patientId },
+      data: {
+        ...name,
+        email: lead.email,
+        gender: lead.gender,
+        contactLang: lead.contactLang,
+        countryCode,
+        completeness: calculateCompleteness(
+          { ...name, email: lead.email, countryCode, phoneE164: patient.phoneE164, phoneInvalid: patient.phoneInvalid, birthDate: patient.birthDate, passportNo: patient.passportNo },
+          patient._count.answers > 0,
+        ),
+      },
+    });
+
+    return lead;
   });
 }
 
@@ -1054,12 +1091,7 @@ export async function getClinicTimezone(clinicId: string): Promise<string> {
 }
 
 /* -------------------------------------------------------------------------
- * The Conversion Flow — Match, Link vs Create. A Lead converts into a
- * Patient exactly once (`Lead.patientId`, set here and nowhere else): either
- * a brand-new `Patient` row, or an existing one this Lead turns out to
- * already be the same person as. `findPatientMatches` surfaces candidates
- * for the second case; `convertLead` commits whichever path the agent
- * chooses.
+ * Patient matching — the legacy importer's duplicate check.
  * ---------------------------------------------------------------------- */
 
 const PATIENT_MATCH_SELECT = {
@@ -1181,190 +1213,110 @@ export async function findPatientMatchesForAttributes(
   return { exact, fuzzy };
 }
 
+/* -------------------------------------------------------------------------
+ * The linked patient record — provisioned silently. Every lead has a
+ * `Patient` row behind it from the moment it exists, so medical answers,
+ * documents, photos, treatment plans and trips always have somewhere to
+ * attach; nobody ever "converts" a lead by hand. Becoming a patient is
+ * just the lead reaching a WON-kind stage.
+ * ---------------------------------------------------------------------- */
+
+function splitFullName(fullName: string | null): { firstName: string; lastName: string } {
+  const trimmed = (fullName ?? "").trim().replace(/\s+/g, " ");
+  const space = trimmed.indexOf(" ");
+  return space === -1 ? { firstName: trimmed, lastName: "" } : { firstName: trimmed.slice(0, space), lastName: trimmed.slice(space + 1) };
+}
+
+/** `Patient.countryCode` is ISO-3166 alpha-2; a lead's country is free text. */
+function toCountryCode(country: string | null | undefined): string | null {
+  const trimmed = (country ?? "").trim();
+  return /^[a-z]{2}$/i.test(trimmed) ? trimmed.toUpperCase() : null;
+}
+
 /**
- * Finds candidate `Patient` rows this Lead might already be — the first
- * step of conversion, before an agent chooses CREATE or LINK. Thin wrapper
- * over `findPatientMatchesForAttributes`; see that function for the actual
- * matching rules.
+ * Returns the lead's patient id, creating (or finding) it first when
+ * missing. An existing active patient with the same E.164 phone is linked
+ * rather than duplicated; otherwise a new `Patient` is created from the
+ * lead's own contact details. Idempotent — safe to call on every path that
+ * creates or opens a lead.
  */
-export async function findPatientMatches(clinicId: string, leadId: string): Promise<PatientMatches> {
-  const lead = await prisma.lead.findUnique({
+export async function ensureLeadPatient(tx: Prisma.TransactionClient, leadId: string): Promise<string> {
+  const lead = await tx.lead.findUnique({
     where: { id: leadId },
-    select: { clinicId: true, fullName: true, email: true, phoneE164: true },
+    select: {
+      clinicId: true,
+      patientId: true,
+      fullName: true,
+      phoneRaw: true,
+      phoneE164: true,
+      phoneInvalid: true,
+      email: true,
+      emailInvalid: true,
+      gender: true,
+      contactLang: true,
+      country: true,
+    },
   });
-  if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+  if (!lead) throw new Error("Lead not found");
+  if (lead.patientId) return lead.patientId;
 
-  return findPatientMatchesForAttributes(clinicId, {
-    fullName: lead.fullName,
-    email: lead.email,
-    phoneE164: lead.phoneE164,
-  });
-}
+  const existing = lead.phoneE164
+    ? await tx.patient.findFirst({
+        where: { clinicId: lead.clinicId, phoneE164: lead.phoneE164, deletedAt: null, mergedIntoId: null },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      })
+    : null;
 
-/** Discriminated by `mode`, mirroring `lib/validation/crm.ts`'s
- * `convertLeadSchema` exactly — CREATE makes a brand-new `Patient`; LINK
- * attaches an existing one, optionally applying a subset of the Lead's
- * fields onto it first (`applyUpdates` is a genuine partial: an omitted key
- * means "leave this column alone", not "clear it" — unlike
- * `updateLeadInfo`'s full-form-resubmission semantics above). */
-export type ConvertLeadTarget =
-  | { mode: "CREATE"; patientInput: PatientConversionInput }
-  | { mode: "LINK"; patientId: string; applyUpdates?: Partial<PatientConversionInput> };
-
-function patientUpdateData(input: Partial<PatientConversionInput>): Prisma.PatientUpdateInput {
-  return {
-    firstName: input.firstName,
-    lastName: input.lastName,
-    email: input.email || undefined,
-    phone: input.phone || undefined,
-    caseId: input.caseId || undefined,
-    age: input.age,
-    gender: input.gender as Gender | undefined,
-    countryOfResidence: input.countryOfResidence || undefined,
-  };
-}
-
-/**
- * Commits the conversion an agent chose after reviewing `findPatientMatches`
- * — CREATE and LINK both, in the same transaction, end with: the Lead's
- * `patientId` set, its stage moved to the clinic's WON-kind stage, and a
- * `CONVERTED`/`LINKED_EXISTING_PATIENT` Activity logged. A Lead can only be
- * converted once — `lead.patientId` already being set fails the whole
- * transaction rather than silently re-linking or re-creating.
- */
-export async function convertLead(
-  clinicId: string,
-  actorId: string,
-  leadId: string,
-  target: ConvertLeadTarget,
-): Promise<{ patientId: string }> {
-  const result = await prisma.$transaction(async (tx) => {
-    const lead = await tx.lead.findUnique({
-      where: { id: leadId },
-      select: { clinicId: true, patientId: true, firstContactAt: true, stage: { select: { kind: true } } },
-    });
-    if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
-    if (lead.patientId) throw new Error("This lead has already been converted");
-
-    // Agent Speed & Performance Metrics — this bypasses `updateLeadStage`
-    // (it moves the lead straight to WON, not through `updateLeadStage`'s
-    // own stageId param), so a lead converted directly out of NEW needs the
-    // same guarded `firstContactAt` backfill that function already does.
-    const leavingNew = lead.stage.kind === "NEW";
-
-    // The clinic's "primary" WON-kind stage — a clinic can define more than
-    // one (e.g. "Won – Implant", "Won – Ortho"), and nothing in this task's
-    // spec asks the agent to choose between them, so the lowest `sortOrder`
-    // one is used deterministically.
-    const wonStage = await tx.stage.findFirst({
-      where: { clinicId, kind: "WON", isActive: true },
-      orderBy: { sortOrder: "asc" },
+  let patientId = existing?.id;
+  if (!patientId) {
+    const name = splitFullName(lead.fullName);
+    const countryCode = toCountryCode(lead.country);
+    const patient = await tx.patient.create({
+      data: {
+        clinicId: lead.clinicId,
+        ...name,
+        email: lead.email,
+        emailInvalid: lead.emailInvalid,
+        phone: lead.phoneRaw || null,
+        phoneRaw: lead.phoneRaw,
+        phoneE164: lead.phoneE164,
+        phoneInvalid: lead.phoneInvalid,
+        gender: lead.gender,
+        contactLang: lead.contactLang,
+        countryCode,
+        completeness: calculateCompleteness(
+          { ...name, email: lead.email, phoneE164: lead.phoneE164, phoneInvalid: lead.phoneInvalid, birthDate: null, countryCode, passportNo: null },
+          false,
+        ),
+      },
       select: { id: true },
     });
-    if (!wonStage) throw new Error("No active WON-kind stage is configured for this clinic");
+    patientId = patient.id;
+  }
 
-    let patient: Patient;
-    if (target.mode === "CREATE") {
-      const parsedPhone = target.patientInput.phone ? parsePhone(target.patientInput.phone) : null;
-      // Task 3.1's own completeness score. Fields this conversion form
-      // never collects (birthDate/countryCode/passportNo) simply score 0
-      // here, same as any freshly-created patient scores 0 for a field
-      // nobody has filled in yet; `hasMedicalAnswers` is always `false` —
-      // a `MedicalAnswer` can't reference a `Patient` row that didn't
-      // exist a moment ago.
-      const completenessInput: CompletenessInput = {
-        firstName: target.patientInput.firstName,
-        lastName: target.patientInput.lastName,
-        email: target.patientInput.email || null,
-        phoneE164: parsedPhone?.e164 ?? null,
-        phoneInvalid: parsedPhone ? !parsedPhone.valid : false,
-        birthDate: null,
-        countryCode: null,
-        passportNo: null,
-      };
-      patient = await tx.patient.create({
-        data: {
-          clinicId,
-          firstName: target.patientInput.firstName,
-          lastName: target.patientInput.lastName,
-          email: target.patientInput.email || undefined,
-          phone: target.patientInput.phone || undefined,
-          phoneRaw: target.patientInput.phone || "",
-          phoneE164: parsedPhone?.e164 ?? undefined,
-          phoneInvalid: parsedPhone ? !parsedPhone.valid : false,
-          caseId: target.patientInput.caseId || undefined,
-          age: target.patientInput.age,
-          gender: target.patientInput.gender as Gender | undefined,
-          countryOfResidence: target.patientInput.countryOfResidence || undefined,
-          completeness: calculateCompleteness(completenessInput, false),
-        },
-      });
-    } else {
-      const existingPatient = await tx.patient.findUnique({ where: { id: target.patientId } });
-      if (!existingPatient || existingPatient.clinicId !== clinicId || existingPatient.deletedAt) {
-        throw new Error("Patient not found");
-      }
+  // Guarded: if a concurrent request linked one first, keep theirs.
+  const { count } = await tx.lead.updateMany({ where: { id: leadId, patientId: null }, data: { patientId } });
+  if (count === 0) {
+    const linked = await tx.lead.findUniqueOrThrow({ where: { id: leadId }, select: { patientId: true } });
+    return linked.patientId ?? patientId;
+  }
+  return patientId;
+}
 
-      if (target.applyUpdates) {
-        // Same "merged existing+incoming view, not a stale pre-update
-        // snapshot" discipline `updatePatient` (lib/services/patients.ts)
-        // already establishes — a field `applyUpdates` doesn't touch
-        // (birthDate/countryCode/passportNo aren't collected by this
-        // conversion form at all) falls back to whatever the matched
-        // patient already had, not to empty.
-        const parsedPhone = target.applyUpdates.phone ? parsePhone(target.applyUpdates.phone) : null;
-        const nextEmail = target.applyUpdates.email || undefined;
-        const merged: CompletenessInput = {
-          firstName: target.applyUpdates.firstName ?? existingPatient.firstName,
-          lastName: target.applyUpdates.lastName ?? existingPatient.lastName,
-          email: nextEmail ?? existingPatient.email,
-          phoneE164: target.applyUpdates.phone ? (parsedPhone?.e164 ?? null) : existingPatient.phoneE164,
-          phoneInvalid: target.applyUpdates.phone ? (parsedPhone ? !parsedPhone.valid : true) : existingPatient.phoneInvalid,
-          birthDate: existingPatient.birthDate,
-          countryCode: existingPatient.countryCode,
-          passportNo: existingPatient.passportNo,
-        };
-        const hasMedicalAnswers = (await tx.medicalAnswer.count({ where: { patientId: target.patientId } })) > 0;
+/** The newest lead behind a patient record, if any — so patient links land
+ * on the one lead page instead of a separate patient screen. */
+export async function findLeadIdForPatient(clinicId: string, patientId: string): Promise<string | null> {
+  const lead = await prisma.lead.findFirst({ where: { clinicId, patientId }, orderBy: { createdAt: "desc" }, select: { id: true } });
+  return lead?.id ?? null;
+}
 
-        patient = await tx.patient.update({
-          where: { id: target.patientId },
-          data: { ...patientUpdateData(target.applyUpdates), completeness: calculateCompleteness(merged, hasMedicalAnswers) },
-        });
-      } else {
-        patient = existingPatient;
-      }
-    }
-
-    await tx.lead.update({
-      where: { id: leadId },
-      data: {
-        patientId: patient.id,
-        stageId: wonStage.id,
-        lastActivityAt: new Date(),
-        touchCount: { increment: 1 },
-        firstContactAt: leavingNew && !lead.firstContactAt ? new Date() : undefined,
-      },
-    });
-
-    await tx.activity.create({
-      data: {
-        clinicId,
-        leadId,
-        userId: actorId,
-        type: target.mode === "CREATE" ? "CONVERTED" : "LINKED_EXISTING_PATIENT",
-        body: target.mode === "CREATE" ? "Converted to a new patient record" : "Linked to an existing patient record",
-        meta: { patientId: patient.id },
-      },
-    });
-
-    return { patientId: patient.id };
+/** Summary card toggle. Stored as a timestamp so "when" is kept too. */
+export async function setDepositReceived(clinicId: string, leadId: string, received: boolean): Promise<Lead> {
+  const lead = await prisma.lead.findUnique({ where: { id: leadId }, select: { clinicId: true, depositReceivedAt: true } });
+  if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+  return prisma.lead.update({
+    where: { id: leadId },
+    data: { depositReceivedAt: received ? (lead.depositReceivedAt ?? new Date()) : null },
   });
-
-  // convertLead always lands the lead on a WON-kind stage (`wonStage`
-  // above) — unlike updateLeadStage, there's no "already was WON" case to
-  // guard against, since a lead can only convert once (`lead.patientId`
-  // already being set fails the transaction before reaching here).
-  notifyCapiOfWonLead(clinicId, leadId);
-
-  return result;
 }

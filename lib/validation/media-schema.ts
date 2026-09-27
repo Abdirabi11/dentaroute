@@ -33,7 +33,12 @@ export const presignMediaUploadSchema = z.object({
 });
 export type PresignMediaUploadInput = z.infer<typeof presignMediaUploadSchema>;
 
-export const presignMediaReadSchema = z.object({ mediaId: z.string().min(1) });
+export const presignMediaReadSchema = z.object({
+  mediaId: z.string().min(1),
+  // "full" = the original upload (the doctor's X-ray viewer); default is the
+  // small thumbnail every grid uses.
+  size: z.enum(["thumbnail", "full"]).optional(),
+});
 
 const optionalTrimmedText = () =>
   z

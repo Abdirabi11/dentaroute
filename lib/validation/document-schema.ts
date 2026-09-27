@@ -14,7 +14,8 @@ import { z } from "zod";
 // This is that upload UI now, so this is where that vocabulary is actually
 // enforced — the same "untyped at schema level, validated at the
 // boundary" split `CatalogItem.visualType` already uses elsewhere.
-export const DOCUMENT_KIND_VALUES = ["PASSPORT", "CONSENT", "INVOICE", "OTHER"] as const;
+// INSURANCE: policy documents, shown on the lead page's own Insurances tab.
+export const DOCUMENT_KIND_VALUES = ["PASSPORT", "CONSENT", "INVOICE", "INSURANCE", "OTHER"] as const;
 
 // PDFs (scanned passports/consent forms/invoices) plus a plain photo of a
 // document taken on a phone — no video, no BMP; documents are read-only

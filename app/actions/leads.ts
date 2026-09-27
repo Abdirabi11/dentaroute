@@ -7,9 +7,9 @@ import type { Currency } from "@/lib/types";
 import {
   addLeadNoteSchema,
   assignLeadSchema,
-  convertLeadSchema,
   createLeadSchema,
   listLeadsSearchParamsSchema,
+  setDepositReceivedSchema,
   toggleLeadServiceSchema,
   toggleLeadTagSchema,
   updateLeadInfoSchema,
@@ -23,9 +23,8 @@ import {
   addLeadTag as addLeadTagService,
   assignLead as assignLeadService,
   checkPhoneDuplicate as checkPhoneDuplicateService,
-  convertLead as convertLeadService,
   createLead as createLeadService,
-  findPatientMatches as findPatientMatchesService,
+  findLeadIdForPatient as findLeadIdForPatientService,
   getAssignableAgents as getAssignableAgentsService,
   getClinicTimezone as getClinicTimezoneService,
   getLeadById as getLeadByIdService,
@@ -33,6 +32,7 @@ import {
   needsAttention as needsAttentionService,
   removeLeadService as removeLeadServiceService,
   removeLeadTag as removeLeadTagService,
+  setDepositReceived as setDepositReceivedService,
   updateLeadInfo as updateLeadInfoService,
   updateLeadStage as updateLeadStageService,
   updateLeadTeam as updateLeadTeamService,
@@ -41,7 +41,6 @@ import {
   type LeadDetail,
   type LeadListRow,
   type NeedsAttentionBucket,
-  type PatientMatchCandidate,
   type PhoneDuplicateSummary,
   type TaskAttentionBucket,
   type TaskAttentionPreviewRow,
@@ -204,9 +203,17 @@ export interface LeadDetailDto {
     userId: string;
     createdAt: string;
   }>;
+  /** When a deposit was recorded; `null` = not received. */
+  depositReceivedAt: string | null;
+  /** Doctor triage: waiting in the review stack since; last answer and when. */
+  readyForDoctorAt: string | null;
+  doctorDecision: string | null;
+  doctorDecidedAt: string | null;
+  /** The lead's patient record — always present (auto-provisioned). */
   patient: {
     id: string;
     fullName: string;
+    medicalAnswerCount: number;
     treatmentPlans: Array<{
       id: string;
       title: string;
@@ -259,10 +266,15 @@ function toLeadDetailDto(lead: LeadDetail): LeadDetailDto {
       userId: activity.userId,
       createdAt: activity.createdAt.toISOString(),
     })),
+    depositReceivedAt: lead.depositReceivedAt ? lead.depositReceivedAt.toISOString() : null,
+    readyForDoctorAt: lead.readyForDoctorAt ? lead.readyForDoctorAt.toISOString() : null,
+    doctorDecision: lead.doctorDecision,
+    doctorDecidedAt: lead.doctorDecidedAt ? lead.doctorDecidedAt.toISOString() : null,
     patient: lead.patient
       ? {
           id: lead.patient.id,
           fullName: `${lead.patient.firstName} ${lead.patient.lastName}`.trim(),
+          medicalAnswerCount: lead.patient._count.answers,
           treatmentPlans: lead.patient.treatmentPlans.map((plan) => ({
             id: plan.id,
             title: plan.title,
@@ -460,64 +472,13 @@ export async function getNeedsAttention(): Promise<NeedsAttentionQueuesDto> {
   };
 }
 
-/* -------------------------------------------------------------------------
- * The Conversion Flow — Match, Link vs Create.
- * ---------------------------------------------------------------------- */
-
-/** ISO-string DTO for one candidate `Patient` row — same discipline as
- * every other DTO in this file. */
-export interface PatientMatchDto {
-  id: string;
-  firstName: string;
-  lastName: string;
-  email: string | null;
-  phone: string | null;
-  phoneE164: string | null;
-  caseId: string | null;
-  age: number | null;
-  gender: string | null;
-  countryOfResidence: string | null;
-  createdAt: string;
-}
-
-export interface PatientMatchesDto {
-  exact: PatientMatchDto[];
-  fuzzy: PatientMatchDto[];
-}
-
-function toPatientMatchDto(patient: PatientMatchCandidate): PatientMatchDto {
-  return {
-    id: patient.id,
-    firstName: patient.firstName,
-    lastName: patient.lastName,
-    email: patient.email,
-    phone: patient.phone,
-    phoneE164: patient.phoneE164,
-    caseId: patient.caseId,
-    age: patient.age,
-    gender: patient.gender,
-    countryOfResidence: patient.countryOfResidence,
-    createdAt: patient.createdAt.toISOString(),
-  };
-}
-
-/**
- * Not `createSafeAction`-wrapped — same reasoning as `checkPhoneDuplicate`/
- * `getLeadById` above: this is a plain read (the Convert page's own initial
- * fetch), not a form submission with field-level errors to report.
- * Ownership-gated by `findPatientMatchesService` itself (throws "Lead not
- * found" for a lead outside the caller's clinic).
- */
-export async function findPatientMatches(leadId: string): Promise<PatientMatchesDto> {
+export async function findLeadIdForPatient(patientId: string): Promise<string | null> {
   const sessionUser = await requireSessionUser();
-  const matches = await findPatientMatchesService(sessionUser.clinicId, leadId);
-  return { exact: matches.exact.map(toPatientMatchDto), fuzzy: matches.fuzzy.map(toPatientMatchDto) };
+  return findLeadIdForPatientService(sessionUser.clinicId, patientId);
 }
 
-export const convertLead = createSafeAction(convertLeadSchema, requireSessionUser, async (input, user) => {
-  const { id, ...target } = input;
-  const result = await convertLeadService(user.clinicId, user.id, id, target);
+export const setDepositReceived = createSafeAction(setDepositReceivedSchema, requireSessionUser, async ({ id, received }, user) => {
+  const lead = await setDepositReceivedService(user.clinicId, id, received);
   revalidatePath(`/leads/${id}`);
-  revalidatePath("/leads");
-  return result;
+  return { id: lead.id };
 });

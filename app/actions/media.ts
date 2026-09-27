@@ -27,8 +27,8 @@ export const presignMediaUpload = createSafeAction(presignMediaUploadSchema, req
   return presignMediaUploadService(user.clinicId, input.patientId, input.fileName, input.mimeType, input.bytes);
 });
 
-export const presignMediaRead = createSafeAction(presignMediaReadSchema, requireSessionUser, async ({ mediaId }, user) => {
-  const result = await presignMediaReadService(user.clinicId, mediaId);
+export const presignMediaRead = createSafeAction(presignMediaReadSchema, requireSessionUser, async ({ mediaId, size }, user) => {
+  const result = await presignMediaReadService(user.clinicId, mediaId, size);
   // ISO-string DTO — this codebase never returns a raw `Date` from a
   // Server Action (see app/actions/patients.ts's own `PatientDto` note).
   return { url: result.url, expiresAt: result.expiresAt.toISOString() };

@@ -10,6 +10,7 @@ import {
   getPatientSummaryForOperation as getPatientSummaryForOperationService,
   getTodaysLegs as getTodaysLegsService,
   listOperations as listOperationsService,
+  listOperationsForPatient as listOperationsForPatientService,
   saveOperation as saveOperationService,
   type OperationDetail,
   type OperationListRow,
@@ -157,6 +158,13 @@ export async function getOperationById(id: string): Promise<OperationDetailDto |
   const sessionUser = await requireSessionUser();
   const operation = await getOperationByIdService(sessionUser.clinicId, id);
   return operation ? toOperationDetailDto(operation) : null;
+}
+
+/** Every trip for one patient (the lead page's travel tabs). */
+export async function listOperationsForPatient(patientId: string): Promise<OperationDetailDto[]> {
+  const sessionUser = await requireSessionUser();
+  const operations = await listOperationsForPatientService(sessionUser.clinicId, patientId);
+  return operations.map(toOperationDetailDto);
 }
 
 /** For `/operations/new?patientId=` — just enough to show which patient

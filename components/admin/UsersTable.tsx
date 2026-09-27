@@ -2,7 +2,7 @@
 
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { createUser, deleteUser, updateUserPassword, type AdminUserSummary } from "@/app/actions/users";
+import { createUser, deleteUser, setUserDoctor, updateUserPassword, type AdminUserSummary } from "@/app/actions/users";
 import type { UserRole } from "@prisma/client";
 
 const ROLE_STYLE: Record<string, string> = {
@@ -166,7 +166,8 @@ function ChangePasswordModal({ userId, userLabel, onClose }: { userId: string; u
   );
 }
 
-const ROW_COLS = "grid-cols-[1fr_1fr_110px_130px_150px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1fr_1fr_110px_130px_150px] min-w-[780px]";
 
 interface UsersTableProps {
   users: AdminUserSummary[];
@@ -192,6 +193,14 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
   const roleLabel: Record<string, string> = {
     ADMIN: t("roles.ADMIN"),
     AGENT: t("roles.AGENT"),
+  };
+
+  const toggleDoctor = (user: AdminUserSummary) => {
+    setDeleteError(null);
+    startTransition(async () => {
+      const result = await setUserDoctor({ userId: user.id, isDoctor: !user.isDoctor });
+      if ("error" in result) setDeleteError(result.error);
+    });
   };
 
   const handleDelete = (user: AdminUserSummary) => {
@@ -221,7 +230,7 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
 
       {deleteError ? <p className="mb-3 text-xs font-medium text-red-600">{deleteError}</p> : null}
 
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnName")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnEmail")}</span>
@@ -244,12 +253,27 @@ export function UsersTable({ users, currentUserId }: UsersTableProps) {
                   {isSelf ? <span className="ml-2 text-[10px] font-semibold text-slate-400">{t("table.youTag")}</span> : null}
                 </span>
                 <span className="truncate text-sm text-slate-500">{user.email}</span>
-                <span
-                  className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.1em] ${
-                    ROLE_STYLE[user.role] ?? ROLE_STYLE.AGENT
-                  }`}
-                >
-                  {roleLabel[user.role] ?? user.role}
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.1em] ${
+                      ROLE_STYLE[user.role] ?? ROLE_STYLE.AGENT
+                    }`}
+                  >
+                    {roleLabel[user.role] ?? user.role}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={user.isDoctor}
+                    onClick={() => toggleDoctor(user)}
+                    disabled={isPending}
+                    title={t("table.doctorTooltip")}
+                    className={`inline-flex w-fit items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.1em] transition disabled:opacity-50 ${
+                      user.isDoctor ? "border-indigo-200 bg-indigo-50 text-indigo-700" : "border-dashed border-slate-300 text-slate-400 hover:border-slate-400"
+                    }`}
+                  >
+                    {user.isDoctor ? t("table.doctorOn") : t("table.doctorOff")}
+                  </button>
                 </span>
                 <span className="text-[13px] font-semibold text-slate-500 tabular-nums">
                   {format.dateTime(new Date(user.createdAt), { day: "numeric", month: "short", year: "numeric" })}

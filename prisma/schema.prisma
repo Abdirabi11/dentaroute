@@ -82,6 +82,9 @@ model User {
   teamId        String?
   team          Team?   @relation("UserPrimaryTeam", fields: [teamId], references: [id])
   viewAllLeads  Boolean @default(false)
+  /// Can open the doctor's review stack (/doctor) and record decisions.
+  /// A flag, not a role: the head doctor is usually also a clinic ADMIN.
+  isDoctor      Boolean @default(false)
 
   // Phase 2: CRM Depth & Operations back-relations.
   assignedTasks        Task[]        @relation("TaskAssignee")
@@ -801,6 +804,18 @@ model Lead {
   nextActionDueAt DateTime?
   isRotting       Boolean   @default(false)
 
+  // Deposit paid toward treatment — set/cleared from the lead page's
+  // Summary card; `null` means no deposit received yet.
+  depositReceivedAt DateTime?
+
+  // Doctor triage (/doctor). `readyForDoctorAt` = an agent pressed "Send to
+  // Doctor" and it's waiting in the review stack; the doctor's answer
+  // (PLAN | NEED_XRAY | NOT_CANDIDATE) and when are kept after the lead
+  // leaves the stack. Re-sending clears the old decision.
+  readyForDoctorAt DateTime?
+  doctorDecision   String?
+  doctorDecidedAt  DateTime?
+
   // Task 3.3d — qualifying answers promoted out of an ingested ad lead's
   // raw `field_data` (lib/ingestion/processor.ts's own `extractQualifyingAnswers`).
   // Free-text/nullable, not enums: only ever set by the ingestion pipeline
@@ -840,6 +855,7 @@ model Lead {
   @@index([assignedAt])
   @@index([clinicId, operationDate])
   @@index([clinicId, createdAt])
+  @@index([clinicId, readyForDoctorAt])
   @@index([patientId])
   @@map("leads")
 }
@@ -874,6 +890,9 @@ enum ActivityType {
   // Phase 5: SLA enforcement — written by the SLA sweep (userId "system").
   SLA_BREACH
   AUTO_REASSIGNED
+  // Doctor triage: an agent handed the lead to the doctor / the doctor's verdict.
+  SENT_TO_DOCTOR
+  DOCTOR_DECISION
 }
 
 model Activity {
@@ -1469,7 +1488,7 @@ model PatientDocument {
   patientId String
   patient   Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
 
-  kind       String // PASSPORT | CONSENT | INVOICE | OTHER
+  kind       String // PASSPORT | CONSENT | INVOICE | INSURANCE | OTHER
   storageKey String
   fileName   String
   bytes      Int

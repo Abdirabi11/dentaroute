@@ -5,7 +5,8 @@ import { getCatalogItems } from "@/app/actions/catalog";
 // Always the current catalog — never statically prerendered.
 export const dynamic = "force-dynamic";
 
-const ROW_COLS = "grid-cols-[1fr_220px_140px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1fr_220px_140px] min-w-[640px]";
 
 function formatPrice(priceMinor: number, currency: string): string {
   try {
@@ -58,7 +59,7 @@ export default async function TreatmentsPage() {
           </span>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+        <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
           <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
             <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnName")}</span>
             <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnVisualType")}</span>

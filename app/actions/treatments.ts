@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { calculatePricing } from "@/lib/pricing";
-import { UserRole } from "@prisma/client";
+import { UserRole, type Prisma } from "@prisma/client";
+import { parsePhone } from "@/lib/phone";
+import { ensureLeadPatient } from "@/lib/services/leads";
+import { calculateCompleteness } from "@/lib/services/patients";
 import { HISTORY_PAGE_SIZE } from "@/lib/pagination";
 import { requireSessionUser, type SessionUser } from "@/lib/session";
 import { logAuditEvent } from "@/lib/audit";
@@ -76,6 +79,85 @@ function primaryCondition(conditions: ToothCondition[]): ToothCondition {
   return conditions[0] ?? "HEALTHY";
 }
 
+/**
+ * Which existing patient a saved plan belongs to, so saving never creates a
+ * second row for someone the CRM already knows:
+ *   1. opened from a lead (`?leadId=`) -> that lead's patient record (every
+ *      lead has one; provisioned here if somehow missing);
+ *   2. otherwise, an active patient with exactly the same E.164 phone.
+ * The builder's patient block is written back onto that record — only
+ * fields the agent actually filled in, so a blank field never clears
+ * stored data, and a phone is only set when none is on file (never
+ * re-pointed from here). Name/email are mirrored to the linked lead(s) so
+ * the lead page shows the same person. Returns `null` when there's no
+ * match, and the caller creates a new patient as before.
+ */
+async function resolvePlanPatient(
+  tx: Prisma.TransactionClient,
+  clinicId: string,
+  patient: SaveTreatmentPlanInput["patient"],
+  leadId: string | null,
+): Promise<string | null> {
+  let patientId: string | null = null;
+  if (leadId) {
+    patientId = await ensureLeadPatient(tx, leadId);
+  } else {
+    const phoneE164 = patient.phone ? parsePhone(patient.phone).e164 : null;
+    if (phoneE164) {
+      const match = await tx.patient.findFirst({
+        where: { clinicId, phoneE164, deletedAt: null, mergedIntoId: null },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      patientId = match?.id ?? null;
+    }
+  }
+  if (!patientId) return null;
+
+  const existing = await tx.patient.findUniqueOrThrow({
+    where: { id: patientId },
+    include: { _count: { select: { answers: true } } },
+  });
+  if (existing.clinicId !== clinicId) throw new Error("Patient not found");
+
+  const filled = (value: string | undefined | null) => (value && value.trim() ? value.trim() : undefined);
+  const newPhone = !existing.phoneE164 ? filled(patient.phone) : undefined;
+  const parsedPhone = newPhone ? parsePhone(newPhone) : null;
+  const next = {
+    firstName: filled(patient.firstName) ?? existing.firstName,
+    lastName: filled(patient.lastName) ?? existing.lastName,
+    email: filled(patient.email) ?? existing.email,
+    phoneE164: parsedPhone ? parsedPhone.e164 : existing.phoneE164,
+    phoneInvalid: parsedPhone ? !parsedPhone.valid : existing.phoneInvalid,
+  };
+
+  await tx.patient.update({
+    where: { id: patientId },
+    data: {
+      firstName: next.firstName,
+      lastName: next.lastName,
+      email: next.email,
+      caseId: filled(patient.caseId),
+      age: patient.age,
+      gender: patient.gender,
+      countryOfResidence: filled(patient.countryOfResidence),
+      ...(newPhone && parsedPhone
+        ? { phone: newPhone, phoneRaw: newPhone, phoneE164: parsedPhone.e164, phoneInvalid: !parsedPhone.valid }
+        : {}),
+      completeness: calculateCompleteness(
+        { ...next, birthDate: existing.birthDate, countryCode: existing.countryCode, passportNo: existing.passportNo },
+        existing._count.answers > 0,
+      ),
+    },
+  });
+  await tx.lead.updateMany({
+    where: { patientId },
+    data: { fullName: `${next.firstName} ${next.lastName}`.trim() || null, email: next.email },
+  });
+
+  return patientId;
+}
+
 export const saveTreatmentPlan = createSafeAction(
   saveTreatmentPlanSchema,
   requireSessionUser,
@@ -114,6 +196,10 @@ export const saveTreatmentPlan = createSafeAction(
       if (offer.hospitalId && !hospitalRow) throw new Error("Hospital not found");
       if (offer.bankAccountId && !bankAccountRow) throw new Error("Bank account not found");
 
+      // Attach to the patient the CRM already has (see `resolvePlanPatient`);
+      // only a genuinely unknown person gets a new patient row.
+      const existingPatientId = await resolvePlanPatient(tx, clinicId, offer.patient, leadRow?.id ?? null);
+
       // Nested creates return their generated rows (via `include`), giving
       // us the visit/tooth ids the second pass needs to attach procedures
       // — Prisma has no way to cross-reference sibling nested creates by a
@@ -143,19 +229,21 @@ export const saveTreatmentPlan = createSafeAction(
           effectiveDiscountMinor: pricing.effectiveDiscountMinor,
           totalMinor: pricing.totalMinor,
           validUntil: computeValidUntil(new Date()),
-          patient: {
-            create: {
-              clinicId,
-              firstName,
-              lastName,
-              email: offer.patient.email || undefined,
-              phone: offer.patient.phone || undefined,
-              caseId: offer.patient.caseId || undefined,
-              age: offer.patient.age,
-              gender: offer.patient.gender,
-              countryOfResidence: offer.patient.countryOfResidence || undefined,
-            },
-          },
+          patient: existingPatientId
+            ? { connect: { id: existingPatientId } }
+            : {
+                create: {
+                  clinicId,
+                  firstName,
+                  lastName,
+                  email: offer.patient.email || undefined,
+                  phone: offer.patient.phone || undefined,
+                  caseId: offer.patient.caseId || undefined,
+                  age: offer.patient.age,
+                  gender: offer.patient.gender,
+                  countryOfResidence: offer.patient.countryOfResidence || undefined,
+                },
+              },
           visits: {
             create: offer.visits.map((visit) => ({
               visitNumber: visit.visitNumber,

@@ -6,11 +6,10 @@ import { formatMinor } from "@/lib/pricing";
 import type { LeadDetailDto } from "@/app/actions/leads";
 
 /**
- * `patientId === null` -> empty state only, per this task's own explicit
- * instruction not to build the convert-to-patient flow yet. The
- * `/create?patientId=...` link is exactly that — a link — since `/create`
- * itself is guarded (this task's own CRITICAL GUARDRAIL) and out of scope
- * to touch or verify here.
+ * Treatment plans on the lead's (auto-provisioned) patient record. "New
+ * offer" opens the Offer Builder with `patientId` (prehydrates the patient
+ * block) and `leadId` (recommended services, plan-assigned metric). The
+ * builder itself is guarded and only ever linked to from here.
  */
 export function LeadOffersTab({ lead }: { lead: LeadDetailDto }) {
   const format = useFormatter();
@@ -24,24 +23,17 @@ export function LeadOffersTab({ lead }: { lead: LeadDetailDto }) {
     EXPIRED: tStatus("EXPIRED"),
   };
 
-  if (!lead.patient) {
-    return (
-      <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-        <span className="text-sm font-semibold text-slate-500">{t("convertFirst")}</span>
-      </div>
-    );
-  }
-
   const { patient } = lead;
+  if (!patient) return null;
 
   return (
-    <div className="flex flex-col gap-4 rounded-3xl bg-white p-6 shadow-card">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="text-sm font-semibold text-slate-500">
           {t("offersFor", { count: patient.treatmentPlans.length, name: patient.fullName })}
         </span>
         <Link
-          href={`/create?patientId=${patient.id}`}
+          href={`/create?patientId=${patient.id}&leadId=${lead.id}`}
           className="rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
         >
           {t("newOffer")}

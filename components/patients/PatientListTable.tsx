@@ -5,7 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { PatientListRowDto } from "@/app/actions/patients";
 
-const ROW_COLS = "grid-cols-[1.3fr_1.3fr_100px_160px_100px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1.3fr_1.3fr_100px_160px_100px] min-w-[820px]";
 
 export interface PatientListTableProps {
   rows: PatientListRowDto[];
@@ -67,7 +68,7 @@ export function PatientListTable({ rows, total, page, perPage }: PatientListTabl
 
   return (
     <div>
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnName")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnContact")}</span>

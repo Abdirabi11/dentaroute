@@ -12,7 +12,8 @@ const BUTTON_PRIMARY =
 const BUTTON_GHOST =
   "rounded-full border border-navy-800/20 px-4 py-2 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50";
 
-const ROW_COLS = "grid-cols-[1fr_170px_130px_130px_100px_110px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1fr_170px_130px_130px_100px_110px] min-w-[860px]";
 
 /**
  * Shown exactly once, right after a key is generated — there is no way to
@@ -131,7 +132,7 @@ export function ApiKeysManager({ data }: { data: ApiKeyRow[] }) {
       {createError ? <p className="mb-3 text-xs font-medium text-red-600">{createError}</p> : null}
       {revokeError ? <p className="mb-3 text-xs font-medium text-red-600">{revokeError}</p> : null}
 
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columns.name")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("apiKeys.columnKey")}</span>

@@ -87,6 +87,16 @@ export async function getOperationById(clinicId: string, id: string): Promise<Op
   return operation;
 }
 
+/** Every trip for one patient, newest first — the lead page's Surgery
+ * Plan / Flight Info / Transfer Info tabs all read from this. */
+export function listOperationsForPatient(clinicId: string, patientId: string): Promise<OperationDetail[]> {
+  return prisma.operation.findMany({
+    where: { clinicId, patientId, deletedAt: null },
+    include: OPERATION_DETAIL_INCLUDE,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
 /** For the "Schedule Trip" entry point (`/operations/new?patientId=`) —
  * just enough to show which patient the new trip is for, ownership-
  * checked the same fetch-then-compare way every other read in this app

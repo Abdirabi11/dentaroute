@@ -51,7 +51,7 @@ import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 // next-intl's own generated `Navigation` message-key type still catches a
 // typo'd key at compile time, the same guarantee a literal `t("dashboard")`
 // call gets.
-type NavKey = "dashboard" | "leads" | "operations" | "scheduling" | "patients" | "sales" | "users" | "integrations" | "definitions";
+type NavKey = "dashboard" | "leads" | "operations" | "scheduling" | "patients" | "doctor" | "sales" | "users" | "integrations" | "definitions";
 
 interface NavLinkConfig {
   key: NavKey;
@@ -63,6 +63,8 @@ interface NavLinkConfig {
    * route) but should read as active anywhere under `/definitions/*`. */
   activePrefix?: string;
   adminOnly?: boolean;
+  /** Doctors (`isDoctor`) and admins only — the doctor's review stack. */
+  doctorOnly?: boolean;
 }
 
 const PRIMARY_NAV: NavLinkConfig[] = [
@@ -71,6 +73,7 @@ const PRIMARY_NAV: NavLinkConfig[] = [
   { key: "operations", href: "/operations" },
   { key: "scheduling", href: "/scheduling" },
   { key: "patients", href: "/patients" },
+  { key: "doctor", href: "/doctor", doctorOnly: true },
 ];
 
 const MANAGEMENT_NAV: NavLinkConfig[] = [
@@ -190,14 +193,14 @@ function MobileNavMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-navy-50 hover:text-navy-800 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
+        className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition hover:bg-navy-50 hover:text-navy-800 dark:text-muted-foreground dark:hover:bg-muted dark:hover:text-foreground"
       >
         {open ? <CloseIcon /> : <MenuIcon />}
       </button>
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lux dark:border-border dark:bg-card"
+          className="absolute right-0 top-full z-50 mt-2 max-h-[80dvh] w-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lux dark:border-border dark:bg-card"
         >
           {primary.map((entry) => (
             <Link key={entry.key} href={entry.href} role="menuitem" onClick={close} className={PANEL_ITEM_CLASS(isEntryActive(pathname, entry))}>
@@ -345,11 +348,13 @@ export function AppHeader() {
   const t = useTranslations("Navigation");
   const isAdmin = session?.user?.role === "ADMIN";
 
+  const canReview = isAdmin || Boolean(session?.user?.isDoctor);
+  const visiblePrimary = PRIMARY_NAV.filter((entry) => !entry.doctorOnly || canReview);
   const visibleManagement = MANAGEMENT_NAV.filter((entry) => !entry.adminOnly || isAdmin);
   // A single remaining item (a non-admin's Definitions) is a plain link,
   // not a one-item "Admin" menu.
   const managementAsMenu = visibleManagement.length > 1;
-  const topLevelLinks = managementAsMenu ? PRIMARY_NAV : [...PRIMARY_NAV, ...visibleManagement];
+  const topLevelLinks = managementAsMenu ? visiblePrimary : [...visiblePrimary, ...visibleManagement];
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur dark:border-border dark:bg-background/90">
@@ -363,13 +368,15 @@ export function AppHeader() {
           width and `justify-center`, so the two equal flex-1 side zones
           push it to true visual center regardless of how wide the logo or
           account controls happen to be. */}
-      <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between px-6 py-3.5">
+      <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <div className="flex flex-1 items-center justify-start">
           <Link href="/dashboard" className="flex flex-shrink-0 items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-800 text-[11px] font-black tracking-[.05em] text-gold-300">
               ED
             </span>
-            <span className="whitespace-nowrap text-[13px] font-bold uppercase tracking-[.16em] text-navy-800 dark:text-foreground">
+            {/* Wordmark hidden on phones: with the menu and account buttons it
+                would push the header wider than a 360px screen. */}
+            <span className="hidden whitespace-nowrap text-[13px] font-bold uppercase tracking-[.16em] text-navy-800 sm:inline dark:text-foreground">
               EUROPE DENTAL CLINIC
             </span>
           </Link>
@@ -399,7 +406,7 @@ export function AppHeader() {
             Both live in this one `flex-1 justify-end` zone so they land
             flush right together. */}
         <div className="flex flex-1 items-center justify-end gap-2">
-          <MobileNavMenu primary={PRIMARY_NAV} management={visibleManagement} pathname={pathname} />
+          <MobileNavMenu primary={visiblePrimary} management={visibleManagement} pathname={pathname} />
           <UserMenu />
         </div>
       </div>

@@ -1,13 +1,14 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
-import { getActiveServices, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
+import { getActiveServices, getActiveSources, getActiveStages, getActiveTags, getActiveTeams } from "@/lib/services/definitions";
 import { getAssignableAgents, getClinicTimezone, getLeadById } from "@/app/actions/leads";
 import { getLeadTasks } from "@/app/actions/tasks";
-import { LeadInlineEditBar } from "@/components/leads/LeadInlineEditBar";
-import { LeadDetailTabs } from "@/components/leads/LeadDetailTabs";
-import { TagPicker } from "@/components/leads/TagPicker";
+import { getPatientById, listPatientMedicalAnswers } from "@/app/actions/patients";
+import { listOperationsForPatient } from "@/app/actions/operations";
+import { listPatientMedia } from "@/app/actions/media";
+import { listPatientDocuments } from "@/app/actions/documents";
+import { listPatientConversations } from "@/app/actions/messages";
+import { LeadWorkspace } from "@/components/leads/LeadWorkspace";
 
 export const dynamic = "force-dynamic";
 
@@ -15,103 +16,61 @@ interface LeadDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
+/**
+ * The single lead page — first contact through medical details, offers and
+ * travel. Every lead has a patient record behind it (provisioned silently
+ * by `getLeadById` if missing), so the medical, files and travel tabs are
+ * always available; there is no conversion step. `getPatientById` (not the
+ * raw service) so opening a lead writes the patient record's `VIEWED` audit.
+ */
 export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
   const { id } = await params;
-  const t = await getTranslations("Leads");
   const sessionUser = await requireSessionUser();
 
   const lead = await getLeadById(id);
-  if (!lead) notFound();
+  if (!lead?.patient) notFound();
+  const patientId = lead.patient.id;
 
-  const [stages, teams, services, tags, agents, tasks, clinicTimezone] = await Promise.all([
-    getActiveStages(sessionUser.clinicId),
-    getActiveTeams(sessionUser.clinicId),
-    getActiveServices(sessionUser.clinicId),
-    getActiveTags(sessionUser.clinicId),
-    getAssignableAgents(),
-    getLeadTasks(id),
-    getClinicTimezone(),
-  ]);
+  const recordResult = await getPatientById({ patientId });
+  if ("error" in recordResult) notFound();
 
-  const stageOptions = stages.map((stage) => ({ id: stage.id, label: stage.name }));
-  const teamOptions = teams.map((team) => ({ id: team.id, label: team.name }));
-  const serviceOptions = services.map((service) => ({ id: service.id, label: service.nameEn }));
-  const tagOptions = tags.map((tag) => ({ id: tag.id, label: tag.label, color: tag.color }));
-  const agentOptions = agents.map((agent) => ({ id: agent.id, label: agent.name }));
+  const [stages, sources, teams, services, tags, agents, tasks, clinicTimezone, medicalAnswers, operations, media, documents, conversations] =
+    await Promise.all([
+      getActiveStages(sessionUser.clinicId),
+      getActiveSources(sessionUser.clinicId),
+      getActiveTeams(sessionUser.clinicId),
+      getActiveServices(sessionUser.clinicId),
+      getActiveTags(sessionUser.clinicId),
+      getAssignableAgents(),
+      getLeadTasks(id),
+      getClinicTimezone(),
+      listPatientMedicalAnswers(patientId),
+      listOperationsForPatient(patientId),
+      listPatientMedia(patientId),
+      listPatientDocuments(patientId),
+      listPatientConversations(patientId),
+    ]);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
-      <Link href="/leads" className="text-xs font-bold uppercase tracking-[.12em] text-slate-400 transition hover:text-navy-800">
-        {t("detail.backLink")}
-      </Link>
-
-      <div className="mt-4 mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
-          <h1 className="m-0 text-3xl font-extrabold tracking-[-.02em] text-navy-800">{lead.fullName || t("detail.unnamedLead")}</h1>
-          <p className="m-0 text-sm font-semibold text-slate-500 tabular-nums">
-            {lead.phoneRaw}
-            {lead.phoneInvalid ? <span className="ml-2 text-xs font-bold uppercase text-red-500">{t("detail.invalid")}</span> : null}
-            {lead.country ? ` · ${lead.country}` : ""}
-          </p>
-          {lead.email ? <p className="m-0 text-sm text-slate-500">{lead.email}</p> : null}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {lead.patient ? (
-            <Link
-              href={`/patients/${lead.patient.id}`}
-              className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
-            >
-              {t("detail.viewPatientRecord")}
-            </Link>
-          ) : (
-            <Link
-              href={`/leads/${id}/convert`}
-              className="w-fit shrink-0 rounded-full bg-navy-800 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300"
-            >
-              {t("detail.convertToPatient")}
-            </Link>
-          )}
-
-          {/* Task 17 Step 4 — only once the lead is actually WON; within
-              that, disabled with an explanatory tooltip until there's a
-              real `patientId` to schedule the trip against (this lead
-              hasn't been converted yet — see the Convert button above). */}
-          {lead.stage.kind === "WON" ? (
-            lead.patient ? (
-              <Link
-                href={`/operations/new?patientId=${lead.patient.id}`}
-                className="w-fit shrink-0 rounded-full border border-navy-800/20 bg-white px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-navy-800 shadow-sm transition hover:bg-navy-50"
-              >
-                {t("detail.scheduleTrip")}
-              </Link>
-            ) : (
-              <span
-                title={t("detail.scheduleTripTooltip")}
-                className="w-fit shrink-0 cursor-not-allowed rounded-full border border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-bold uppercase tracking-[.14em] text-slate-400"
-              >
-                {t("detail.scheduleTrip")}
-              </span>
-            )
-          ) : null}
-        </div>
-      </div>
-
-      <LeadInlineEditBar lead={lead} stages={stageOptions} teams={teamOptions} agents={agentOptions} />
-
-      <TagPicker lead={lead} activeTags={tagOptions} />
-
-      <LeadDetailTabs
-        lead={lead}
-        stages={stageOptions}
-        teams={teamOptions}
-        agents={agentOptions}
-        activeServices={serviceOptions}
-        tasks={tasks}
-        currentUserId={sessionUser.id}
-        clinicTimezone={clinicTimezone}
-      />
-    </main>
+    <LeadWorkspace
+      lead={lead}
+      record={recordResult.data}
+      stages={stages.map((stage) => ({ id: stage.id, label: stage.name, color: stage.color }))}
+      sources={sources.map((source) => ({ id: source.id, label: source.name }))}
+      teams={teams.map((team) => ({ id: team.id, label: team.name }))}
+      agents={agents.map((agent) => ({ id: agent.id, label: agent.name }))}
+      services={services.map((service) => ({ id: service.id, nameEn: service.nameEn, nameTr: service.nameTr }))}
+      tags={tags.map((tag) => ({ id: tag.id, label: tag.label, color: tag.color }))}
+      tasks={tasks}
+      medicalAnswers={medicalAnswers}
+      operations={operations}
+      media={media}
+      documents={documents}
+      conversations={conversations}
+      currentUserId={sessionUser.id}
+      isAdmin={sessionUser.role === "ADMIN"}
+      clinicTimezone={clinicTimezone}
+      now={new Date().toISOString()}
+    />
   );
 }

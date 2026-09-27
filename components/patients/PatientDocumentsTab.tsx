@@ -30,11 +30,21 @@ function formatBytes(bytes: number): string {
  * grid the way Media does: documents have no thumbnail to render, so
  * there's no second component's worth of concern to split out.
  */
-export function PatientDocumentsTab({ patientId, documents }: { patientId: string; documents: PatientDocumentDto[] }) {
+export function PatientDocumentsTab({
+  patientId,
+  documents: allDocuments,
+  onlyKind,
+}: {
+  patientId: string;
+  documents: PatientDocumentDto[];
+  /** Restrict the list and the upload to one kind (the lead page's Insurances tab). */
+  onlyKind?: DocumentKind;
+}) {
   const t = useTranslations("Patients");
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState<DocumentKind>("OTHER");
+  const documents = onlyKind ? allDocuments.filter((document) => document.kind === onlyKind) : allDocuments;
+  const [kind, setKind] = useState<DocumentKind>(onlyKind ?? "OTHER");
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +153,7 @@ export function PatientDocumentsTab({ patientId, documents }: { patientId: strin
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 rounded-3xl bg-white p-6 shadow-card">
-        <div>
+        <div className={onlyKind ? "hidden" : undefined}>
           <label htmlFor="documentKind" className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-400">
             {t("documents.kindLabel")}
           </label>

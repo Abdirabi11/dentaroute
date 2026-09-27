@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { findLeadIdForPatient } from "@/app/actions/leads";
 import { getTranslations } from "next-intl/server";
 import { getPatientById, listPatientEnquiries, listPatientMedicalAnswers, listPatientTreatmentPlans } from "@/app/actions/patients";
 import { listPatientConversations } from "@/app/actions/messages";
@@ -21,6 +22,10 @@ interface PatientDetailPageProps {
  */
 export default async function PatientDetailPage({ params }: PatientDetailPageProps) {
   const { id } = await params;
+
+  // A patient with a lead is worked entirely from that lead's page.
+  const leadId = await findLeadIdForPatient(id);
+  if (leadId) redirect(`/leads/${leadId}`);
 
   const patientResult = await getPatientById({ patientId: id });
   if ("error" in patientResult) notFound();

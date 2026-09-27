@@ -12,6 +12,8 @@ export interface SessionUser {
    * Fetched fresh alongside role/clinicId for the same reason those are —
    * see this function's own note below. */
   viewAllLeads: boolean;
+  /** Can open the doctor's review stack and record triage decisions. */
+  isDoctor: boolean;
 }
 
 /**
@@ -38,7 +40,7 @@ export async function requireSessionUser(): Promise<SessionUser> {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { id: true, role: true, clinicId: true, viewAllLeads: true },
+    select: { id: true, role: true, clinicId: true, viewAllLeads: true, isDoctor: true },
   });
   if (!user) {
     throw new Error("Not authenticated");
@@ -47,7 +49,17 @@ export async function requireSessionUser(): Promise<SessionUser> {
     throw new Error("Your account isn't assigned to a clinic yet");
   }
 
-  return { id: user.id, role: user.role, clinicId: user.clinicId, viewAllLeads: user.viewAllLeads };
+  return { id: user.id, role: user.role, clinicId: user.clinicId, viewAllLeads: user.viewAllLeads, isDoctor: user.isDoctor };
+}
+
+/** The doctor's review stack: doctors, plus clinic admins (the head doctor
+ * is usually both; a non-doctor owner can still look over the queue). */
+export async function requireDoctorUser(): Promise<SessionUser> {
+  const user = await requireSessionUser();
+  if (!user.isDoctor && user.role !== UserRole.ADMIN) {
+    throw new Error("Forbidden: doctor access required");
+  }
+  return user;
 }
 
 /** Admin-only Server Actions (app/actions/users.ts) call this instead. */

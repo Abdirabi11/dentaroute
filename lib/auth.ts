@@ -118,7 +118,7 @@ export const authOptions: NextAuthOptions = {
         // lockout even after getting back in.
         await emailLoginRateLimit.resetUsedTokens(email);
 
-        return { id: user.id, name: user.name, email: user.email, role: user.role };
+        return { id: user.id, name: user.name, email: user.email, role: user.role, isDoctor: user.isDoctor };
       },
     }),
   ],
@@ -143,6 +143,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.isDoctor = user.isDoctor;
         return token;
       }
 
@@ -154,6 +155,7 @@ export const authOptions: NextAuthOptions = {
         // Also keeps `role` current — a demotion takes effect on this same
         // next-request check, not just a deletion.
         token.role = dbUser.role;
+        token.isDoctor = dbUser.isDoctor;
       }
 
       return token;
@@ -167,6 +169,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.id;
         session.user.role = token.role;
+        session.user.isDoctor = token.isDoctor ?? false;
       }
       return session;
     },

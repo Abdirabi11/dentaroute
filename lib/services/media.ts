@@ -128,11 +128,12 @@ export interface PresignMediaReadResult {
  * as of `convertImageForStorage`, so this only ever falls back to
  * `storageKey` for a `video/*` row, which has none.
  */
-export async function presignMediaRead(clinicId: string, mediaId: string): Promise<PresignMediaReadResult> {
+export async function presignMediaRead(clinicId: string, mediaId: string, size: "thumbnail" | "full" = "thumbnail"): Promise<PresignMediaReadResult> {
   const media = await prisma.patientMedia.findUnique({ where: { id: mediaId }, select: { clinicId: true, storageKey: true, thumbnailKey: true } });
   if (!media || media.clinicId !== clinicId) throw new Error("Media not found");
 
-  const command = new GetObjectCommand({ Bucket: mediaBucket(), Key: media.thumbnailKey ?? media.storageKey });
+  const key = size === "full" ? media.storageKey : (media.thumbnailKey ?? media.storageKey);
+  const command = new GetObjectCommand({ Bucket: mediaBucket(), Key: key });
   const url = await getSignedUrl(s3Client, command, { expiresIn: READ_URL_EXPIRY_SECONDS });
 
   return { url, expiresAt: new Date(Date.now() + READ_URL_EXPIRY_SECONDS * 1000) };

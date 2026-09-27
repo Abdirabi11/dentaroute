@@ -14,7 +14,8 @@
     "definitions": "Definitions",
     "admin": "Admin",
     "settings": "Settings",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "doctor": "Doctor review"
   },
   "Playbook": {
     "title": "Focus mode — contact these now",
@@ -456,31 +457,18 @@
       "previous": "← Previous",
       "next": "Next →"
     },
-    "detail": {
-      "backLink": "← Back to Leads",
-      "unnamedLead": "Unnamed lead",
-      "invalid": "Invalid",
-      "viewPatientRecord": "View Patient Record",
-      "convertToPatient": "Convert to Patient",
-      "scheduleTrip": "Schedule Trip",
-      "scheduleTripTooltip": "Convert this lead to a patient first"
-    },
     "detailTabs": {
-      "activity": "Activity",
-      "info": "Info",
-      "services": "Services",
-      "tasks": "Tasks",
-      "offers": "Offers"
-    },
-    "inlineEdit": {
-      "stage": "Stage",
-      "assignedAgent": "Assigned agent",
-      "team": "Team",
-      "unassigned": "Unassigned",
-      "noTeam": "No team",
-      "unknown": "Unknown",
-      "saved": "Saved",
-      "archived": "{label} (archived)"
+      "overview": "Overview",
+      "medical": "Med. Details",
+      "offers": "Offers",
+      "insurances": "Insurances",
+      "surgery": "Surgery Plan",
+      "flights": "Flight Info",
+      "transfers": "Transfer Info",
+      "photos": "Photos",
+      "notes": "Notes",
+      "folders": "Folders",
+      "activities": "Activities"
     },
     "tagPicker": {
       "tags": "Tags",
@@ -532,7 +520,8 @@
         "converted": "Converted",
         "linkedExistingPatient": "Linked to existing patient",
         "tagAdded": "Tag added",
-        "tagRemoved": "Tag removed"
+        "tagRemoved": "Tag removed",
+        "sentToDoctor": "Sent to the doctor for review"
       },
       "describe": {
         "stageChangedFromTo": "Stage changed from {from} to {to}",
@@ -549,7 +538,14 @@
         "unknown": "Unknown",
         "unassigned": "Unassigned",
         "noTeam": "No team",
-        "unknownService": "Unknown service"
+        "unknownService": "Unknown service",
+        "doctorDecided": "Doctor decided: {decision}"
+      },
+      "noNotes": "No notes yet.",
+      "doctorDecision": {
+        "PLAN": "Prepare plan",
+        "NEED_XRAY": "Need better X-ray",
+        "NOT_CANDIDATE": "Not a candidate"
       }
     },
     "servicesTab": {
@@ -562,7 +558,6 @@
       "remove": "Remove"
     },
     "offersTab": {
-      "convertFirst": "Convert to patient to create offers.",
       "offersFor": "{count, plural, one {# offer} other {# offers}} for {name}",
       "newOffer": "+ New Offer",
       "noOffers": "No offers yet."
@@ -672,6 +667,82 @@
       "noServices": "No services configured yet.",
       "saving": "Saving…",
       "createButton": "Create Lead"
+    },
+    "workspace": {
+      "back": "← Back to Leads",
+      "unnamed": "Unnamed lead",
+      "manageLead": "Manage lead",
+      "tabsLabel": "Lead sections",
+      "noTeam": "No team",
+      "editTeam": "Edit team",
+      "actions": {
+        "call": "Call",
+        "whatsapp": "WhatsApp",
+        "notifications": "Notifications & tasks"
+      },
+      "fields": {
+        "source": "Source",
+        "agent": "Assigned Agent",
+        "status": "Status",
+        "services": "Services",
+        "team": "Team"
+      },
+      "info": {
+        "title": "Patient Info",
+        "edit": "Edit patient info",
+        "name": "Name",
+        "phone": "Mobile phone",
+        "email": "Email",
+        "location": "Location",
+        "invalid": "Invalid"
+      },
+      "summary": {
+        "title": "Summary",
+        "medicalHistory": "Medical History",
+        "answered": "Answered",
+        "notAnswered": "Not Answered",
+        "hasOffer": "Has Offer?",
+        "deposit": "Deposit received?",
+        "depositToggle": "Mark deposit received",
+        "yes": "Yes",
+        "no": "No",
+        "santral": "Santral",
+        "messages": "Messages"
+      },
+      "messages": {
+        "title": "Messages",
+        "none": "No WhatsApp conversation with this lead yet.",
+        "count": "{count, plural, one {# message} other {# messages}}",
+        "transcript": "View transcript",
+        "openWhatsApp": "Open in WhatsApp"
+      },
+      "notifications": {
+        "title": "Notifications & tasks"
+      },
+      "doctor": {
+        "send": "Send to Doctor",
+        "resend": "Send to Doctor again",
+        "waiting": "With the doctor",
+        "needsMedia": "Upload an X-ray or photo on the Photos tab first",
+        "needsMediaShort": "Needs an X-ray first",
+        "lastDecision": "Doctor: {decision} · {when}",
+        "decision": {
+          "PLAN": "Prepare plan",
+          "NEED_XRAY": "Need better X-ray",
+          "NOT_CANDIDATE": "Not a candidate"
+        }
+      }
+    },
+    "travel": {
+      "surgeryIntro": "Trips planned for this patient — status, hotel and the treatment plan each one carries out.",
+      "flightsIntro": "Every flight leg across this patient's trips, in local airport time.",
+      "transfersIntro": "Every transfer across this patient's trips, in local time.",
+      "scheduleTrip": "Schedule Trip",
+      "wonFirst": "Move this lead to a won stage to schedule a trip.",
+      "noTrips": "No trips scheduled yet.",
+      "plan": "Treatment plan",
+      "legs": "Legs",
+      "openTrip": "Open trip →"
     }
   },
   "Patients": {
@@ -768,6 +839,7 @@
         "PASSPORT": "Passport",
         "CONSENT": "Consent form",
         "INVOICE": "Invoice",
+        "INSURANCE": "Insurance",
         "OTHER": "Other"
       },
       "dropzoneLabel": "Drop a file here, or click to browse",
@@ -1276,7 +1348,10 @@
       "cannotDeleteSelf": "You cannot delete your own account",
       "confirmDelete": "Delete {name}? This cannot be undone.",
       "addButton": "+ Add New User",
-      "rowCount": "{count, plural, one {# user} other {# users}}"
+      "rowCount": "{count, plural, one {# user} other {# users}}",
+      "doctorOn": "Doctor",
+      "doctorOff": "+ Doctor",
+      "doctorTooltip": "Can use the doctor's review screen"
     },
     "roles": {
       "ADMIN": "Admin",
@@ -1628,5 +1703,80 @@
       "email": "Email",
       "instagram": "Instagram"
     }
+  },
+  "Doctor": {
+    "title": "Patients to review",
+    "left": "{count} left",
+    "skip": "Skip",
+    "exit": "Back to dashboard",
+    "allCaughtUp": "All caught up",
+    "allCaughtUpHint": "No patients are waiting for you. New ones appear here as soon as an agent sends them.",
+    "checkAgain": "Check again",
+    "imageAlt": "{kind} of {name}",
+    "imageUnavailable": "Image unavailable",
+    "noImages": "No images uploaded",
+    "previousImage": "Previous image",
+    "nextImage": "Next image",
+    "kind": {
+      "PANORAMIC": "Panoramic X-ray",
+      "CBCT": "CBCT (3D)",
+      "PERIAPICAL": "Periapical X-ray",
+      "INTRAORAL": "Intraoral photo",
+      "PORTRAIT": "Portrait",
+      "BEFORE_AFTER": "Before/after",
+      "VIDEO": "Video",
+      "OTHER": "Image"
+    },
+    "decision": {
+      "PLAN": "Prepare plan",
+      "NEED_XRAY": "Need better X-ray",
+      "NOT_CANDIDATE": "Not a candidate"
+    },
+    "years": "{age} years",
+    "gender": {
+      "MALE": "Male",
+      "FEMALE": "Female",
+      "OTHER": "Other",
+      "UNDISCLOSED": "Not stated"
+    },
+    "unnamed": "Unnamed patient",
+    "redFlags": "Medical warnings",
+    "noRedFlags": "No medical warnings",
+    "wants": "Wants",
+    "notStated": "Not stated",
+    "when": "When",
+    "otherAnswers": "Other health answers",
+    "agentNote": "Note from {agent}",
+    "agent": "the agent",
+    "sentBy": "Sent by {agent} {when}",
+    "openLead": "Open full record",
+    "reason": {
+      "panoramic": "Panoramic X-ray",
+      "cbct": "CBCT / 3D scan",
+      "clearerPhotos": "Clearer photos",
+      "bone": "Not enough bone",
+      "medicalRisk": "Medical risk",
+      "localDentist": "Needs local dentist first",
+      "expectations": "Unrealistic expectations"
+    },
+    "confirmTitle": {
+      "PLAN": "Prepare a plan?",
+      "NEED_XRAY": "Ask for a better X-ray?",
+      "NOT_CANDIDATE": "Not a candidate?"
+    },
+    "confirmHint": {
+      "PLAN": "The agent gets a task to build {name}'s offer.",
+      "NEED_XRAY": "The agent gets a task to ask {name} for new images.",
+      "NOT_CANDIDATE": "{name} will be marked as not suitable."
+    },
+    "confirm": {
+      "PLAN": "Yes, send to agent",
+      "NEED_XRAY": "Yes, ask for X-ray",
+      "NOT_CANDIDATE": "Yes, not a candidate"
+    },
+    "buildItMyself": "I'll build the offer myself →",
+    "notePlaceholder": "Add a note (optional)",
+    "cancel": "Cancel",
+    "saving": "Saving…"
   }
 }

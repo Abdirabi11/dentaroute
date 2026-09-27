@@ -47,6 +47,7 @@ const PROTECTED_PATH_PREFIXES = [
   "/admin",
   "/definitions",
   "/reports",
+  "/doctor",
 ];
 
 // `/definitions/services|doctors|hospitals|bank-accounts|api-keys` are

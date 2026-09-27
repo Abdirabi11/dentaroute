@@ -5,7 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import type { ConversationListRowDto } from "@/app/actions/messages";
 
-const ROW_COLS = "grid-cols-[1.2fr_1.2fr_1fr_100px_120px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1.2fr_1.2fr_1fr_100px_120px] min-w-[760px]";
 
 export interface ConversationListTableProps {
   rows: ConversationListRowDto[];
@@ -49,7 +50,7 @@ export function ConversationListTable({ rows, total, page, perPage }: Conversati
 
   return (
     <div>
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("contact")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("assignedAgent")}</span>

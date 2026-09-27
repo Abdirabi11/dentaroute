@@ -83,8 +83,8 @@ async function AllLeadsSection({
 }
 
 /**
- * Two tabs, URL-driven (`?view=attention` default, `?view=all`) — same
- * pattern as components/leads/LeadDetailTabs.tsx. Kept as plain `<Link>`s
+ * Two tabs, URL-driven (`?view=all` default — the master list — and
+ * `?view=attention` for the follow-up queues). Kept as plain `<Link>`s
  * (not a client tab-switcher) since a Server Component page can resolve
  * the active tab directly from `searchParams`, no client interactivity
  * needed just to pick which section to fetch and render.
@@ -93,7 +93,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
   const resolvedSearchParams = await searchParams;
   const sessionUser = await requireSessionUser();
   const canFilterByAgent = sessionUser.role === "ADMIN" || sessionUser.viewAllLeads;
-  const view = resolvedSearchParams.view === "all" ? "all" : "attention";
+  const view = resolvedSearchParams.view === "attention" ? "attention" : "all";
 
   const [stages, sources, teams, services, tags, agents, clinicTimezone, t] = await Promise.all([
     getActiveStages(sessionUser.clinicId),
@@ -115,7 +115,7 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
   const agentOptions = agents.map((agent) => ({ id: agent.id, label: agent.name }));
 
   return (
-    <main className="mx-auto w-full max-w-[1240px] px-4 py-12 sm:px-6">
+    <main className="mx-auto w-full px-4 py-12 sm:px-6 lg:px-8 xl:px-12">
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-2">
           <span className="text-[11px] font-bold uppercase tracking-[.22em] text-gold-400">{t("kicker")}</span>
@@ -131,20 +131,20 @@ export default async function LeadsPage({ searchParams }: LeadsPageProps) {
 
       <div className="mb-6 flex gap-1 border-b border-slate-200">
         <Link
+          href="/leads"
+          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition ${
+            view === "all" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
+          }`}
+        >
+          {t("tabs.allLeads")}
+        </Link>
+        <Link
           href="/leads?view=attention"
           className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition ${
             view === "attention" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
           }`}
         >
           {t("tabs.needsAttention")}
-        </Link>
-        <Link
-          href="/leads?view=all"
-          className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-bold transition ${
-            view === "all" ? "border-navy-800 text-navy-800" : "border-transparent text-slate-400 hover:text-navy-800"
-          }`}
-        >
-          {t("tabs.allLeads")}
         </Link>
       </div>
 

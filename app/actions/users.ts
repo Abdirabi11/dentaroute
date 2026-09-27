@@ -7,13 +7,15 @@ import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/lib/session";
 import { UserRole } from "@prisma/client";
 import { createSafeAction } from "@/lib/safe-action";
-import { createUserSchema, updateUserPasswordSchema, deleteUserSchema } from "@/lib/validation/user-schema";
+import { createUserSchema, updateUserPasswordSchema, deleteUserSchema, setUserDoctorSchema } from "@/lib/validation/user-schema";
 
 export interface AdminUserSummary {
   id: string;
   name: string | null;
   email: string | null;
   role: UserRole;
+  /** Can use the doctor's review stack (/doctor). */
+  isDoctor: boolean;
   createdAt: string;
 }
 
@@ -30,7 +32,7 @@ export async function getUsers(): Promise<AdminUserSummary[]> {
   const users = await prisma.user.findMany({
     where: { clinicId: sessionUser.clinicId },
     orderBy: { createdAt: "asc" },
-    select: { id: true, name: true, email: true, role: true, createdAt: true },
+    select: { id: true, name: true, email: true, role: true, isDoctor: true, createdAt: true },
   });
 
   return users.map((user) => ({ ...user, createdAt: user.createdAt.toISOString() }));
@@ -88,6 +90,14 @@ export const updateUserPassword = createSafeAction(
 );
 
 export type DeleteUserInput = z.infer<typeof deleteUserSchema>;
+
+/** Turns the doctor's review stack on/off for one clinic member. */
+export const setUserDoctor = createSafeAction(setUserDoctorSchema, requireAdminUser, async ({ userId, isDoctor }, sessionUser) => {
+  const { count } = await prisma.user.updateMany({ where: { id: userId, clinicId: sessionUser.clinicId }, data: { isDoctor } });
+  if (count === 0) throw new Error("User not found");
+  revalidatePath("/admin/users");
+  return { userId, isDoctor };
+});
 
 export const deleteUser = createSafeAction(deleteUserSchema, requireAdminUser, async ({ userId }, sessionUser) => {
   if (userId === sessionUser.id) {

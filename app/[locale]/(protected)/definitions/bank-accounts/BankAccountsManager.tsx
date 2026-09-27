@@ -12,7 +12,8 @@ const FIELD_ERROR = "mt-1 text-xs font-medium text-red-600";
 const BUTTON_PRIMARY =
   "mt-2 rounded-full bg-navy-800 px-6 py-3 text-xs font-bold uppercase tracking-[.14em] text-white shadow-sm transition hover:bg-navy-700 hover:text-gold-300 disabled:cursor-not-allowed disabled:opacity-50";
 
-const ROW_COLS = "grid-cols-[1fr_1fr_1fr_1fr_90px_140px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1fr_1fr_1fr_1fr_90px_140px] min-w-[900px]";
 
 interface BankAccountFormValues {
   label: string;
@@ -178,7 +179,7 @@ export function BankAccountsManager({ data }: { data: BankAccount[] }) {
 
       {archiveError ? <p className="mb-3 text-xs font-medium text-red-600">{archiveError}</p> : null}
 
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.fieldLabel")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("bankAccounts.columnBank")}</span>

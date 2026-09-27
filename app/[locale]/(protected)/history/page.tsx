@@ -12,7 +12,8 @@ import { StatusSelect } from "@/components/history/StatusSelect";
 // when this project is first built, so a build-time query would fail).
 export const dynamic = "force-dynamic";
 
-const ROW_COLS = "grid-cols-[1fr_140px_110px_120px_130px_100px_240px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1fr_140px_110px_120px_130px_100px_240px] min-w-[1080px]";
 
 interface HistoryPageProps {
   searchParams: Promise<{ page?: string }>;
@@ -44,7 +45,7 @@ export default async function HistoryPage({ searchParams }: HistoryPageProps) {
         </div>
       ) : (
         <>
-          <div className="rounded-4xl bg-white shadow-card">
+          <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
             <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
               <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnPatient")}</span>
               <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("columnAgent")}</span>

@@ -5,7 +5,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { OperationListRowDto } from "@/app/actions/operations";
 
-const ROW_COLS = "grid-cols-[1.2fr_130px_1.3fr_1.3fr]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1.2fr_130px_1.3fr_1.3fr] min-w-[820px]";
 
 const STATUS_COLOR: Record<string, string> = {
   SCHEDULED: "bg-slate-100 text-slate-600",
@@ -107,7 +108,7 @@ export function OperationsListTable({ rows, total, page, perPage }: OperationsLi
 
   return (
     <div>
-      <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+      <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
         <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnPatient")}</span>
           <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("table.columnStatus")}</span>

@@ -2,6 +2,7 @@ import type { AdAccount, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { parsePhone } from "@/lib/phone";
 import { startAssignmentClock } from "@/lib/services/sla";
+import { ensureLeadPatient } from "@/lib/services/leads";
 import type { NormalizedLead } from "./types";
 
 /* -------------------------------------------------------------------------
@@ -255,6 +256,10 @@ export async function processHydratedLead(
         },
       },
     });
+
+    // Every lead has a patient record behind it (linked to `existingPatient`
+    // above when the phone already matched one).
+    await ensureLeadPatient(tx, lead.id);
 
     // SLA: a routed ad lead starts its agent's first-contact clock.
     if (assignedToId) await startAssignmentClock(tx, lead.id, assignedToId);

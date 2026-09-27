@@ -4,7 +4,8 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { PatientMergeListRowDto } from "@/app/actions/duplicates";
 import { RevertMergeButton } from "./RevertMergeButton";
 
-const ROW_COLS = "grid-cols-[1.2fr_1.2fr_1fr_140px_150px]";
+// min-w: narrow screens scroll the table sideways instead of squashing columns.
+const ROW_COLS = "grid-cols-[1.2fr_1.2fr_1fr_140px_150px] min-w-[860px]";
 
 /** Task 3.2d, Step 1 — merge history. A plain client component (not a
  * Server Component) purely so `useFormatter` can render `createdAt`/
@@ -23,7 +24,7 @@ export function MergeHistoryTable({ merges }: { merges: PatientMergeListRowDto[]
   }
 
   return (
-    <div className="overflow-hidden rounded-4xl bg-white shadow-card">
+    <div className="overflow-x-auto rounded-4xl bg-white shadow-card">
       <div className={`grid ${ROW_COLS} gap-4 border-b-2 border-navy-800 px-6 py-4 sm:px-8`}>
         <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("merges.columnSurvivor")}</span>
         <span className="text-[10px] font-bold uppercase tracking-[.18em] text-navy-800">{t("merges.columnMerged")}</span>
