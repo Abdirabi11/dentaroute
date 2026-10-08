@@ -104,6 +104,8 @@ model User {
   messages      Message[]
   // Phase 5: calls this user made/took.
   callLogs      CallLog[]
+  // Overnight audit findings about this agent.
+  auditAlerts   AuditAlert[]
 
   // Phase 4: Appointment Scheduling (Task 4.3) back-relation.
   createdAppointments Appointment[]
@@ -232,6 +234,9 @@ model Clinic {
   workingHours WorkingHours[]
   closures     Closure[]
   appointments Appointment[]
+
+  // Overnight audit ("Things to check" on /owner).
+  auditAlerts AuditAlert[]
 
   @@map("clinics")
 }
@@ -847,6 +852,8 @@ model Lead {
   conversations Conversation[]
   // Phase 5: call log (immutable).
   callLogs      CallLog[]
+  // Overnight audit findings on this lead.
+  auditAlerts   AuditAlert[]
 
   @@unique([clinicId, phoneE164])
   @@index([clinicId, stageId, lastActivityAt])
@@ -2442,4 +2449,56 @@ model CallLog {
   @@index([leadId, calledAt])
   @@index([clinicId, agentId, calledAt])
   @@map("call_logs")
+}
+
+/**
+ * ----------------------------------------------------------------------
+ * Overnight audit — "Things to check" on the owner's board. The nightly
+ * cron (`/api/cron/audit`, lib/services/audit.ts) scans the previous
+ * clinic-local day for suspicious agent behaviour and writes one alert per
+ * finding. The owner either asks the agent to explain (creates a Task,
+ * SENT) or dismisses it.
+ * ----------------------------------------------------------------------
+ */
+
+enum AuditAlertStatus {
+  OPEN
+  SENT
+  DISMISSED
+}
+
+model AuditAlert {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id])
+
+  agentId String
+  agent   User   @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  /// Which audit rule fired — `AuditRule` in lib/services/audit.ts
+  /// (GHOST_CALL, FAKE_PROGRESS).
+  rule   String
+  leadId String?
+  lead   Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  /// Rule-specific facts (counts, stage name, lead name) the board renders.
+  evidence Json
+  status   AuditAlertStatus @default(OPEN)
+
+  /// The clinic-local day that was audited.
+  auditDate DateTime @db.Date
+  /// `rule:agentId:leadId:auditDate` — makes a re-run of the same night a no-op.
+  dedupeKey String   @unique
+
+  /// The "please explain" Task created by Ask Agent.
+  taskId       String?
+  resolvedById String?
+  resolvedAt   DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([clinicId, status, createdAt])
+  @@index([agentId])
+  @@index([leadId])
+  @@map("audit_alerts")
 }

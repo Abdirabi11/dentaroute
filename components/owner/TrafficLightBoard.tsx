@@ -23,8 +23,9 @@ const TILE_STYLE: Record<AgentLightRow["light"], string> = {
  * The owner's one-glance board: three giant clinic numbers, then one solid
  * red / yellow / green tile per agent with the reason in plain words.
  * Tapping a tile opens that agent's leads. Refreshes itself every minute.
+ * `thingsToCheck` (the overnight audit's cards) sits above the counters.
  */
-export function TrafficLightBoard({ board }: { board: OwnerBoardDto }) {
+export function TrafficLightBoard({ board, thingsToCheck }: { board: OwnerBoardDto; thingsToCheck?: React.ReactNode }) {
   const t = useTranslations("Owner");
   const format = useFormatter();
   const router = useRouter();
@@ -54,6 +55,8 @@ export function TrafficLightBoard({ board }: { board: OwnerBoardDto }) {
           {t("updated", { time: format.dateTime(new Date(board.generatedAt), { hour: "2-digit", minute: "2-digit" }) })}
         </p>
       </div>
+
+      {thingsToCheck}
 
       {/* Clinic-wide counters */}
       <section className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-3">

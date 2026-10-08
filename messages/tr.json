@@ -1801,6 +1801,26 @@
       "YELLOW": "geride kalıyor",
       "GREEN": "yolunda"
     },
-    "tileFooter": "{open} açık aday · bugün {newToday} yeni"
+    "tileFooter": "{open} açık aday · bugün {newToday} yeni",
+    "audit": {
+      "title": "Kontrol edilecekler",
+      "moreWaiting": "+{count} tane daha bekliyor",
+      "rule": {
+        "GHOST_CALL": "Hayalet aramalar",
+        "FAKE_PROGRESS": "İletişimsiz ilerleme"
+      },
+      "evidence": {
+        "GHOST_CALL": "{lead} dosyasında {calls} arama cevaplandı olarak işaretlendi ama {seconds} saniyeden kısa sürdü.",
+        "FAKE_PROGRESS": "{lead} “{stage}” aşamasına taşındı; öncesindeki {hours} saatte arama, WhatsApp veya not yok."
+      },
+      "openLead": "{lead} dosyasını aç",
+      "askAgent": "Temsilciye sor",
+      "dismiss": "Kapat",
+      "taskTitle": {
+        "GHOST_CALL": "Lütfen açıklayın: {lead} dosyasında {seconds} saniyeden kısa {calls} arama cevaplandı olarak kaydedildi.",
+        "FAKE_PROGRESS": "Lütfen açıklayın: {lead}, öncesindeki {hours} saatte arama, WhatsApp veya not olmadan “{stage}” aşamasına taşındı.",
+        "fallback": "Lütfen açıklayın: yönetici {lead} dosyasındaki çalışmanızı işaretledi."
+      }
+    }
   }
 }

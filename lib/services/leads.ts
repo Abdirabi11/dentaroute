@@ -132,7 +132,7 @@ export async function createLead(clinicId: string, actorId: string, input: Creat
  * seed data's own "Offer sent — awaiting decision" stage (prisma/seed/
  * crm.ts) contains both hints, which is exactly right: it's the one stage
  * that milestone actually means. */
-const OFFER_SENT_STAGE_NAME_HINT = "offer sent";
+export const OFFER_SENT_STAGE_NAME_HINT = "offer sent";
 
 export async function updateLeadStage(
   clinicId: string,

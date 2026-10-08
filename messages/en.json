@@ -1801,6 +1801,26 @@
       "YELLOW": "falling behind",
       "GREEN": "on track"
     },
-    "tileFooter": "{open, plural, one {# open lead} other {# open leads}} · {newToday} new today"
+    "tileFooter": "{open, plural, one {# open lead} other {# open leads}} · {newToday} new today",
+    "audit": {
+      "title": "Things to check",
+      "moreWaiting": "+{count} more waiting",
+      "rule": {
+        "GHOST_CALL": "Ghost calls",
+        "FAKE_PROGRESS": "Progress without contact"
+      },
+      "evidence": {
+        "GHOST_CALL": "{calls, plural, one {# call} other {# calls}} marked answered but under {seconds} seconds on {lead}'s file.",
+        "FAKE_PROGRESS": "Moved {lead} to “{stage}” with no call, WhatsApp or note in the {hours} hours before."
+      },
+      "openLead": "Open {lead}",
+      "askAgent": "Ask Agent",
+      "dismiss": "Dismiss",
+      "taskTitle": {
+        "GHOST_CALL": "Please explain: {calls, plural, one {# call} other {# calls}} logged as answered under {seconds} seconds on {lead}'s file.",
+        "FAKE_PROGRESS": "Please explain: {lead} was moved to “{stage}” with no call, WhatsApp or note in the {hours} hours before.",
+        "fallback": "Please explain: the owner flagged your work on {lead}'s file."
+      }
+    }
   }
 }

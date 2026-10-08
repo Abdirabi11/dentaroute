@@ -37,49 +37,53 @@ export type TaskListRow = Prisma.TaskGetPayload<{ include: typeof TASK_LIST_INCL
  * nothing extra for the leadless path.
  */
 export async function createTask(clinicId: string, actorId: string, input: CreateTaskInput): Promise<Task> {
-  return prisma.$transaction(async (tx) => {
-    if (input.leadId) {
-      const lead = await tx.lead.findUnique({ where: { id: input.leadId }, select: { clinicId: true } });
-      if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
-    }
-    if (input.assignedToId) {
-      const assignee = await tx.user.findUnique({ where: { id: input.assignedToId }, select: { clinicId: true } });
-      if (!assignee || assignee.clinicId !== clinicId) throw new Error("Assigned user not found");
-    }
+  return prisma.$transaction((tx) => createTaskInTx(tx, clinicId, actorId, input));
+}
 
-    const task = await tx.task.create({
+/** `createTask`'s body, for callers that must create the task inside a
+ * transaction of their own (e.g. the owner's "Ask Agent", lib/services/audit.ts). */
+export async function createTaskInTx(tx: Prisma.TransactionClient, clinicId: string, actorId: string, input: CreateTaskInput): Promise<Task> {
+  if (input.leadId) {
+    const lead = await tx.lead.findUnique({ where: { id: input.leadId }, select: { clinicId: true } });
+    if (!lead || lead.clinicId !== clinicId) throw new Error("Lead not found");
+  }
+  if (input.assignedToId) {
+    const assignee = await tx.user.findUnique({ where: { id: input.assignedToId }, select: { clinicId: true } });
+    if (!assignee || assignee.clinicId !== clinicId) throw new Error("Assigned user not found");
+  }
+
+  const task = await tx.task.create({
+    data: {
+      clinicId,
+      leadId: input.leadId,
+      title: input.title,
+      description: input.description,
+      type: input.type,
+      dueAt: input.dueAt,
+      assignedToId: input.assignedToId,
+      createdById: actorId,
+    },
+  });
+
+  if (input.leadId) {
+    await tx.lead.update({
+      where: { id: input.leadId },
+      data: { lastActivityAt: new Date(), touchCount: { increment: 1 } },
+    });
+
+    await tx.activity.create({
       data: {
         clinicId,
         leadId: input.leadId,
-        title: input.title,
-        description: input.description,
-        type: input.type,
-        dueAt: input.dueAt,
-        assignedToId: input.assignedToId,
-        createdById: actorId,
+        userId: actorId,
+        type: "TASK_CREATED",
+        meta: { taskId: task.id, title: task.title },
       },
     });
+    await recomputeNextActionDueAt(tx, input.leadId);
+  }
 
-    if (input.leadId) {
-      await tx.lead.update({
-        where: { id: input.leadId },
-        data: { lastActivityAt: new Date(), touchCount: { increment: 1 } },
-      });
-
-      await tx.activity.create({
-        data: {
-          clinicId,
-          leadId: input.leadId,
-          userId: actorId,
-          type: "TASK_CREATED",
-          meta: { taskId: task.id, title: task.title },
-        },
-      });
-      await recomputeNextActionDueAt(tx, input.leadId);
-    }
-
-    return task;
-  });
+  return task;
 }
 
 /** Which `Activity` a status transition logs — `null` means "no activity,
