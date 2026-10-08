@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { homePathFor } from "@/lib/home-path";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -65,14 +66,12 @@ interface NavLinkConfig {
   adminOnly?: boolean;
   /** Doctors (`isDoctor`) and admins only — the doctor's review stack. */
   doctorOnly?: boolean;
-  /** Hidden from admins — e.g. Dashboard, which redirects them to /owner. */
-  nonAdminOnly?: boolean;
 }
 
 const PRIMARY_NAV: NavLinkConfig[] = [
-  // Admins' home is the Owner Board; everyone else's is the Dashboard.
+  // Admins get the Owner Board (their home) alongside the Dashboard.
   { key: "owner", href: "/owner", adminOnly: true },
-  { key: "dashboard", href: "/dashboard", nonAdminOnly: true },
+  { key: "dashboard", href: "/dashboard" },
   { key: "leads", href: "/leads" },
   { key: "operations", href: "/operations" },
   { key: "scheduling", href: "/scheduling" },
@@ -354,7 +353,7 @@ export function AppHeader() {
 
   const canReview = isAdmin || Boolean(session?.user?.isDoctor);
   const visiblePrimary = PRIMARY_NAV.filter(
-    (entry) => (!entry.doctorOnly || canReview) && (!entry.adminOnly || isAdmin) && (!entry.nonAdminOnly || !isAdmin),
+    (entry) => (!entry.doctorOnly || canReview) && (!entry.adminOnly || isAdmin),
   );
   const visibleManagement = MANAGEMENT_NAV.filter((entry) => !entry.adminOnly || isAdmin);
   // A single remaining item (a non-admin's Definitions) is a plain link,
@@ -376,7 +375,7 @@ export function AppHeader() {
           account controls happen to be. */}
       <div className="mx-auto flex w-full max-w-[1400px] items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
         <div className="flex flex-1 items-center justify-start">
-          <Link href="/dashboard" className="flex flex-shrink-0 items-center gap-2.5">
+          <Link href={homePathFor(session?.user?.role)} className="flex flex-shrink-0 items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-800 text-[11px] font-black tracking-[.05em] text-gold-300">
               ED
             </span>

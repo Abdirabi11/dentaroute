@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { homePathFor } from "@/lib/home-path";
 
 function DiamondMark() {
   return (
@@ -30,7 +31,7 @@ const FEATURES = [
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
-  if (session) redirect("/dashboard");
+  if (session) redirect(homePathFor(session.user.role));
 
   return (
     <main className="flex min-h-screen flex-col bg-navy-900 text-white">

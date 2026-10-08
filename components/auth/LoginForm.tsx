@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
+import { homePathFor } from "@/lib/home-path";
 
 function DiamondMark() {
   return (
@@ -37,7 +38,9 @@ export function LoginForm() {
       setError("Invalid email or password.");
       return;
     }
-    router.push("/dashboard");
+    // Owners land on the Traffic Light Board, agents on the Dashboard.
+    const session = await getSession();
+    router.push(homePathFor(session?.user?.role));
     router.refresh();
   };
 
