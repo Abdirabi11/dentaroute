@@ -1,8 +1,10 @@
 {
   "Index": {
-    "title": "Avrupa Diş Kliniğine Hoşgeldiniz"
+    "title": "DentaRoute'a Hoş Geldiniz"
   },
   "Login": {
+    "title": "DentaRoute'a giriş yapın",
+    "subtitle": "Müşteri adayları, tedavi planları ve hasta seyahatleri tek yerde.",
     "demoButton": "Demo Hesabını Dene",
     "demoHint": "Demo giriş bilgilerini doldurur. Tüm veriler kurgusaldır."
   },
@@ -1695,10 +1697,10 @@
     "about": {
       "title": "{clinicName} Hakkında",
       "beyondClinicHeading": "Bir Klinikten Daha Fazlası",
-      "beyondClinicBody": "2000'li yılların başında kurulan Avrupa Diş, İstanbul'un iki yakası ve Antalya'da toplam 12 şube ile hastalarına hizmet vermektedir. 120'den fazla uzman diş hekimiyle uluslararası standartlarda ağız ve diş sağlığı çözümleri sunuyoruz.",
-      "highlight1": "12 modern şubeden oluşan geniş hizmet ağı",
-      "highlight2": "120'den fazla uzman diş hekiminden oluşan ekip",
-      "highlight3": "25 yılı aşkın sektör deneyimi",
+      "beyondClinicBody": "Diş tedavisi için seyahat eden hastalara hizmet veriyor, tüm süreci onlarla birlikte planlıyoruz: teşhis, tedavi, konaklama ve takip.",
+      "highlight1": "Seyahatinizden önce hazırlanan kişisel tedavi planı",
+      "highlight2": "İlk görüşmeden takibe kadar tek bir koordinatör",
+      "highlight3": "Randevu, otel ve transferlerin birlikte organizasyonu",
       "visionHeading": "Vizyonumuz",
       "visionBody": "Küresel gelişmeleri yakından takip ederek, sürekli gelişmek ve hastalar için tercih edilen bir kurum olmak suretiyle, ağız ve diş teşhis ve tedavisinde ülkenin önde gelen sağlık kuruluşlarından biri olmayı hedefliyoruz. Yurt içi ve yurt dışında öncü kurumlarla hizmet gücünü birleştiren, bu gücü bilimsel ve kanıta dayalı uygulamalarla başarıyla hayata geçiren, uluslararası alanda tanınan bir marka olmayı amaçlıyoruz.",
       "footerLine": "Liderlik • Yenilik • Gelişim",

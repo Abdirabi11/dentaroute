@@ -1,4 +1,5 @@
 import { Image as PdfImage, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { CLINIC_CONTACT } from "@/lib/pdf/clinic-contact";
 import { COLOR, getSharedStyles, pdfFontFamily } from "@/lib/pdf/theme";
 import type { PatientMediaItem } from "@/lib/types";
 import type { PdfTranslator } from "@/lib/pdf/get-pdf-translator";
@@ -93,7 +94,7 @@ export function PatientRecordsPage({ clinicName, media, t, locale }: PatientReco
       <View style={s.footer} fixed>
         <FooterDisclaimer t={t} locale={locale} clinicName={clinicName} style={s.footerNote} />
         <View style={styles.footerRight}>
-          <Text style={styles.footerSite}>www.avrupadis.com</Text>
+          <Text style={styles.footerSite}>{CLINIC_CONTACT.website}</Text>
           <FooterPageNumber page={footerLabel} locale={locale} style={s.footerPage} />
         </View>
       </View>

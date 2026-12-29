@@ -19,8 +19,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Dental Offer Generator",
-  description: "Treatment plan builder and luxury offer PDF exporter",
+  title: "DentaRoute",
+  description: "CRM and operations for dental clinics that treat international patients",
 };
 
 export default async function RootLayout({ children, params }: LayoutProps<"/[locale]">) {

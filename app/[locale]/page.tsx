@@ -16,16 +16,16 @@ function DiamondMark() {
 
 const FEATURES = [
   {
-    title: "FDI Dental Charting",
-    body: "Chart every finding and planned procedure on a true anatomical odontogram, tooth by tooth.",
+    title: "Leads and follow-up",
+    body: "Track every enquiry, call and task, and see which offers are being neglected.",
   },
   {
-    title: "Instant Treatment Plans",
-    body: "Toggle a procedure and watch it chart, price and total itself — no drafts, no delays.",
+    title: "Treatment plans and offers",
+    body: "Chart findings on an FDI tooth map, price each visit, and export the offer in English, Turkish or Arabic.",
   },
   {
-    title: "Luxury Offer PDFs",
-    body: "Export a boardroom-ready treatment proposal, styled for the patient, in one click.",
+    title: "Appointments and travel",
+    body: "Book chairs and doctors without clashes, and keep flights, hotels and transfers together.",
   },
 ];
 
@@ -40,7 +40,7 @@ export default async function Home() {
           <span className="flex h-10 w-10 items-center justify-center rounded-[14px] border border-gold-400/50 bg-[linear-gradient(160deg,rgba(200,169,106,.22),rgba(200,169,106,.04))] text-gold-300">
             <DiamondMark />
           </span>
-          <span className="text-[13px] font-extrabold uppercase tracking-[.22em] text-white">EUROPE DENTAL CLINIC</span>
+          <span className="text-[13px] font-extrabold uppercase tracking-[.22em] text-white">DENTAROUTE</span>
         </div>
         <Link
           href="/login"
@@ -53,13 +53,13 @@ export default async function Home() {
       <section className="relative mx-auto flex w-full max-w-[1080px] flex-1 flex-col items-start justify-center gap-8 px-6 py-20">
         <div className="pointer-events-none absolute -right-24 -top-10 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle_at_30%_30%,rgba(200,169,106,.18),transparent_68%)]" />
         <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.06] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[.18em] text-white/70">
-          Treatment Plan &amp; Offer Generator
+          CRM for dental tourism
         </span>
         <h1 className="m-0 max-w-[16ch] text-[clamp(38px,6vw,68px)] font-black leading-[.98] tracking-[-.02em] text-white [text-wrap:balance]">
-          Bespoke treatment proposals, built in minutes.
+          From first enquiry to flight home.
         </h1>
         <p className="max-w-[56ch] text-base leading-relaxed text-white/65 [text-wrap:pretty]">
-          Chart the mouth, plan the treatment, price it instantly, and hand your patient a luxury PDF offer they&apos;ll actually want to say yes to.
+          Manage leads, build tooth-by-tooth treatment plans, send PDF offers, and organise appointments and travel for international dental patients.
         </p>
         <Link
           href="/login"
@@ -81,7 +81,7 @@ export default async function Home() {
       </section>
 
       <footer className="mx-auto w-full max-w-[1080px] px-6 py-8 text-center text-xs text-white/35">
-        © {new Date().getFullYear()} Europe Dental Clinic. Internal treatment planning tool.
+        © {new Date().getFullYear()} DentaRoute
       </footer>
     </main>
   );

@@ -111,7 +111,7 @@ export async function buildDoctorCalendar(doctorId: string, now: Date = new Date
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Dental Offer Generator//Doctor Schedule//EN",
+    "PRODID:-//DentaRoute//Doctor Schedule//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     `X-WR-CALNAME:${escapeText(`${doctor.fullName} — ${doctor.clinic.name}`)}`,
@@ -124,6 +124,8 @@ export async function buildDoctorCalendar(doctorId: string, now: Date = new Date
     const summary = `${appointment.title} — ${appointment.patient.firstName} ${appointment.patient.lastName}`;
     lines.push(
       "BEGIN:VEVENT",
+      // The suffix is the project's old name on purpose: calendars match events
+      // by UID, so changing it would duplicate them for existing subscribers.
       `UID:${appointment.id}@dental-offer-generator`,
       `DTSTAMP:${stamp}`,
       `DTSTART:${icsDate(appointment.startsAt)}`,

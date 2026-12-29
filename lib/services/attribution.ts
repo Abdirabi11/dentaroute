@@ -43,7 +43,7 @@ function convertToReporting(byCurrency: Map<string, number>, rates: Record<strin
 
 /* -------------------------------------------------------------------------
  * Taxonomy — the clinic's hand-maintained campaign naming convention, e.g.
- * "PM | AVRUPADIS | LF | EN-EUROPE | ABDI | ABO | V1". Parsed defensively
+ * "PM | DEMOCLINIC | LF | EN-EUROPE | ABDI | ABO | V1". Parsed defensively
  * (§4.6): never throws, tolerates missing/extra segments.
  * ---------------------------------------------------------------------- */
 

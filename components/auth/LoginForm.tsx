@@ -59,8 +59,8 @@ export function LoginForm() {
         <span className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-gold-400/50 bg-[linear-gradient(160deg,rgba(200,169,106,.22),rgba(200,169,106,.04))] text-gold-400">
           <DiamondMark />
         </span>
-        <h1 className="m-0 text-xl font-extrabold tracking-[-.01em] text-navy-800">Sign in to Europe Dental Clinic</h1>
-        <p className="m-0 text-sm text-slate-500">Access your treatment plan workspace.</p>
+        <h1 className="m-0 text-xl font-extrabold tracking-[-.01em] text-navy-800">{t("title")}</h1>
+        <p className="m-0 text-sm text-slate-500">{t("subtitle")}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">

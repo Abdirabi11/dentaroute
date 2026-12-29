@@ -7,7 +7,7 @@ import { seedCrm } from "./seed/crm";
 // that one means CRM reference data lands on the clinic the app's own
 // bootstrap flow actually creates, instead of an orphaned duplicate.
 const DEFAULT_CLINIC_SLUG = "default-clinic";
-const DEFAULT_CLINIC_NAME = "Europe Dental Clinic";
+const DEFAULT_CLINIC_NAME = "Default Clinic";
 
 async function main(): Promise<void> {
   const clinic = await prisma.clinic.upsert({

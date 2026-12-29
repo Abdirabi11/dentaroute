@@ -1666,7 +1666,7 @@ model LeadAttribution {
   isOrganic    Boolean @default(false)
 
   /// Parsed segments from pipe-delimited campaign/ad names, e.g.
-  /// "PM | AVRUPADIS | LF | EN-EUROPE | ABDI | ABO | V1" (Task 3.3c —
+  /// "PM | DEMOCLINIC | LF | EN-EUROPE | ABDI | ABO | V1" (Task 3.3c —
   /// nothing writes this yet).
   parsed Json?
 

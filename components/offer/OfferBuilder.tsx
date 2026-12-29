@@ -40,6 +40,8 @@ export function OfferBuilder() {
   const setAgentName = useOfferStore((s) => s.setAgentName);
   const setDoctorName = useOfferStore((s) => s.setDoctorName);
 
+  // Shown on the cover and header; empty until the settings below load.
+  const [clinicName, setClinicName] = useState("");
   const [selectedFdi, setSelectedFdi] = useState<number>(11);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function OfferBuilder() {
   useEffect(() => {
     getClinicSettings()
       .then((settings) => {
+        setClinicName(settings.name);
         setAgentName(settings.agentName);
         setDoctorName(settings.doctorName ?? "");
       })
@@ -86,7 +89,7 @@ export function OfferBuilder() {
       // app/api/offer/pdf/route.tsx no longer trusts any of the three —
       // it overwrites them with the clinic's real settings from Postgres.
       await exportOfferPdf({
-        clinicName: "Europe Dental Clinic",
+        clinicName: clinicName || "Clinic",
         agentName,
         doctorName,
         patient,
@@ -109,11 +112,11 @@ export function OfferBuilder() {
 
   return (
     <main className="flex min-h-screen w-full flex-col items-center bg-[#EEF2F7]">
-      <CoverSection />
+      <CoverSection clinicName={clinicName} />
 
       <div className="flex w-full flex-col items-center gap-7 px-4 pb-20 pt-8 sm:px-6">
         <div className="w-full max-w-[1080px] overflow-hidden rounded-4xl shadow-lux">
-          <OfferHeaderBanner />
+          <OfferHeaderBanner clinicName={clinicName} />
           <PatientForm />
         </div>
 

@@ -3,8 +3,6 @@
 import { useFormatter } from "next-intl";
 import { useOfferStore } from "@/lib/store/offer-store";
 
-const CLINIC_NAME = "EUROPE DENTAL CLINIC";
-
 function Diamond() {
   return (
     <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#D9BE84" strokeWidth="1.5" strokeLinejoin="round">
@@ -20,7 +18,7 @@ function Diamond() {
  * @react-pdf has no gradient support, so this look is web-only — the PDF
  * cover (lib/pdf/OfferDocument.tsx) uses solid navy + a gold rule instead.
  */
-export function CoverSection() {
+export function CoverSection({ clinicName }: { clinicName: string }) {
   const format = useFormatter();
   const patient = useOfferStore((s) => s.patient);
   const agentName = useOfferStore((s) => s.agentName);
@@ -50,12 +48,7 @@ export function CoverSection() {
             <div className="flex h-[78px] w-[78px] items-center justify-center rounded-[24px] border border-gold-400/45 bg-[linear-gradient(160deg,rgba(200,169,106,.22),rgba(200,169,106,.04))]">
               <Diamond />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[22px] font-extrabold uppercase tracking-[.2em] text-white">{CLINIC_NAME}</span>
-              <span className="text-[10px] font-semibold uppercase tracking-[.42em] text-gold-300/90">
-                EUROPE DENTAL CLINIC
-              </span>
-            </div>
+            <span className="text-[22px] font-extrabold uppercase tracking-[.2em] text-white">{clinicName}</span>
           </div>
           <span className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/[.08] px-4 py-2 backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-gold-300" />

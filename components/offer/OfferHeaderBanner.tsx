@@ -8,8 +8,6 @@ import { saveTreatmentPlan } from "@/app/actions/treatments";
 import { exportOfferPdf } from "@/lib/pdf/export-client";
 import { PdfLanguagePicker } from "@/components/offer/PdfLanguagePicker";
 
-const CLINIC_NAME = "EUROPE DENTAL CLINIC";
-
 function Diamond() {
   return (
     <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
@@ -43,7 +41,7 @@ function DownloadIcon() {
 type SaveState = "idle" | "saving" | "saved" | "error";
 type ExportState = "idle" | "exporting" | "error";
 
-export function OfferHeaderBanner() {
+export function OfferHeaderBanner({ clinicName }: { clinicName: string }) {
   const format = useFormatter();
   // The PDF's language is a per-offer choice (components/offer/
   // PdfLanguagePicker.tsx), not the agent's own UI language — see
@@ -111,7 +109,7 @@ export function OfferHeaderBanner() {
     setExportState("exporting");
     try {
       await exportOfferPdf({
-        clinicName: "Europe Dental Clinic",
+        clinicName: clinicName || "Clinic",
         agentName,
         doctorName,
         patient,
@@ -142,12 +140,7 @@ export function OfferHeaderBanner() {
           <span className="flex h-14 w-14 items-center justify-center rounded-[18px] border border-gold-400/50 bg-[linear-gradient(160deg,rgba(200,169,106,.22),rgba(200,169,106,.04))] text-gold-300">
             <Diamond />
           </span>
-          <span className="flex flex-col gap-1.5">
-            <span className="text-[19px] font-extrabold uppercase tracking-[.22em] text-white">{CLINIC_NAME}</span>
-            <span className="text-[10px] font-semibold uppercase tracking-[.42em] text-gold-300/90">
-              EUROPE DENTAL CLINIC
-            </span>
-          </span>
+          <span className="text-[19px] font-extrabold uppercase tracking-[.22em] text-white">{clinicName}</span>
         </div>
         <div className="flex flex-col items-end gap-2.5">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[.07] px-4 py-1.5">

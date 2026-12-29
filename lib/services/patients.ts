@@ -291,14 +291,14 @@ export async function listPatients(params: ListPatientsParams): Promise<ListPati
   if (filters.search) {
     const search = filters.search;
     // Phone search must tolerate however the agent typed it — fully
-    // international with spaces ("+90 531 660 88 41"), local trunk-prefixed
-    // ("05316608841"), or the country code without a leading "+"
-    // ("905316608841") — none of which match the canonical `phoneE164`
-    // string a row actually stores (e.g. "+905316608841") via the plain
+    // international with spaces ("+90 555 123 45 67"), local trunk-prefixed
+    // ("05551234567"), or the country code without a leading "+"
+    // ("905551234567") — none of which match the canonical `phoneE164`
+    // string a row actually stores (e.g. "+905551234567") via the plain
     // equality check below on their own. `parsePhone`'s own `hintCountry`
     // param (lib/phone.ts) is what closes that gap: without a hint,
     // libphonenumber-js can't resolve a number with no leading "+" at all
-    // (confirmed empirically — "05316608841"/"905316608841" both fail to
+    // (confirmed empirically — "05551234567"/"905551234567" both fail to
     // parse unhinted, every format parses correctly once hinted "TR"). "TR"
     // is this app's own single-clinic deployment region (`Clinic.timezone`'s
     // own "Europe/Istanbul" default) — the one hint worth trying.

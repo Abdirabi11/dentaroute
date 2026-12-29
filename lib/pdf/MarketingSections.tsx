@@ -1,5 +1,6 @@
 import { Image as PdfImage, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { publicImagePath } from "@/lib/pdf/assets";
+import { CLINIC_CONTACT } from "@/lib/pdf/clinic-contact";
 import { COLOR, getSharedStyles, pdfFontFamily } from "@/lib/pdf/theme";
 import type { PdfTranslator } from "@/lib/pdf/get-pdf-translator";
 import type { PdfLocale } from "@/lib/pdf/resolve-locale";
@@ -300,7 +301,7 @@ function PageFooter({
     <View style={s.footer} fixed>
       <FooterDisclaimer t={t} locale={locale} clinicName={clinicName} style={s.footerNote} />
       <View style={styles.footerRight}>
-        <Text style={styles.footerSite}>www.avrupadis.com</Text>
+        <Text style={styles.footerSite}>{CLINIC_CONTACT.website}</Text>
         <FooterPageNumber page={page} locale={locale} style={s.footerPage} />
       </View>
     </View>
@@ -644,7 +645,7 @@ export function AboutClinicPage({
               conditional on. */}
           <View style={[styles.aboutContactRow, locale === "ar" ? { flexDirection: "row-reverse" } : undefined]}>
             <Text style={styles.aboutContactKey}>{t("about.instagram")}</Text>
-            <Text style={styles.aboutContactValue}>@Europedental.avrupadis</Text>
+            <Text style={styles.aboutContactValue}>{CLINIC_CONTACT.instagram}</Text>
           </View>
         </View>
       ) : null}

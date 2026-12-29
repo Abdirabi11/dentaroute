@@ -43,7 +43,7 @@ interface Campaign {
 const META_CAMPAIGNS: Campaign[] = [
   {
     campaignId: "120210000000000101",
-    campaignName: "PM | AVRUPADIS | LF | EN-UK | ABDI | ABO | V1",
+    campaignName: "PM | DEMOCLINIC | LF | EN-UK | ABDI | ABO | V1",
     adsetId: "120210000000001101",
     adsetName: "UK | 35-65 | Implants",
     ads: [
@@ -55,7 +55,7 @@ const META_CAMPAIGNS: Campaign[] = [
   },
   {
     campaignId: "120210000000000102",
-    campaignName: "PM | AVRUPADIS | LF | DE-DACH | ABDI | CBO | V2",
+    campaignName: "PM | DEMOCLINIC | LF | DE-DACH | ABDI | CBO | V2",
     adsetId: "120210000000001102",
     adsetName: "DACH | 30-60 | Veneers & Crowns",
     ads: [{ adId: "120210000000011201", adName: "DE Hollywood Smile | Reel" }],
@@ -64,7 +64,7 @@ const META_CAMPAIGNS: Campaign[] = [
   },
   {
     campaignId: "120210000000000103",
-    campaignName: "PM | AVRUPADIS | LF | NL-BENELUX | ABDI | ABO | V1",
+    campaignName: "PM | DEMOCLINIC | LF | NL-BENELUX | ABDI | ABO | V1",
     adsetId: "120210000000001103",
     adsetName: "Benelux | 35-65 | All-on-4",
     ads: [{ adId: "120210000000011301", adName: "NL All-on-4 | Static | Price anchor" }],
@@ -76,7 +76,7 @@ const META_CAMPAIGNS: Campaign[] = [
 const TIKTOK_CAMPAIGNS: Campaign[] = [
   {
     campaignId: "1802000000000201",
-    campaignName: "TT | AVRUPADIS | LF | EN-UK | ABDI | SMART | V1",
+    campaignName: "TT | DEMOCLINIC | LF | EN-UK | ABDI | SMART | V1",
     adsetId: "1802000000002201",
     adsetName: "UK | Smile makeover | 25-54",
     ads: [
@@ -88,7 +88,7 @@ const TIKTOK_CAMPAIGNS: Campaign[] = [
   },
   {
     campaignId: "1802000000000202",
-    campaignName: "TT | AVRUPADIS | LF | DE-DACH | ABDI | SMART | V1",
+    campaignName: "TT | DEMOCLINIC | LF | DE-DACH | ABDI | SMART | V1",
     adsetId: "1802000000002202",
     adsetName: "DACH | Implants | 30-60",
     ads: [{ adId: "1802000000022201", adName: "DE Implantate | Clinic tour" }],

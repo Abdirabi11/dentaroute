@@ -15,8 +15,8 @@ const SEED_CLINIC_SLUG = "default-clinic";
  * can never lock everyone out. Cheap (one indexed query) on every login
  * attempt, and only ever writes when the check below actually fails.
  *
- * SEC-03: the email/password used to be hardcoded literals
- * (`admin@clinic.com` / `password123`), committed in source and able to
+ * SEC-03: the email/password used to be hardcoded literals,
+ * committed in source and able to
  * silently resurface in a *production* database any time it had zero
  * working admins — not just a fresh dev clone. Sourcing both from env vars
  * means there's no credential to leak from the repo, and the `return`
@@ -55,7 +55,7 @@ async function ensureAdminAccountExists(): Promise<void> {
   const clinic = await prisma.clinic.upsert({
     where: { slug: SEED_CLINIC_SLUG },
     update: {},
-    create: { slug: SEED_CLINIC_SLUG, name: "Europe Dental Clinic" },
+    create: { slug: SEED_CLINIC_SLUG, name: "Default Clinic" },
   });
 
   await prisma.user.upsert({

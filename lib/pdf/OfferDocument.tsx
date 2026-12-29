@@ -8,6 +8,7 @@ import {
   TreatmentsCatalogPage,
 } from "@/lib/pdf/MarketingSections";
 import { PatientRecordsPage } from "@/lib/pdf/PatientRecordsPage";
+import { CLINIC_CONTACT } from "@/lib/pdf/clinic-contact";
 import { COLOR, getSharedStyles, pdfFontFamily } from "@/lib/pdf/theme";
 import type { PdfTranslator } from "@/lib/pdf/get-pdf-translator";
 import type { PdfLocale } from "@/lib/pdf/resolve-locale";
@@ -361,7 +362,7 @@ function PageFooter({
     <View style={s.footer} fixed>
       <FooterDisclaimer t={t} locale={locale} clinicName={clinicName} style={s.footerNote} />
       <View style={styles.footerRight}>
-        <Text style={styles.footerSite}>www.avrupadis.com</Text>
+        <Text style={styles.footerSite}>{CLINIC_CONTACT.website}</Text>
         <FooterPageNumber page={page} locale={locale} style={s.footerPage} />
       </View>
     </View>
@@ -674,7 +675,7 @@ export function OfferDocument({
 
       {/* Page 11 — Back cover: About the clinic. `address` is left unset
           until clinic contact details are wired up from the database. */}
-      <AboutClinicPage clinicName={clinicName} phone="+90 531 937 89 59" email="info@avrupadis.com" t={t} locale={locale} />
+      <AboutClinicPage clinicName={clinicName} phone={CLINIC_CONTACT.phone} email={CLINIC_CONTACT.email} t={t} locale={locale} />
     </Document>
   );
 }

@@ -1,8 +1,10 @@
 {
   "Index": {
-    "title": "Welcome to Europe Dental Clinic"
+    "title": "Welcome to DentaRoute"
   },
   "Login": {
+    "title": "Sign in to DentaRoute",
+    "subtitle": "Leads, treatment plans and patient travel in one place.",
     "demoButton": "Try Demo Account",
     "demoHint": "Fills in the demo login. All data is synthetic."
   },
@@ -1695,10 +1697,10 @@
     "about": {
       "title": "About {clinicName}",
       "beyondClinicHeading": "Beyond a Clinic",
-      "beyondClinicBody": "Founded in the early 2000s, Avrupa Diş now serves patients with a total of 12 branches across both sides of Istanbul and in Antalya. With over 120 specialist dentists, we provide oral and dental health solutions at international standards.",
-      "highlight1": "A broad service network with 12 modern branches",
-      "highlight2": "A team of 120+ specialist dentists",
-      "highlight3": "25+ years of industry experience",
+      "beyondClinicBody": "We care for patients who travel for dental treatment, and plan the whole journey with them: diagnosis, treatment, accommodation and follow-up.",
+      "highlight1": "A personal treatment plan, prepared before you travel",
+      "highlight2": "One coordinator from first contact to follow-up",
+      "highlight3": "Appointments, hotel and transfers arranged together",
       "visionHeading": "Our Vision",
       "visionBody": "To become one of the country's leading healthcare institutions in oral and dental diagnosis and treatment by closely following global developments, continuously improving, and being a preferred choice for patients. We aim to be an internationally recognized brand that combines its service strength with pioneering institutions at home and abroad—and demonstrates the ability to apply this strength successfully through science and evidence-based practice.",
       "footerLine": "Leadership • Innovation • Growth",

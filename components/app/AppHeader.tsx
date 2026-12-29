@@ -377,12 +377,12 @@ export function AppHeader() {
         <div className="flex flex-1 items-center justify-start">
           <Link href={homePathFor(session?.user?.role)} className="flex flex-shrink-0 items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-800 text-[11px] font-black tracking-[.05em] text-gold-300">
-              ED
+              DR
             </span>
             {/* Wordmark hidden on phones: with the menu and account buttons it
                 would push the header wider than a 360px screen. */}
             <span className="hidden whitespace-nowrap text-[13px] font-bold uppercase tracking-[.16em] text-navy-800 sm:inline dark:text-foreground">
-              EUROPE DENTAL CLINIC
+              DENTAROUTE
             </span>
           </Link>
         </div>
