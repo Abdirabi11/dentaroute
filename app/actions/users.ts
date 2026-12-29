@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/lib/session";
 import { UserRole } from "@prisma/client";
 import { createSafeAction } from "@/lib/safe-action";
+import { assertNotDemoClinic } from "@/lib/demo";
 import { createUserSchema, updateUserPasswordSchema, deleteUserSchema, setUserDoctorSchema } from "@/lib/validation/user-schema";
 
 export interface AdminUserSummary {
@@ -45,6 +46,9 @@ export type CreateUserInput = z.infer<typeof createUserSchema>;
  * `password` before this handler ever runs — the manual checks that used
  * to live here are gone. */
 export const createUser = createSafeAction(createUserSchema, requireAdminUser, async (input, sessionUser) => {
+  // A second login here would be a way around the demo account's other limits.
+  assertNotDemoClinic(sessionUser.clinicId, "Adding users");
+
   const email = input.email.toLowerCase();
   if (!email) throw new Error("Email is required");
 
@@ -77,6 +81,8 @@ export const updateUserPassword = createSafeAction(
   updateUserPasswordSchema,
   requireAdminUser,
   async ({ userId, newPassword }, sessionUser) => {
+    assertNotDemoClinic(sessionUser.clinicId, "Changing passwords");
+
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { clinicId: true } });
     if (!target || target.clinicId !== sessionUser.clinicId) {
       throw new Error("User not found");
@@ -100,6 +106,8 @@ export const setUserDoctor = createSafeAction(setUserDoctorSchema, requireAdminU
 });
 
 export const deleteUser = createSafeAction(deleteUserSchema, requireAdminUser, async ({ userId }, sessionUser) => {
+  assertNotDemoClinic(sessionUser.clinicId, "Deleting accounts");
+
   if (userId === sessionUser.id) {
     throw new Error("You cannot delete your own account");
   }

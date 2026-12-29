@@ -2,6 +2,7 @@
 
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
+import { assertNotDemoClinic } from "@/lib/demo";
 import {
   listPatientMediaSchema,
   presignMediaReadSchema,
@@ -24,6 +25,7 @@ import {
  * ---------------------------------------------------------------------- */
 
 export const presignMediaUpload = createSafeAction(presignMediaUploadSchema, requireSessionUser, async (input, user) => {
+  assertNotDemoClinic(user.clinicId, "Uploading files");
   return presignMediaUploadService(user.clinicId, input.patientId, input.fileName, input.mimeType, input.bytes);
 });
 
@@ -57,6 +59,7 @@ function toPatientMediaDto(media: PatientMediaRow): PatientMediaDto {
 }
 
 export const savePatientMediaRecord = createSafeAction(savePatientMediaRecordSchema, requireSessionUser, async (input, user) => {
+  assertNotDemoClinic(user.clinicId, "Uploading files");
   const media = await savePatientMediaRecordService(user.clinicId, user.id, input);
   return { id: media.id };
 });

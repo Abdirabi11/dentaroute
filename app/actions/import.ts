@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireAdminUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
+import { assertNotDemoClinic } from "@/lib/demo";
 
 /* -------------------------------------------------------------------------
  * Phase 2 Task 21 — Data Import admin UI. *** CRITICAL: strictly ADMIN-only,
@@ -94,6 +95,10 @@ const ACTIVE_BATCH_STATUSES = ["PENDING", "RUNNING", "PAUSED"] as const;
  * start a second one while an existing batch is still active — see
  * `ACTIVE_BATCH_STATUSES` above. */
 export const startImportBatch = createSafeAction(z.object({}), requireAdminUser, async (_input, user) => {
+  // `ImportRecord` is unique across every clinic, so a demo import could
+  // collide with a real clinic's.
+  assertNotDemoClinic(user.clinicId, "Importing data");
+
   const existingActive = await prisma.importBatch.findFirst({
     where: { clinicId: user.clinicId, status: { in: [...ACTIVE_BATCH_STATUSES] } },
     select: { id: true },

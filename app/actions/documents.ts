@@ -2,6 +2,7 @@
 
 import { requireSessionUser } from "@/lib/session";
 import { createSafeAction } from "@/lib/safe-action";
+import { assertNotDemoClinic } from "@/lib/demo";
 import {
   deleteDocumentSchema,
   listPatientDocumentsSchema,
@@ -27,6 +28,7 @@ import {
  * ---------------------------------------------------------------------- */
 
 export const presignDocumentUpload = createSafeAction(presignDocumentUploadSchema, requireSessionUser, async (input, user) => {
+  assertNotDemoClinic(user.clinicId, "Uploading files");
   return presignDocumentUploadService(user.clinicId, input.patientId, input.fileName, input.mimeType, input.bytes);
 });
 
@@ -38,6 +40,7 @@ export const presignDocumentRead = createSafeAction(presignDocumentReadSchema, r
 });
 
 export const saveDocumentRecord = createSafeAction(saveDocumentRecordSchema, requireSessionUser, async (input, user) => {
+  assertNotDemoClinic(user.clinicId, "Uploading files");
   const document = await saveDocumentRecordService(user.clinicId, user.id, input);
   return { id: document.id };
 });

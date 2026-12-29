@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getSession, signIn } from "next-auth/react";
+import { useTranslations } from "next-intl";
+import { DEMO_EMAIL, DEMO_PASSWORD } from "@/lib/demo";
 import { homePathFor } from "@/lib/home-path";
 
 function DiamondMark() {
@@ -21,6 +23,7 @@ const FIELD_INPUT =
 
 export function LoginForm() {
   const router = useRouter();
+  const t = useTranslations("Login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -42,6 +45,12 @@ export function LoginForm() {
     const session = await getSession();
     router.push(homePathFor(session?.user?.role));
     router.refresh();
+  };
+
+  const fillDemoCredentials = () => {
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
+    setError(null);
   };
 
   return (
@@ -97,6 +106,18 @@ export function LoginForm() {
           {isSubmitting ? "Signing in…" : "Sign In"}
         </button>
       </form>
+
+      <div className="mt-6 flex flex-col items-center gap-2 border-t border-slate-100 pt-5 text-center">
+        <button
+          type="button"
+          onClick={fillDemoCredentials}
+          disabled={isSubmitting}
+          className="rounded-full border border-navy-800/20 px-5 py-2 text-[11px] font-bold uppercase tracking-[.1em] text-navy-800 transition hover:bg-navy-50 disabled:opacity-50"
+        >
+          {t("demoButton")}
+        </button>
+        <p className="m-0 text-xs text-slate-400">{t("demoHint")}</p>
+      </div>
     </div>
   );
 }

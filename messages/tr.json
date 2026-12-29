@@ -2,6 +2,10 @@
   "Index": {
     "title": "Avrupa Diş Kliniğine Hoşgeldiniz"
   },
+  "Login": {
+    "demoButton": "Demo Hesabını Dene",
+    "demoHint": "Demo giriş bilgilerini doldurur. Tüm veriler kurgusaldır."
+  },
   "Navigation": {
     "dashboard": "Panel",
     "leads": "Müşteri Adayları",

@@ -1,5 +1,6 @@
-import type { Message } from "@prisma/client";
+import type { Conversation, Message } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { isDemoClinic } from "@/lib/demo";
 import { markLeadTouched } from "@/lib/services/sla";
 
 /* -------------------------------------------------------------------------
@@ -19,22 +20,8 @@ interface WazzupSendResponse {
   messageId?: string;
 }
 
-/**
- * Sends one outbound WhatsApp message through Wazzup and records it as a
- * `Message` row, same "the send and the record must agree" contract
- * `processWazzupWebhook` (lib/ingestion/wazzup-processor.ts) keeps for the
- * inbound direction. Throws on a missing/wrong-clinic conversation, a
- * missing `WAZZUP_API_KEY`, or a non-2xx response — the caller
- * (`sendOutboundMessage`, app/actions/messages.ts, via `createSafeAction`)
- * folds any of these into the same `{ error }` shape every other action
- * already returns, so this never needs its own try/catch at the call site.
- */
-export async function sendWhatsAppMessage(clinicId: string, agentId: string, conversationId: string, text: string): Promise<Message> {
-  const conversation = await prisma.conversation.findUnique({ where: { id: conversationId } });
-  if (!conversation || conversation.clinicId !== clinicId) {
-    throw new Error("Conversation not found");
-  }
-
+/** The actual provider call. Throws on a missing key or a non-2xx response. */
+async function postToWazzup(conversation: Conversation, text: string): Promise<WazzupSendResponse> {
   const apiKey = process.env.WAZZUP_API_KEY;
   if (!apiKey) {
     throw new Error("WhatsApp sending is not configured");
@@ -58,7 +45,30 @@ export async function sendWhatsAppMessage(clinicId: string, agentId: string, con
     throw new Error(`WhatsApp send failed (status ${response.status})`);
   }
 
-  const payload = (await response.json().catch(() => ({}))) as WazzupSendResponse;
+  return (await response.json().catch(() => ({}))) as WazzupSendResponse;
+}
+
+/**
+ * Sends one outbound WhatsApp message through Wazzup and records it as a
+ * `Message` row, same "the send and the record must agree" contract
+ * `processWazzupWebhook` (lib/ingestion/wazzup-processor.ts) keeps for the
+ * inbound direction. Throws on a missing/wrong-clinic conversation, a
+ * missing `WAZZUP_API_KEY`, or a non-2xx response — the caller
+ * (`sendOutboundMessage`, app/actions/messages.ts, via `createSafeAction`)
+ * folds any of these into the same `{ error }` shape every other action
+ * already returns, so this never needs its own try/catch at the call site.
+ */
+export async function sendWhatsAppMessage(clinicId: string, agentId: string, conversationId: string, text: string): Promise<Message> {
+  const conversation = await prisma.conversation.findUnique({ where: { id: conversationId } });
+  if (!conversation || conversation.clinicId !== clinicId) {
+    throw new Error("Conversation not found");
+  }
+
+  // The demo clinic never reaches Wazzup: the reply is only recorded, so
+  // the conversation still behaves as if it had been sent.
+  const payload: WazzupSendResponse = isDemoClinic(clinicId)
+    ? { messageId: `demo-${crypto.randomUUID()}` }
+    : await postToWazzup(conversation, text);
   // No confirmed real response shape (see this file's own header note) —
   // falls back to a synthetic id so `@@unique([clinicId, externalId])`
   // still has something real to key on when the mocked endpoint returns

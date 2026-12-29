@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { UserRole } from "@prisma/client";
 import { emailLoginRateLimit } from "@/lib/rate-limit";
+import { DEMO_EMAIL } from "@/lib/demo";
 
 const SEED_CLINIC_SLUG = "default-clinic";
 
@@ -38,8 +39,9 @@ async function ensureAdminAccountExists(): Promise<void> {
   const seedPassword = process.env.SEED_ADMIN_PASSWORD;
   if (!seedEmail || !seedPassword) return;
 
+  // The public demo admin doesn't count: it can't recover a real clinic.
   const workingAdmin = await prisma.user.findFirst({
-    where: { role: UserRole.ADMIN, password: { not: null } },
+    where: { role: UserRole.ADMIN, password: { not: null }, email: { not: DEMO_EMAIL } },
   });
   if (workingAdmin) return;
 

@@ -1,4 +1,4 @@
-import type { SourceKind, StageKind } from "@prisma/client";
+import type { Prisma, SourceKind, StageKind } from "@prisma/client";
 import { prisma } from "../../lib/db";
 
 interface TeamSeed {
@@ -67,10 +67,11 @@ const STAGES: StageSeed[] = [
  * adding an entry to one of the lists above) updates existing rows in
  * place instead of duplicating them. `sortOrder` is written from each
  * array's own position, so display order always matches the lists above.
+ * Pass a transaction client as `db` to run it inside a larger transaction.
  */
-export async function seedCrm(clinicId: string): Promise<void> {
+export async function seedCrm(clinicId: string, db: Prisma.TransactionClient = prisma): Promise<void> {
   for (const [index, team] of TEAMS.entries()) {
-    await prisma.team.upsert({
+    await db.team.upsert({
       where: { clinicId_name: { clinicId, name: team.name } },
       update: { locale: team.locale, sortOrder: index },
       create: { clinicId, name: team.name, locale: team.locale, sortOrder: index },
@@ -78,7 +79,7 @@ export async function seedCrm(clinicId: string): Promise<void> {
   }
 
   for (const [index, source] of SOURCES.entries()) {
-    await prisma.source.upsert({
+    await db.source.upsert({
       where: { clinicId_name: { clinicId, name: source.name } },
       update: { kind: source.kind, sortOrder: index },
       create: { clinicId, name: source.name, kind: source.kind, sortOrder: index },
@@ -86,7 +87,7 @@ export async function seedCrm(clinicId: string): Promise<void> {
   }
 
   for (const [index, stage] of STAGES.entries()) {
-    await prisma.stage.upsert({
+    await db.stage.upsert({
       where: { clinicId_name: { clinicId, name: stage.name } },
       update: {
         kind: stage.kind,

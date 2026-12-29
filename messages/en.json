@@ -2,6 +2,10 @@
   "Index": {
     "title": "Welcome to Europe Dental Clinic"
   },
+  "Login": {
+    "demoButton": "Try Demo Account",
+    "demoHint": "Fills in the demo login. All data is synthetic."
+  },
   "Navigation": {
     "dashboard": "Dashboard",
     "leads": "Leads",

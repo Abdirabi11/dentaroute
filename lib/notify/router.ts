@@ -1,5 +1,6 @@
 import type { ConsentPurpose, ContactConsent, OutboundMessage } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { isDemoClinic } from "@/lib/demo";
 import { sendViaEmail } from "./providers/email";
 import { sendViaSms } from "./providers/netgsm";
 import { AmbiguousSendError, type ProviderResult } from "./providers/types";
@@ -62,6 +63,11 @@ const PROVIDERS: Record<Channel, MessagingProvider> = {
   whatsapp: { send: (m) => sendViaWhatsApp(m.to, m.body) },
   sms: { send: (m) => sendViaSms(m.to, m.body) },
   email: { send: (m) => sendViaEmail(m.to, m.subject, m.body) },
+};
+
+/** The demo clinic's only provider: reports success, contacts nobody. */
+const DEMO_PROVIDER: MessagingProvider = {
+  send: async () => ({ ok: true, providerRef: `demo-${crypto.randomUUID()}`, costMinor: 0, costCurrency: "GBP" }),
 };
 
 interface RecipientAddresses {
@@ -219,10 +225,11 @@ export async function notify(req: NotificationRequest): Promise<OutboundMessage[
     // ledger row behind rather than an untracked (possibly billed) send.
     const queued = await prisma.outboundMessage.create({ data: { ...base, status: "QUEUED" } });
 
+    const provider = isDemoClinic(req.clinicId) ? DEMO_PROVIDER : PROVIDERS[channel];
     let result: ProviderResult;
     let deliveryUnknown = false;
     try {
-      result = await PROVIDERS[channel].send({ to: toAddress, subject, body, attachmentKeys });
+      result = await provider.send({ to: toAddress, subject, body, attachmentKeys });
     } catch (err) {
       deliveryUnknown = err instanceof AmbiguousSendError;
       result = { ok: false, reason: err instanceof Error ? err.message : String(err) };

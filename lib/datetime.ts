@@ -81,7 +81,9 @@ export function getClinicTodayBoundaries(timezone: string, now: Date = new Date(
   // were already UTC — comparing this to the real `now` isolates exactly
   // the zone's current UTC offset (positive when the zone is ahead of UTC).
   const zonedNowAsUtc = new Date(`${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}Z`);
-  const offsetMs = zonedNowAsUtc.getTime() - now.getTime();
+  // `parts` has no milliseconds, so drop `now`'s too: otherwise they leak into
+  // the offset and `start` lands up to 999ms after midnight.
+  const offsetMs = zonedNowAsUtc.getTime() - Math.floor(now.getTime() / 1000) * 1000;
 
   const midnightUtcOnZonedDate = new Date(`${get("year")}-${get("month")}-${get("day")}T00:00:00Z`);
   const start = new Date(midnightUtcOnZonedDate.getTime() - offsetMs);
