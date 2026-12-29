@@ -1821,6 +1821,22 @@
         "FAKE_PROGRESS": "Lütfen açıklayın: {lead}, öncesindeki {hours} saatte arama, WhatsApp veya not olmadan “{stage}” aşamasına taşındı.",
         "fallback": "Lütfen açıklayın: yönetici {lead} dosyasındaki çalışmanızı işaretledi."
       }
+    },
+    "rescue": {
+      "title": "Masadaki para",
+      "headline": "Ekibinizin masasında {count} ihmal edilmiş adayda {amounts} çürüyor.",
+      "nothing": "Masada para yok — teklifi olan her adayla ilgileniliyor.",
+      "rescueButton": "{count} adayı kurtar",
+      "allWithRescuer": "Bu adaylar zaten en hızlı temsilciniz {rescuer} üzerinde.",
+      "noRescuer": "Bu adayları alabilecek temsilci yok.",
+      "confirmTitle": "Emin misiniz?",
+      "confirmBody": "Bu işlem {count} adayı mevcut temsilcilerinden alıp {rescuer} (en hızlı temsilci) kişisine verecek. Açık görevleri de taşınır ve {rescuer} için 15 dakikalık ilk temas süresi yeniden başlar.",
+      "confirm": "Evet, {count} adayı kurtar",
+      "cancel": "Vazgeç",
+      "rescuing": "Kurtarılıyor…",
+      "done": "{count} aday {rescuer} kişisine taşındı.",
+      "activityBody": "Yönetici tarafından kurtarıldı ve {rescuer} kişisine atandı.",
+      "taskTitle": "Size {count} öncelikli kurtarılmış aday verildi — hemen iletişime geçin."
     }
   }
 }

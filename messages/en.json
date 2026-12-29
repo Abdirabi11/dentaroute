@@ -1821,6 +1821,22 @@
         "FAKE_PROGRESS": "Please explain: {lead} was moved to “{stage}” with no call, WhatsApp or note in the {hours} hours before.",
         "fallback": "Please explain: the owner flagged your work on {lead}'s file."
       }
+    },
+    "rescue": {
+      "title": "Money on the table",
+      "headline": "{amounts} is rotting on your team's desk across {count, plural, one {# neglected lead} other {# neglected leads}}.",
+      "nothing": "No money on the table — every lead with an offer is being worked.",
+      "rescueButton": "Rescue {count, plural, one {# lead} other {# leads}}",
+      "allWithRescuer": "Those leads are already with {rescuer}, your fastest agent.",
+      "noRescuer": "No agent available to take these leads.",
+      "confirmTitle": "Are you sure?",
+      "confirmBody": "This will take {count, plural, one {# lead} other {# leads}} from their current agents and give {count, plural, one {it} other {them}} to {rescuer} (fastest agent). Their open tasks move too, and {rescuer} gets a fresh 15-minute first-contact clock.",
+      "confirm": "Yes, rescue {count, plural, one {# lead} other {# leads}}",
+      "cancel": "Cancel",
+      "rescuing": "Rescuing…",
+      "done": "Moved {count, plural, one {# lead} other {# leads}} to {rescuer}.",
+      "activityBody": "Rescued by the owner and reassigned to {rescuer}.",
+      "taskTitle": "You have been given {count, plural, one {# priority rescued lead} other {# priority rescued leads}} — contact {count, plural, one {it} other {them}} now."
     }
   }
 }
