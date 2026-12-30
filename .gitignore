@@ -44,6 +44,8 @@ next-env.d.ts
 CLAUDE.md
 claude.md
 .history/
+BLUEPRINT.md
+RULES.md
 
 plan-phase*.md
 AGENTS.md

@@ -93,7 +93,7 @@ flowchart LR
 
 ## Local setup
 
-You need Node.js 20.9 or later, a PostgreSQL database and a free [Upstash Redis](https://upstash.com/) database (sign-in is rate limited through it).
+You need Node.js 20.9 or later, a PostgreSQL database with the [pgvector](https://github.com/pgvector/pgvector) extension available (Neon has it) and a free [Upstash Redis](https://upstash.com/) database (sign-in is rate limited through it).
 
 ```bash
 git clone https://github.com/Abdirabi11/dentaroute.git dentaroute
@@ -101,8 +101,10 @@ cd dentaroute
 cp .env.example .env      # then fill in the "Required" section
 npm install
 
+npx prisma db execute --file prisma/sql/000_copilot_extensions.sql --schema prisma/schema.prisma
 npx prisma db push        # create the tables
 npx prisma db execute --file prisma/sql/add_scheduling_exclusion_constraint.sql --schema prisma/schema.prisma
+npx prisma db execute --file prisma/sql/001_copilot_pgvector.sql --schema prisma/schema.prisma
 
 npm run seed:demo         # create the demo clinic and its data
 npm run dev

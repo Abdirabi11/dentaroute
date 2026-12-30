@@ -238,6 +238,11 @@ model Clinic {
   // Overnight audit ("Things to check" on /owner).
   auditAlerts AuditAlert[]
 
+  // AI Intake Copilot back-relations.
+  knowledgeChunks KnowledgeChunk[]
+  clinicFaqs      ClinicFaq[]
+  copilotRuns     CopilotRun[]
+
   @@map("clinics")
 }
 
@@ -2501,4 +2506,175 @@ model AuditAlert {
   @@index([agentId])
   @@index([leadId])
   @@map("audit_alerts")
+}
+
+/**
+ * ----------------------------------------------------------------------
+ * AI Intake Copilot (RULES.md). `KnowledgeChunk` is the
+ * per-clinic retrieval index, `ClinicFaq` a source for it, and
+ * `CopilotRun`/`CopilotCitation` the durable record of what the model saw
+ * and said.
+ * ----------------------------------------------------------------------
+ */
+
+enum KnowledgeSourceKind {
+  SERVICE // Service + its linked CatalogItem price
+  CATALOG_ITEM // priced procedure with no Service row
+  FAQ // ClinicFaq
+  HOTEL // accommodation offering
+  POLICY // warranty, payment, travel terms
+}
+
+/// One embeddable unit of clinic knowledge. Source rows stay authoritative —
+/// this table is a derived index and is always safe to rebuild from scratch.
+///
+/// Prisma tracks only the declarations of `embedding` and `searchVector`, so
+/// that `db push` doesn't try to drop them. Raw SQL
+/// (prisma/sql/001_copilot_pgvector.sql) owns the generated tsvector
+/// expression and the HNSW/GIN indexes. The generated client leaves both
+/// columns out; only `$queryRaw` touches them.
+model KnowledgeChunk {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  /// Which clinic-owned row this chunk was derived from.
+  sourceKind  KnowledgeSourceKind
+  sourceId    String
+  /// Position within the source. For a multilingual Service it is a fixed
+  /// slot per locale (lib/services/knowledge-chunks.ts), since each populated
+  /// locale is its own chunk.
+  chunkIndex  Int                 @default(0)
+  /// sha256 of (sourceKind|sourceId|chunkIndex|content). Unchanged hash =
+  /// nothing to re-embed.
+  contentHash String
+
+  /// Locale of `content`. Chunks are stored per language, not translated at
+  /// query time — an Arabic query should hit the Arabic chunk directly.
+  locale  String @default("en")
+  title   String
+  content String @db.Text
+
+  /// Denormalised so the citation validator has the authoritative number in
+  /// the same row as the text the model saw. Minor units.
+  priceMinor Int?
+  currency   String?
+
+  /// Null = waiting to be embedded (new, or content changed since).
+  embeddedAt     DateTime?
+  /// Vectors from different models are not comparable, so a chunk embedded
+  /// by another model also counts as waiting.
+  embeddingModel String?
+
+  embedding    Unsupported("vector(768)")?
+  /// GENERATED in Postgres. The empty `dbgenerated()` stands for "the database
+  /// has an expression here"; without it `db push` tries to remove it and fails.
+  searchVector Unsupported("tsvector")? @default(dbgenerated())
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([clinicId, sourceKind, sourceId, chunkIndex])
+  // Named as in 001_copilot_pgvector.sql, so the two never create duplicates.
+  // The GIN index is repeated here because `db push` drops it otherwise; HNSW
+  // can't be declared, and `db push` leaves it alone.
+  @@index([clinicId, sourceKind], map: "knowledge_chunks_clinic_source")
+  @@index([clinicId, embeddedAt])
+  @@index([searchVector], type: Gin, map: "knowledge_chunks_search_gin")
+  @@map("knowledge_chunks")
+}
+
+/// Clinic-authored Q&A, one row per language.
+model ClinicFaq {
+  id       String @id @default(cuid())
+  clinicId String
+  clinic   Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  question  String
+  answer    String  @db.Text
+  locale    String  @default("en")
+  category  String?
+  isActive  Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([clinicId, isActive, sortOrder])
+  @@index([question(ops: raw("gin_trgm_ops"))], type: Gin, map: "clinic_faqs_question_trgm")
+  @@map("clinic_faqs")
+}
+
+enum CopilotRunStatus {
+  PENDING
+  COMPLETED
+  EXTRACTION_FAILED
+  RETRIEVAL_EMPTY
+  PROVIDER_ERROR
+  RATE_LIMITED
+  REFUSED // injection attempt or out-of-scope clinical request
+}
+
+/// One copilot invocation — the audit surface when a coordinator asks "why
+/// did it say that".
+model CopilotRun {
+  id       String  @id @default(cuid())
+  clinicId String
+  clinic   Clinic  @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  /// Plain scalars, like `AuditLog`: the record outlives the lead and actor.
+  leadId   String?
+  actorId  String
+
+  /// HEALTH DATA. The inquiry as pasted; stored locally, NEVER sent to the
+  /// LLM (`inputScrubbed` is).
+  inputRaw       String @db.Text
+  inputScrubbed  String @db.Text
+  inputChars     Int
+  redactionCount Int    @default(0)
+
+  detectedLanguage String?
+  /// The Zod-validated extraction. Null when extraction failed after repair.
+  extraction       Json?
+  draftReply       String? @db.Text
+
+  status      CopilotRunStatus @default(PENDING)
+  failureCode String?
+
+  promptVersion   String
+  modelName       String
+  providerName    String
+  inputTokens     Int?
+  outputTokens    Int?
+  latencyMs       Int?
+  langfuseTraceId String?
+
+  /// Set when the coordinator clicks "Apply to Lead".
+  appliedAt   DateTime?
+  appliedById String?
+
+  createdAt DateTime @default(now())
+
+  citations CopilotCitation[]
+
+  @@index([clinicId, createdAt])
+  @@index([leadId, createdAt])
+  @@map("copilot_runs")
+}
+
+model CopilotCitation {
+  id    String     @id @default(cuid())
+  runId String
+  run   CopilotRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  /// Not a foreign key: a re-index may delete the chunk, never the citation.
+  chunkId String
+  rank    Int
+
+  /// Kept for eval scoring and for explaining a ranking later.
+  vectorScore Float?
+  ftsScore    Float?
+  rrfScore    Float
+
+  @@index([runId, rank])
+  @@map("copilot_citations")
 }
