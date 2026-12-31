@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { type KnowledgeSourceKind, Prisma } from "@prisma/client";
 import { getEmbeddingProvider } from "@/lib/ai";
 import { AiProviderError } from "@/lib/ai/provider";
+import { toVectorLiteral } from "@/lib/ai/vector";
 import { VISUAL_TYPE_LABELS } from "@/lib/catalog-visual-types";
 import { prisma } from "@/lib/db";
 
@@ -239,7 +240,7 @@ export async function embedPending(clinicId: string): Promise<{ embedded: number
 
     // Matching on contentHash skips a chunk edited while it was being
     // embedded: it stays pending rather than getting its old text's vector.
-    const rows = pending.map((chunk, i) => Prisma.sql`(${chunk.id}::text, ${chunk.contentHash}::text, ${JSON.stringify(vectors[i])}::vector)`);
+    const rows = pending.map((chunk, i) => Prisma.sql`(${chunk.id}::text, ${chunk.contentHash}::text, ${toVectorLiteral(vectors[i])}::vector)`);
     const written = await prisma.$queryRaw<{ id: string }[]>`
       UPDATE "knowledge_chunks" AS c
       SET "embedding" = v."embedding",

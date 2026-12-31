@@ -5,3 +5,9 @@ export function l2Normalize(values: number[]): number[] | null {
   if (!Number.isFinite(norm) || norm === 0) return null;
   return values.map((value) => value / norm);
 }
+
+/** pgvector's text form, "[0.1,0.2,...]". Bind it as a parameter and cast
+ * with `::vector`. */
+export function toVectorLiteral(values: number[]): string {
+  return `[${values.join(",")}]`;
+}
