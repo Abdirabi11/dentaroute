@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { requireSessionUser } from "@/lib/session";
 import { getActiveServices, getActiveSources, getActiveStages, getActiveTeams } from "@/lib/services/definitions";
 import { getAssignableAgents } from "@/app/actions/leads";
+import { copilotInputCap } from "@/lib/validation/copilot";
 import { LeadCreateForm } from "./LeadCreateForm";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export default async function CreateLeadPage() {
         services={services}
         agents={agents}
         currentUserId={sessionUser.id}
+        copilotMaxChars={copilotInputCap(sessionUser.clinicId)}
       />
     </main>
   );

@@ -180,6 +180,9 @@ export interface LeadDetailDto {
   country: string | null;
   gender: string | null;
   contactLang: string | null;
+  treatmentInterest: string | null;
+  urgency: string | null;
+  hasXray: boolean | null;
   operationDate: string | null;
   lastActivityAt: string | null;
   touchCount: number;
@@ -238,6 +241,9 @@ function toLeadDetailDto(lead: LeadDetail): LeadDetailDto {
     country: lead.country,
     gender: lead.gender,
     contactLang: lead.contactLang,
+    treatmentInterest: lead.treatmentInterest,
+    urgency: lead.urgency,
+    hasXray: lead.hasXray,
     operationDate: lead.operationDate ? lead.operationDate.toISOString() : null,
     lastActivityAt: lead.lastActivityAt ? lead.lastActivityAt.toISOString() : null,
     touchCount: lead.touchCount,

@@ -8,6 +8,7 @@ import { listOperationsForPatient } from "@/app/actions/operations";
 import { listPatientMedia } from "@/app/actions/media";
 import { listPatientDocuments } from "@/app/actions/documents";
 import { listPatientConversations } from "@/app/actions/messages";
+import { copilotInputCap } from "@/lib/validation/copilot";
 import { LeadWorkspace } from "@/components/leads/LeadWorkspace";
 
 export const dynamic = "force-dynamic";
@@ -69,6 +70,7 @@ export default async function LeadDetailPage({ params }: LeadDetailPageProps) {
       conversations={conversations}
       currentUserId={sessionUser.id}
       isAdmin={sessionUser.role === "ADMIN"}
+      copilotMaxChars={copilotInputCap(sessionUser.clinicId)}
       clinicTimezone={clinicTimezone}
       now={new Date().toISOString()}
     />

@@ -20,6 +20,9 @@ interface LeadActivityTabProps {
   view?: "notes" | "all";
 }
 
+/** What "Apply to Lead" can record (lib/services/copilot.ts). */
+const APPLIED_FIELDS = ["fullName", "country", "contactLang", "treatmentInterest", "services", "hasXray", "urgency"] as const;
+
 /**
  * Resolves an `Activity.meta` id (stageId/teamId/agentId/serviceId) into a
  * human-readable name using the *active* option lists this page already
@@ -50,12 +53,18 @@ export function LeadActivityTab({
 }: LeadActivityTabProps) {
   const format = useFormatter();
   const t = useTranslations("Leads.activityTab");
+  const tCopilot = useTranslations("Copilot");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function describe(activity: LeadDetailDto["activities"][number]): string {
-    if (activity.type === "NOTE") return activity.body ?? "";
+    if (activity.type === "NOTE") {
+      const { origin, fields } = (activity.meta ?? {}) as Record<string, unknown>;
+      if (origin !== "copilot" || !Array.isArray(fields)) return activity.body ?? "";
+      const known = APPLIED_FIELDS.filter((field) => fields.includes(field)).map((field) => tCopilot(`fields.${field}`));
+      return tCopilot("activity", { agent: resolveName(agents, activity.userId, t("describe.unknown"), t("describe.unknown")), fields: known.join(", ") });
+    }
     if (activity.type === "DOCTOR_DECISION") {
       const meta = (activity.meta ?? {}) as Record<string, unknown>;
       const decisionLabel: Record<string, string> = {

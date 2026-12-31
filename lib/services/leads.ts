@@ -926,6 +926,32 @@ export async function updateLeadTeam(
   });
 }
 
+/** Copies the lead's contact details onto the linked patient record, so the
+ * Med. Details tab, documents and offers all show the same person. */
+export async function mirrorLeadToPatient(tx: Prisma.TransactionClient, lead: Lead): Promise<void> {
+  const patientId = await ensureLeadPatient(tx, lead.id);
+  const patient = await tx.patient.findUniqueOrThrow({
+    where: { id: patientId },
+    select: { phoneE164: true, phoneInvalid: true, birthDate: true, passportNo: true, countryCode: true, _count: { select: { answers: true } } },
+  });
+  const name = splitFullName(lead.fullName);
+  const countryCode = toCountryCode(lead.country) ?? patient.countryCode;
+  await tx.patient.update({
+    where: { id: patientId },
+    data: {
+      ...name,
+      email: lead.email,
+      gender: lead.gender,
+      contactLang: lead.contactLang,
+      countryCode,
+      completeness: calculateCompleteness(
+        { ...name, email: lead.email, countryCode, phoneE164: patient.phoneE164, phoneInvalid: patient.phoneInvalid, birthDate: patient.birthDate, passportNo: patient.passportNo },
+        patient._count.answers > 0,
+      ),
+    },
+  });
+}
+
 /** Plain field edit — the Info tab's own save. Deliberately does *not*
  * bump `lastActivityAt`/`touchCount` or log an `Activity`: fixing a typo
  * in a name/email isn't the kind of "contact" those exist to track, and
@@ -950,30 +976,7 @@ export async function updateLeadInfo(clinicId: string, leadId: string, input: Up
       },
     });
 
-    // Mirror the contact details onto the linked patient record, so the
-    // Med. Details tab, documents and offers all show the same person.
-    const patientId = await ensureLeadPatient(tx, leadId);
-    const patient = await tx.patient.findUniqueOrThrow({
-      where: { id: patientId },
-      select: { phoneE164: true, phoneInvalid: true, birthDate: true, passportNo: true, countryCode: true, _count: { select: { answers: true } } },
-    });
-    const name = splitFullName(lead.fullName);
-    const countryCode = toCountryCode(lead.country) ?? patient.countryCode;
-    await tx.patient.update({
-      where: { id: patientId },
-      data: {
-        ...name,
-        email: lead.email,
-        gender: lead.gender,
-        contactLang: lead.contactLang,
-        countryCode,
-        completeness: calculateCompleteness(
-          { ...name, email: lead.email, countryCode, phoneE164: patient.phoneE164, phoneInvalid: patient.phoneInvalid, birthDate: patient.birthDate, passportNo: patient.passportNo },
-          patient._count.answers > 0,
-        ),
-      },
-    });
-
+    await mirrorLeadToPatient(tx, lead);
     return lead;
   });
 }

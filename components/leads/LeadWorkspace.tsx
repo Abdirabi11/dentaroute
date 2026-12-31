@@ -45,6 +45,7 @@ import { MediaUploadDropzone } from "@/components/patients/MediaUploadDropzone";
 import { PatientDocumentsTab } from "@/components/patients/PatientDocumentsTab";
 import { AgentPicker, EditPopover, ServicesPicker, SourcePicker, StatusPicker, countryName, digitsOnly, type PickerOption, type PickerServiceOption } from "./inline-pickers";
 import { LeadActivityTab } from "./LeadActivityTab";
+import { LeadCopilotTab } from "./LeadCopilotTab";
 import { LeadInfoTab } from "./LeadInfoTab";
 import { LeadOffersTab } from "./LeadOffersTab";
 import { LeadTasksTab } from "./LeadTasksTab";
@@ -56,12 +57,13 @@ import { TagPicker } from "./TagPicker";
  * The lead page: one screen for a person's whole lifecycle — first contact,
  * medical details, offers, trip logistics, files and history. The header
  * carries the contact actions; one card holds the inline-editable pipeline
- * fields and the 11 tabs. Messages and notifications open as side drawers,
+ * fields and the 12 tabs. Messages and notifications open as side drawers,
  * so the agent never has to leave this page.
  * ---------------------------------------------------------------------- */
 
 const TAB_IDS = [
   "overview",
+  "copilot",
   "medical",
   "offers",
   "insurances",
@@ -97,6 +99,7 @@ export interface LeadWorkspaceProps {
   conversations: ConversationListRowDto[];
   currentUserId: string;
   isAdmin: boolean;
+  copilotMaxChars: number;
   clinicTimezone: string;
   /** Server "now", so overdue counts match between server and client render. */
   now: string;
@@ -260,7 +263,7 @@ export function LeadWorkspace(props: LeadWorkspaceProps) {
         </div>
         {error ? <p className="border-b border-slate-100 px-5 py-2 text-xs font-medium text-red-600">{error}</p> : null}
 
-        {/* The 11 tabs */}
+        {/* The 12 tabs */}
         <div role="tablist" aria-label={t("tabsLabel")} className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 dark:border-border">
           {TAB_IDS.map((id) => (
             <button
@@ -282,6 +285,7 @@ export function LeadWorkspace(props: LeadWorkspaceProps) {
           {activeTab === "overview" ? (
             <OverviewTab {...props} callable={callable} phone={phone} isPending={isPending} run={run} onOpenMessages={() => setDrawer("messages")} />
           ) : null}
+          {activeTab === "copilot" ? <LeadCopilotTab lead={lead} services={services} maxChars={props.copilotMaxChars} isAdmin={props.isAdmin} /> : null}
           {activeTab === "medical" ? (
             <div className="flex flex-col gap-6">
               <PatientRecordTab patient={record} />

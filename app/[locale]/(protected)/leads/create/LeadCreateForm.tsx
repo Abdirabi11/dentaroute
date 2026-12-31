@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import { getData as getCountryData } from "country-list";
 import type { Service, Source, Stage, Team } from "@prisma/client";
 import { checkPhoneDuplicate, createLead } from "@/app/actions/leads";
+import { LeadPasteBox, type LeadPrefill } from "@/components/leads/LeadPasteBox";
 import { createLeadSchema, type CreateLeadFormInput, type CreateLeadInput } from "@/lib/validation/crm";
 import { parsePhone } from "@/lib/phone";
 import type { AssignableAgent, PhoneDuplicateSummary } from "@/lib/services/leads";
@@ -41,9 +42,10 @@ interface LeadCreateFormProps {
   services: Service[];
   agents: AssignableAgent[];
   currentUserId: string;
+  copilotMaxChars: number;
 }
 
-export function LeadCreateForm({ stages, sources, teams, services, agents, currentUserId }: LeadCreateFormProps) {
+export function LeadCreateForm({ stages, sources, teams, services, agents, currentUserId, copilotMaxChars }: LeadCreateFormProps) {
   const t = useTranslations("Leads.create");
   const router = useRouter();
 
@@ -59,6 +61,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
     handleSubmit,
     watch,
     setValue,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<CreateLeadFormInput, unknown, CreateLeadInput>({
     resolver: zodResolver(createLeadSchema),
@@ -86,9 +89,9 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
   const [isCheckingDuplicate, setIsCheckingDuplicate] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const handlePhoneBlur = (e: FocusEvent<HTMLInputElement>) => {
+  const checkDuplicates = (value: string) => {
     setDuplicateSummary(null);
-    const raw = e.target.value.trim();
+    const raw = value.trim();
     if (!raw) return;
 
     const parsed = parsePhone(raw);
@@ -104,6 +107,20 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
         // form. Silently give up; the agent can still see/search manually.
       })
       .finally(() => setIsCheckingDuplicate(false));
+  };
+
+  const handlePhoneBlur = (e: FocusEvent<HTMLInputElement>) => checkDuplicates(e.target.value);
+
+  /** Fills in only what is still empty: what the agent typed always wins. */
+  const applyPrefill = (prefill: LeadPrefill) => {
+    for (const field of ["fullName", "phone", "email", "country"] as const) {
+      const value = prefill[field];
+      if (!value || getValues(field)) continue;
+      setValue(field, value, { shouldDirty: true, shouldValidate: true });
+      if (field === "phone") checkDuplicates(value);
+    }
+    const offered = services.filter((service) => prefill.serviceIds.includes(service.id)).map((service) => service.id);
+    setValue("serviceIds", [...new Set([...(getValues("serviceIds") ?? []), ...offered])], { shouldDirty: true });
   };
 
   const toggleService = (id: string) => {
@@ -127,6 +144,7 @@ export function LeadCreateForm({ stages, sources, teams, services, agents, curre
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5 rounded-4xl bg-white p-7 shadow-card">
+      <LeadPasteBox maxChars={copilotMaxChars} onPrefill={applyPrefill} />
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="fullName" className={FIELD_LABEL}>

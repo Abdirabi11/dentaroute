@@ -34,11 +34,13 @@ export interface RetrieveOptions {
    * widens them: another clinic's id simply matches nothing. */
   chunkIds?: string[];
   signal?: AbortSignal;
+  /** Called once the query is embedded, just before the search starts. */
+  onEmbedded?: (dimensions: number) => void;
 }
 
 const DEFAULT_LIMIT = 6;
 const CANDIDATES_PER_LEG = 20;
-const RRF_K = 60;
+export const RRF_K = 60;
 const EMBED_TIMEOUT_MS = 10_000;
 
 /**
@@ -214,6 +216,7 @@ export async function retrieveForClinic(clinicId: string, query: string, opts: R
     taskType: "QUERY",
   });
   if (!queryVector) throw new AiProviderError("No vector returned for the query", "INVALID_RESPONSE");
+  opts.onEmbedded?.(queryVector.length);
 
   return prisma.$queryRaw<RetrievedChunk[]>(
     buildHybridQuery(clinicId, { query, queryVector, embeddingModel: provider.model, limit: opts.limit, chunkIds: opts.chunkIds }),

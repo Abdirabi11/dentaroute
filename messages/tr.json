@@ -466,6 +466,7 @@
     },
     "detailTabs": {
       "overview": "Genel Bakış",
+      "copilot": "AI Asistan",
       "medical": "Tıbbi Bilgiler",
       "offers": "Teklifler",
       "insurances": "Sigortalar",
@@ -1843,6 +1844,104 @@
       "done": "{count} aday {rescuer} kişisine taşındı.",
       "activityBody": "Yönetici tarafından kurtarıldı ve {rescuer} kişisine atandı.",
       "taskTitle": "Size {count} öncelikli kurtarılmış aday verildi — hemen iletişime geçin."
+    }
+  },
+  "Copilot": {
+    "simulated": "Simüle edilmiş yanıt — demo kotası doldu. Bu hazır bir örnektir, yapıştırdığınız mesajın analizi değildir.",
+    "activity": "{agent}, yapay zekâ asistanından bilgi uyguladı: {fields}",
+    "input": {
+      "label": "Hasta mesajı",
+      "placeholder": "WhatsApp, e-posta veya web formundan gelen mesajı yapıştırın…",
+      "analyse": "Analiz et",
+      "analysing": "Analiz ediliyor…",
+      "counter": "{count} / {max}",
+      "detected": "Dil: {language}",
+      "privacy": "Telefon, e-posta ve kimlik numaraları mesaj yapay zekâya gönderilmeden önce çıkarılır. Hastaya hiçbir şey gönderilmez."
+    },
+    "languages": {
+      "en": "İngilizce",
+      "tr": "Türkçe",
+      "ar": "Arapça",
+      "de": "Almanca",
+      "fr": "Fransızca",
+      "nl": "Felemenkçe",
+      "other": "Diğer"
+    },
+    "outcomes": {
+      "injection": "Bu mesaj yapay zekâya yönelik talimatlar içeriyor gibi görünüyor, bu yüzden yanıt hazırlanmadı. Lütfen mesajı okuyup kendiniz yanıtlayın.",
+      "refused": "Yapay zekâ sağlayıcısı bu mesajı işlemeyi reddetti. Lütfen kendiniz yanıtlayın.",
+      "empty": "Bilgi bankanızda henüz içerik yok, bu yüzden yanıt hazırlanmadı.",
+      "rateLimited": "Yapay zekâ hizmeti yoğun. Lütfen bir dakika sonra tekrar deneyin.",
+      "timeout": "Yapay zekânın yanıtı çok uzun sürdü. Lütfen tekrar deneyin.",
+      "unreadable": "Asistan bu mesajı otomatik olarak okuyamadı. Lütfen bilgileri kendiniz girin.",
+      "unavailable": "Yapay zekâ hizmeti şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin."
+    },
+    "fields": {
+      "fullName": "Ad soyad",
+      "country": "Ülke",
+      "contactLang": "İletişim dili",
+      "treatmentInterest": "İstenen tedaviler",
+      "services": "Eşleşen hizmetler",
+      "hasXray": "Röntgeni var",
+      "urgency": "Zamanlama"
+    },
+    "urgency": {
+      "ASAP": "En kısa sürede",
+      "WITHIN_A_MONTH": "Bir ay içinde",
+      "WITHIN_THREE_MONTHS": "Üç ay içinde",
+      "LATER": "Daha sonra",
+      "FLEXIBLE": "Esnek"
+    },
+    "media": {
+      "PANORAMIC": "panoramik röntgen",
+      "CBCT": "CBCT taraması",
+      "PERIAPICAL": "periapikal röntgen",
+      "INTRAORAL": "diş fotoğrafları"
+    },
+    "review": {
+      "title": "Hastanın söyledikleri",
+      "redacted": "{count} özel bilgi yapay zekâdan gizlendi.",
+      "include": "{field} alanını uygula",
+      "notStated": "Belirtilmemiş",
+      "chooseCountry": "Bir ülke seçin…",
+      "countryAsWritten": "Mesajda “{country}” yazıyor.",
+      "yes": "Evet",
+      "no": "Hayır",
+      "missingMedia": "Hastadan hâlâ gerekenler: {media}",
+      "apply": "Adaya uygula",
+      "applying": "Uygulanıyor…",
+      "applied": "Adaya uygulandı",
+      "simulatedLocked": "Simüle edilmiş bilgiler uygulanamaz."
+    },
+    "draft": {
+      "title": "Önerilen yanıt",
+      "hint": "Göndermeden önce kontrol edin. Fiyatlar fiyat listenizden gelir, ancak her birinin doğru tedaviye ait olduğundan emin olun.",
+      "strippedPrices": "Kaynaklarda bulunmayan {count} fiyat nedeniyle metnin bir kısmı çıkarıldı: {prices}",
+      "bannedPhrases": "Bu taslak tıbbi tavsiye veya bir vaat içeriyor olabilir: {phrases}",
+      "acknowledge": "Bu ifadeleri kontrol ettim",
+      "copy": "Yanıtı kopyala",
+      "copied": "Kopyalandı",
+      "copyFailed": "Kopyalanamadı. Metni seçip elle kopyalayın.",
+      "nothingLeft": "Doğrulanamayan fiyatlar çıkarıldıktan sonra taslaktan geriye bir şey kalmadı."
+    },
+    "sources": {
+      "title": "Kullanılan kaynaklar",
+      "none": "Yanıt hiçbir kaynağa dayanmıyor.",
+      "kinds": {
+        "SERVICE": "Hizmet",
+        "CATALOG_ITEM": "Fiyat listesi",
+        "FAQ": "SSS",
+        "HOTEL": "Otel",
+        "POLICY": "Politika"
+      }
+    },
+    "paste": {
+      "title": "Mesajdan doldur",
+      "hint": "Aşağıdaki boş alanları doldurmak için hastanın mesajını yapıştırın. Kaydetmeden önce kontrol edin.",
+      "fill": "Formu doldur",
+      "filling": "Okunuyor…",
+      "done": "Tamamlandı. Lütfen kaydetmeden önce aşağıdaki alanları kontrol edin.",
+      "demoLimit": "Demo kotası doldu, bu yüzden yalnızca telefon numarası ve e-posta doldurulabildi."
     }
   }
 }

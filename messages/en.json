@@ -466,6 +466,7 @@
     },
     "detailTabs": {
       "overview": "Overview",
+      "copilot": "AI Copilot",
       "medical": "Med. Details",
       "offers": "Offers",
       "insurances": "Insurances",
@@ -1843,6 +1844,104 @@
       "done": "Moved {count, plural, one {# lead} other {# leads}} to {rescuer}.",
       "activityBody": "Rescued by the owner and reassigned to {rescuer}.",
       "taskTitle": "You have been given {count, plural, one {# priority rescued lead} other {# priority rescued leads}} — contact {count, plural, one {it} other {them}} now."
+    }
+  },
+  "Copilot": {
+    "simulated": "Simulated response — demo quota reached. This is a prepared example, not an analysis of the message you pasted.",
+    "activity": "{agent} applied details from the AI copilot: {fields}",
+    "input": {
+      "label": "Patient message",
+      "placeholder": "Paste a message from WhatsApp, email or a web form…",
+      "analyse": "Analyse",
+      "analysing": "Analysing…",
+      "counter": "{count} / {max}",
+      "detected": "Language: {language}",
+      "privacy": "Phone numbers, emails and ID numbers are removed before the message goes to the AI. Nothing is sent to the patient."
+    },
+    "languages": {
+      "en": "English",
+      "tr": "Turkish",
+      "ar": "Arabic",
+      "de": "German",
+      "fr": "French",
+      "nl": "Dutch",
+      "other": "Other"
+    },
+    "outcomes": {
+      "injection": "This message seems to contain instructions aimed at the AI, so no reply was drafted. Please read the original and answer it yourself.",
+      "refused": "The AI provider declined to process this message. Please answer it yourself.",
+      "empty": "Your knowledge base has no content yet, so no reply was drafted.",
+      "rateLimited": "The AI service is busy. Please try again in a minute.",
+      "timeout": "The AI took too long to answer. Please try again.",
+      "unreadable": "The copilot couldn't read this message automatically. Please fill in the details yourself.",
+      "unavailable": "The AI service is unavailable right now. Please try again later."
+    },
+    "fields": {
+      "fullName": "Full name",
+      "country": "Country",
+      "contactLang": "Contact language",
+      "treatmentInterest": "Treatments requested",
+      "services": "Matching services",
+      "hasXray": "Has an X-ray",
+      "urgency": "Timing"
+    },
+    "urgency": {
+      "ASAP": "As soon as possible",
+      "WITHIN_A_MONTH": "Within a month",
+      "WITHIN_THREE_MONTHS": "Within three months",
+      "LATER": "Later",
+      "FLEXIBLE": "Flexible"
+    },
+    "media": {
+      "PANORAMIC": "panoramic X-ray",
+      "CBCT": "CBCT scan",
+      "PERIAPICAL": "periapical X-ray",
+      "INTRAORAL": "photos of the teeth"
+    },
+    "review": {
+      "title": "What the patient said",
+      "redacted": "{count, plural, one {# private detail was} other {# private details were}} hidden from the AI.",
+      "include": "Apply {field}",
+      "notStated": "Not stated",
+      "chooseCountry": "Choose a country…",
+      "countryAsWritten": "The message says “{country}”.",
+      "yes": "Yes",
+      "no": "No",
+      "missingMedia": "Still needed from the patient: {media}",
+      "apply": "Apply to Lead",
+      "applying": "Applying…",
+      "applied": "Applied to the lead",
+      "simulatedLocked": "Simulated details can't be applied."
+    },
+    "draft": {
+      "title": "Suggested reply",
+      "hint": "Check it before you send it. Prices come from your price list, but make sure each one belongs to the right treatment.",
+      "strippedPrices": "{count, plural, one {A sentence was removed because its price is} other {Text was removed because # prices are}} not in the cited sources: {prices}",
+      "bannedPhrases": "This draft may contain medical advice or a promise: {phrases}",
+      "acknowledge": "I have checked this wording",
+      "copy": "Copy reply",
+      "copied": "Copied",
+      "copyFailed": "Couldn't copy. Select the text and copy it by hand.",
+      "nothingLeft": "Nothing was left of the draft after unverified prices were removed."
+    },
+    "sources": {
+      "title": "Sources used",
+      "none": "The reply does not cite any source.",
+      "kinds": {
+        "SERVICE": "Service",
+        "CATALOG_ITEM": "Price list",
+        "FAQ": "FAQ",
+        "HOTEL": "Hotel",
+        "POLICY": "Policy"
+      }
+    },
+    "paste": {
+      "title": "Fill in from a message",
+      "hint": "Paste the patient's message to fill in the empty fields below. Check them before saving.",
+      "fill": "Fill in the form",
+      "filling": "Reading…",
+      "done": "Done. Please check the fields below before saving.",
+      "demoLimit": "Demo quota reached, so only the phone number and email could be filled in."
     }
   }
 }

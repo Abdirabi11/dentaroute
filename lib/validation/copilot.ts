@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDemoClinic } from "@/lib/demo";
 import { sanitizeText } from "@/lib/ai/text";
 
 /* -------------------------------------------------------------------------
@@ -9,6 +10,11 @@ import { sanitizeText } from "@/lib/ai/text";
 
 /** Measured after invisible characters are stripped. */
 export const COPILOT_MAX_INPUT_CHARS = 4_000;
+const COPILOT_DEMO_MAX_INPUT_CHARS = 1_500;
+
+export function copilotInputCap(clinicId: string): number {
+  return isDemoClinic(clinicId) ? COPILOT_DEMO_MAX_INPUT_CHARS : COPILOT_MAX_INPUT_CHARS;
+}
 
 export const COPILOT_LANGUAGES = ["en", "tr", "ar", "de", "fr", "nl"] as const;
 export type CopilotLanguage = (typeof COPILOT_LANGUAGES)[number];
@@ -16,7 +22,7 @@ export type CopilotLanguage = (typeof COPILOT_LANGUAGES)[number];
 /** Same vocabulary as Prisma's `MediaKind`, limited to what a clinic asks a
  * new patient for. */
 const MISSING_MEDIA_VALUES = ["PANORAMIC", "CBCT", "PERIAPICAL", "INTRAORAL"] as const;
-const URGENCY_VALUES = ["ASAP", "WITHIN_A_MONTH", "WITHIN_THREE_MONTHS", "LATER", "FLEXIBLE"] as const;
+export const URGENCY_VALUES = ["ASAP", "WITHIN_A_MONTH", "WITHIN_THREE_MONTHS", "LATER", "FLEXIBLE"] as const;
 
 /** Text from the model: bounded and forced onto one line, so it can't carry
  * a block of instructions or markup into wherever it is shown. */
@@ -58,6 +64,25 @@ export const copilotIntakeSchema = z.object({
    * normalisation, in lib/services/copilot.ts. */
   text: z.string().trim().min(1, "Paste the patient's message first").max(COPILOT_MAX_INPUT_CHARS * 4, "This message is too long"),
   leadId: z.string().min(1).optional(),
+  /** Stop after the extraction: for pre-filling a form, where a reply draft
+   * would be paid for and thrown away. */
+  extractOnly: z.boolean().optional(),
 });
 
 export type CopilotIntakeInput = z.infer<typeof copilotIntakeSchema>;
+
+/** What the coordinator ticked, as they last edited it. A missing key means
+ * "leave the lead's value alone". */
+export const applyCopilotExtractionSchema = z.object({
+  runId: z.string().min(1),
+  leadId: z.string().min(1),
+  fullName: oneLine(120).optional(),
+  country: oneLine(100).optional(),
+  contactLang: z.enum(COPILOT_LANGUAGES).optional(),
+  treatmentInterest: oneLine(500).optional(),
+  hasXray: z.boolean().optional(),
+  urgency: z.enum(URGENCY_VALUES).optional(),
+  serviceIds: z.array(z.string().min(1)).max(12).optional(),
+});
+
+export type ApplyCopilotExtractionInput = z.infer<typeof applyCopilotExtractionSchema>;

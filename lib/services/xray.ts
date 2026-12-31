@@ -1,5 +1,6 @@
 import type { ActivityType, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { NOT_COPILOT_NOTE } from "@/lib/services/copilot-note";
 
 /* -------------------------------------------------------------------------
  * Phase 5 — Manager's X-ray: per-agent performance over a date range.
@@ -67,6 +68,7 @@ export async function getAgentXray(clinicId: string, range: { from: Date; to: Da
             leadId: { in: leadIds },
             type: { in: CONTACT_ACTIVITY_TYPES },
             OR: [{ body: null }, { body: { not: LEAD_CREATED_BODY } }],
+            AND: NOT_COPILOT_NOTE,
           },
           select: { leadId: true, userId: true, type: true, createdAt: true },
         }),

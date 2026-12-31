@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AuditAlert, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { NOT_COPILOT_NOTE } from "@/lib/services/copilot-note";
 import { getClinicDayBoundaries, getClinicTodayBoundaries } from "@/lib/datetime";
 import { localDateKey } from "@/lib/services/attribution";
 import { OFFER_SENT_STAGE_NAME_HINT } from "@/lib/services/leads";
@@ -120,7 +121,7 @@ async function findFakeProgress({ clinicId, start, end }: AuditWindow): Promise<
   const lookbackStart = new Date(start.getTime() - FAKE_PROGRESS_LOOKBACK_HOURS * HOUR_MS);
   const [contacts, messages] = await Promise.all([
     prisma.activity.findMany({
-      where: { leadId: { in: leadIds }, type: { in: ["CALL", "WHATSAPP", "NOTE"] }, createdAt: { gte: lookbackStart, lt: end } },
+      where: { leadId: { in: leadIds }, type: { in: ["CALL", "WHATSAPP", "NOTE"] }, createdAt: { gte: lookbackStart, lt: end }, ...NOT_COPILOT_NOTE },
       select: { leadId: true, userId: true, createdAt: true },
     }),
     prisma.message.findMany({

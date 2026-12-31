@@ -244,6 +244,7 @@ function buildLeads(now: Date, todayStart: Date, agentIds: Record<AgentKey, stri
  * login. Children before parents, for relations that don't cascade. */
 async function clearDemoClinic(tx: Tx): Promise<void> {
   const where = { clinicId: DEMO_CLINIC_ID };
+  await tx.copilotRun.deleteMany({ where }); // Whatever visitors pasted.
   await tx.auditAlert.deleteMany({ where });
   await tx.appointment.deleteMany({ where });
   await tx.conversation.deleteMany({ where });

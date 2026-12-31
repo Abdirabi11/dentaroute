@@ -1,5 +1,6 @@
 import type { MediaKind, Prisma, StageKind } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { NOT_COPILOT_NOTE } from "@/lib/services/copilot-note";
 import { ensureLeadPatient, updateLeadStage } from "@/lib/services/leads";
 import { createTask } from "@/lib/services/tasks";
 
@@ -101,7 +102,7 @@ const QUEUE_SELECT = {
   attribution: { select: { campaignName: true } },
   services: { select: { service: { select: { nameEn: true, nameTr: true } } } },
   activities: {
-    where: { type: "NOTE" },
+    where: { type: "NOTE", ...NOT_COPILOT_NOTE },
     orderBy: { createdAt: "desc" },
     take: 1,
     select: { body: true, createdAt: true },

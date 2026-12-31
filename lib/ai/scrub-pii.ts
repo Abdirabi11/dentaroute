@@ -84,18 +84,20 @@ const DATE = /(?<!\d|\d[./-])(?:\d{1,2}([./-])\d{1,2}\1(?:19|20)\d{2}|(?:19|20)\
 /** Stands in for a date's digits while matching. A private-use character. */
 const MASK = "\uE000";
 
-export function scrubPii(input: string): ScrubResult {
+interface FoundPii {
+  kind: PiiKind;
+  value: string;
+}
+
+function redact(input: string): { text: string; found: FoundPii[] } {
   let text = sanitizeText(input);
   // Matching runs on this same-length copy; replacements go into both.
   let folded = foldToAscii(text).replace(DATE, (date) => date.replace(/\d/g, MASK));
-  let redactionCount = 0;
-  const patternsHit = new Set<PiiKind>();
+  const found: FoundPii[] = [];
 
   for (const { kind, regex, accept } of PATTERNS) {
     const matches = [...folded.matchAll(regex)].filter(([match]) => !accept || accept(match.replace(/\D/g, "")));
-    if (matches.length === 0) continue;
-    redactionCount += matches.length;
-    patternsHit.add(kind);
+    found.push(...matches.map((match) => ({ kind, value: text.slice(match.index, match.index + match[0].length) })));
     // Last first, so that earlier indices stay valid.
     for (const match of matches.reverse()) {
       const end = match.index + match[0].length;
@@ -104,5 +106,20 @@ export function scrubPii(input: string): ScrubResult {
     }
   }
 
-  return { text, redactionCount, patternsHit: [...patternsHit] };
+  return { text, found };
+}
+
+export function scrubPii(input: string): ScrubResult {
+  const { text, found } = redact(input);
+  return { text, redactionCount: found.length, patternsHit: [...new Set(found.map(({ kind }) => kind))] };
+}
+
+/** The first phone number and email in a message, for filling in a lead form.
+ * The model never sees these, so they are read here instead. Runs in the
+ * browser: nothing is sent anywhere. */
+export function findContactDetails(input: string): { phone: string | null; email: string | null } {
+  const { found } = redact(input);
+  const first = (kind: PiiKind) => found.find((item) => item.kind === kind)?.value ?? null;
+  const phone = first("PHONE");
+  return { phone: phone && foldToAscii(phone).trim(), email: first("EMAIL") };
 }
