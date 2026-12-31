@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T09:56:44.765Z",
+  "generatedAt": "2026-12-31T10:07:55.318Z",
   "provider": "mock",
   "model": "mock-rules-1",
   "promptVersion": "intake@2026-12-31.1",
@@ -61,8 +61,8 @@
     "mrr": 0.5928571428571427
   },
   "latencyMs": {
-    "p50": 152,
-    "p95": 613
+    "p50": 179,
+    "p95": 815
   },
   "tokens": {
     "avgInput": 1356.5,
