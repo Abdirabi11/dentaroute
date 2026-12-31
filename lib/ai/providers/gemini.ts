@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { AiProviderError, EMBEDDING_DIMENSIONS, type EmbeddingProvider } from "@/lib/ai/provider";
+import { wrapPatientMessage } from "@/lib/ai/prompts/intake";
+import { AiProviderError, type CompletionRequest, type CompletionResult, EMBEDDING_DIMENSIONS, type EmbeddingProvider, type LlmProvider } from "@/lib/ai/provider";
+import { completeWithRepair } from "@/lib/ai/structured";
 import { l2Normalize } from "@/lib/ai/vector";
 
 /**
@@ -9,6 +11,8 @@ import { l2Normalize } from "@/lib/ai/vector";
  * every chunk on the next reindex (see `embedPending`).
  */
 const EMBEDDING_MODEL = "gemini-embedding-001";
+/** Has a free tier, and is fast enough for the copilot's timeouts. */
+const LLM_MODEL = "gemini-3.5-flash-lite";
 const API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const MAX_BATCH = 100;
 
@@ -46,25 +50,17 @@ async function toProviderError(response: Response): Promise<AiProviderError> {
   return new AiProviderError(label, "UNAVAILABLE");
 }
 
-async function embedBatch(apiKey: string, texts: string[], taskType: "QUERY" | "DOCUMENT", signal: AbortSignal): Promise<number[][]> {
-  const model = `models/${EMBEDDING_MODEL}`;
-  let body: unknown;
+/** Returns the parsed JSON body. Every failure is an AiProviderError. */
+async function post(apiKey: string, path: string, requestBody: unknown, signal: AbortSignal): Promise<unknown> {
   try {
-    const response = await fetch(`${API_BASE}/${model}:batchEmbedContents`, {
+    const response = await fetch(`${API_BASE}/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        requests: texts.map((text) => ({
-          model,
-          content: { parts: [{ text }] },
-          taskType: TASK_TYPES[taskType],
-          outputDimensionality: EMBEDDING_DIMENSIONS,
-        })),
-      }),
+      body: JSON.stringify(requestBody),
       signal,
     });
     if (!response.ok) throw await toProviderError(response);
-    body = await response.json();
+    return await response.json();
   } catch (err) {
     // The signal can fire during the request or while reading either body.
     if (signal.aborted) throw new AiProviderError("Gemini request timed out or was aborted", "TIMEOUT");
@@ -72,6 +68,17 @@ async function embedBatch(apiKey: string, texts: string[], taskType: "QUERY" | "
     if (err instanceof SyntaxError) throw new AiProviderError("Gemini returned a body that is not JSON", "INVALID_RESPONSE");
     throw new AiProviderError("Could not reach Gemini", "UNAVAILABLE");
   }
+}
+
+async function embedBatch(apiKey: string, texts: string[], taskType: "QUERY" | "DOCUMENT", signal: AbortSignal): Promise<number[][]> {
+  const model = `models/${EMBEDDING_MODEL}`;
+  const requests = texts.map((text) => ({
+    model,
+    content: { parts: [{ text }] },
+    taskType: TASK_TYPES[taskType],
+    outputDimensionality: EMBEDDING_DIMENSIONS,
+  }));
+  const body = await post(apiKey, `${model}:batchEmbedContents`, { requests }, signal);
 
   const parsed = embedResponseSchema.safeParse(body);
   if (!parsed.success || parsed.data.embeddings.length !== texts.length) {
@@ -99,5 +106,72 @@ export function createGeminiEmbeddingProvider(apiKey: string): EmbeddingProvider
       }
       return vectors;
     },
+  };
+}
+
+const generateResponseSchema = z.object({
+  promptFeedback: z.object({ blockReason: z.string().optional() }).optional(),
+  candidates: z
+    .array(
+      z.object({
+        finishReason: z.string().optional(),
+        content: z.object({ parts: z.array(z.object({ text: z.string().optional(), thought: z.boolean().optional() })).optional() }).optional(),
+      }),
+    )
+    .optional(),
+  usageMetadata: z
+    .object({ promptTokenCount: z.number().optional(), candidatesTokenCount: z.number().optional(), thoughtsTokenCount: z.number().optional() })
+    .optional(),
+});
+
+/** Finish reasons that mean a filter stopped the reply. */
+const BLOCKED_FINISH_REASONS = new Set(["SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "ESCALATION"]);
+
+/** `temperature` is not sent: from Gemini 3.5 on the API ignores it, and
+ * Google warns that later models may reject the request instead. */
+async function generate(apiKey: string, req: CompletionRequest, responseJsonSchema?: unknown): Promise<CompletionResult> {
+  const startedAt = performance.now();
+  const body = await post(
+    apiKey,
+    `models/${LLM_MODEL}:generateContent`,
+    {
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents: [{ role: "user", parts: [{ text: wrapPatientMessage(req.userData) }, { text: req.instruction }] }],
+      generationConfig: {
+        maxOutputTokens: req.maxOutputTokens,
+        thinkingConfig: { thinkingLevel: "MINIMAL" },
+        ...(responseJsonSchema ? { responseMimeType: "application/json", responseJsonSchema } : {}),
+      },
+    },
+    req.signal,
+  );
+
+  const parsed = generateResponseSchema.safeParse(body);
+  if (!parsed.success) throw new AiProviderError("Gemini returned an unexpected response shape", "INVALID_RESPONSE");
+  const { promptFeedback, candidates, usageMetadata } = parsed.data;
+  if (promptFeedback?.blockReason) throw new AiProviderError(`Gemini blocked the prompt (${promptFeedback.blockReason})`, "SAFETY_BLOCKED");
+  const candidate = candidates?.[0];
+  const finishReason = candidate?.finishReason;
+  if (finishReason && BLOCKED_FINISH_REASONS.has(finishReason)) throw new AiProviderError(`Gemini blocked the reply (${finishReason})`, "SAFETY_BLOCKED");
+  const text = (candidate?.content?.parts ?? []).map((part) => (part.thought ? "" : (part.text ?? ""))).join("");
+  // Anything but a natural stop, such as MAX_TOKENS, leaves a truncated reply.
+  if (finishReason !== "STOP" || !text.trim()) throw new AiProviderError(`Gemini returned no complete reply (${finishReason ?? "no candidate"})`, "INVALID_RESPONSE");
+
+  return {
+    text,
+    inputTokens: usageMetadata?.promptTokenCount,
+    // Thinking tokens are billed as output.
+    outputTokens: usageMetadata ? (usageMetadata.candidatesTokenCount ?? 0) + (usageMetadata.thoughtsTokenCount ?? 0) : undefined,
+    modelName: LLM_MODEL,
+    latencyMs: Math.round(performance.now() - startedAt),
+  };
+}
+
+export function createGeminiLlmProvider(apiKey: string): LlmProvider {
+  return {
+    name: "gemini",
+    model: LLM_MODEL,
+    complete: (req) => generate(apiKey, req),
+    completeStructured: (req) => completeWithRepair(req, (attempt) => generate(apiKey, attempt, z.toJSONSchema(req.schema))),
   };
 }

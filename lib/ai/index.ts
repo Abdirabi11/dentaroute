@@ -1,7 +1,8 @@
 import { isDemoClinic } from "@/lib/demo";
-import type { EmbeddingProvider } from "@/lib/ai/provider";
-import { createGeminiEmbeddingProvider } from "@/lib/ai/providers/gemini";
+import type { EmbeddingProvider, LlmProvider } from "@/lib/ai/provider";
+import { createGeminiEmbeddingProvider, createGeminiLlmProvider } from "@/lib/ai/providers/gemini";
 import { mockEmbeddingProvider } from "@/lib/ai/providers/mock";
+import { mockLlmProvider } from "@/lib/ai/providers/mock-llm";
 
 /**
  * Google may use content submitted on Gemini's free tier to improve its
@@ -17,20 +18,31 @@ function assertGeminiAllowed(clinicId: string): void {
   );
 }
 
-/** Takes the clinic because the choice of provider is a data-protection
- * decision about that clinic's content, not only configuration. */
-export function getEmbeddingProvider(clinicId: string): EmbeddingProvider {
+/** The Gemini key to use for this clinic, or null for the mock provider. Takes
+ * the clinic because the choice of provider is a data-protection decision
+ * about that clinic's content, not only configuration. */
+function resolveGeminiKey(clinicId: string): string | null {
   const apiKey = process.env.GEMINI_API_KEY;
   const selected = process.env.AI_PROVIDER || (apiKey ? "gemini" : "mock");
 
   if (selected !== "gemini" && selected !== "mock") {
     throw new Error(`Unknown AI_PROVIDER "${selected}". Use "gemini" or "mock".`);
   }
-  if (selected === "mock") return mockEmbeddingProvider;
+  if (selected === "mock") return null;
   if (!apiKey) {
     console.warn("[ai] AI_PROVIDER is gemini but GEMINI_API_KEY is not set; using the mock provider.");
-    return mockEmbeddingProvider;
+    return null;
   }
   assertGeminiAllowed(clinicId);
-  return createGeminiEmbeddingProvider(apiKey);
+  return apiKey;
+}
+
+export function getEmbeddingProvider(clinicId: string): EmbeddingProvider {
+  const apiKey = resolveGeminiKey(clinicId);
+  return apiKey ? createGeminiEmbeddingProvider(apiKey) : mockEmbeddingProvider;
+}
+
+export function getLlmProvider(clinicId: string): LlmProvider {
+  const apiKey = resolveGeminiKey(clinicId);
+  return apiKey ? createGeminiLlmProvider(apiKey) : mockLlmProvider;
 }

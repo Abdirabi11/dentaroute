@@ -16,6 +16,8 @@ export interface RetrievedChunk {
   priceMinor: number | null;
   currency: string | null;
   sourceKind: KnowledgeSourceKind;
+  /** The row the chunk was built from, e.g. the Service id. */
+  sourceId: string;
   /** Reciprocal Rank Fusion score; results are ordered by it. */
   rrf: number;
   /** Cosine similarity. Null when only the text leg found the chunk. */
@@ -190,7 +192,7 @@ export function buildHybridQuery(clinicId: string, input: HybridQueryInput): Pri
       LIMIT ${CANDIDATES_PER_LEG}
     )
     SELECT c."id", c."title", c."content", c."priceMinor", c."currency",
-           c."sourceKind"::text AS "sourceKind",
+           c."sourceKind"::text AS "sourceKind", c."sourceId",
            (COALESCE(1.0 / (${RRF_K}::int + vec.rank), 0) + COALESCE(1.0 / (${RRF_K}::int + fts.rank), 0))::float8 AS "rrf",
            vec.score::float8 AS "vectorScore",
            fts.score::float8 AS "ftsScore"
