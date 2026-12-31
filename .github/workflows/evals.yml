@@ -1,0 +1,38 @@
+name: Copilot Evals
+on:
+  pull_request:
+    paths: ['lib/ai/**','lib/services/copilot*','lib/validation/copilot.ts','evals/**','prisma/schema.prisma']
+  workflow_dispatch:
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: dentaroute_test }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dentaroute_test
+      DIRECT_URL:   postgresql://postgres:postgres@localhost:5432/dentaroute_test
+      NEXTAUTH_SECRET: ci-only-not-a-real-secret
+      AI_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci
+      # schema.prisma uses types from these extensions, so `db push` fails on an
+      # empty database without them.
+      - run: npx prisma db execute --file prisma/sql/000_copilot_extensions.sql --schema prisma/schema.prisma
+      - run: npx prisma db push --skip-generate
+      - run: npx prisma db execute --file prisma/sql/001_copilot_pgvector.sql --schema prisma/schema.prisma
+      # Generates the global route types (`LayoutProps`) that tsc needs.
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npx tsx lib/sentry/scrub-health-data.smoketest.ts
+      - run: npx tsx lib/services/copilot-retrieval.isolation.smoketest.ts
+      - run: npx tsx evals/run-evals.ts --ci

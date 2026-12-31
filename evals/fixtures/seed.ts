@@ -5,7 +5,7 @@ export interface FixtureClinic {
   id: `fixture-${string}`;
   name: string;
   /** Each becomes a Service linked to a CatalogItem carrying the price. */
-  services: { nameEn: string; nameTr?: string; priceMinor: number; visualType: string }[];
+  services: { nameEn: string; nameTr?: string; nameAr?: string; priceMinor: number; visualType: string }[];
   faqs: { question: string; answer: string }[];
 }
 
@@ -30,8 +30,8 @@ export async function seedFixtureClinic(fixture: FixtureClinic): Promise<void> {
       clinicFaqs: { create: fixture.faqs.map((faq, sortOrder) => ({ ...faq, sortOrder })) },
     },
   });
-  for (const [sortOrder, { nameEn, nameTr, priceMinor, visualType }] of fixture.services.entries()) {
+  for (const [sortOrder, { nameEn, nameTr, nameAr, priceMinor, visualType }] of fixture.services.entries()) {
     const item = await prisma.catalogItem.create({ data: { clinicId: fixture.id, name: nameEn, priceMinor, visualType, currency: "GBP" } });
-    await prisma.service.create({ data: { clinicId: fixture.id, nameEn, nameTr, sortOrder, catalogItemId: item.id } });
+    await prisma.service.create({ data: { clinicId: fixture.id, nameEn, nameTr, nameAr, sortOrder, catalogItemId: item.id } });
   }
 }
